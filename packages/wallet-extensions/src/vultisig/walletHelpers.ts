@@ -22,6 +22,9 @@ import type { VultisigCosmosProvider } from "../types";
 
 type TransactionMethod = "send_transaction" | "deposit_transaction";
 
+// Requests on these chains carry only a `value`, which Vultisig sends as the chain's native coin.
+const NATIVE_VALUE_CHAINS: Chain[] = [Chain.Cosmos, Chain.Kujira, Chain.Ripple];
+
 type TransactionParams = {
   asset: string | { chain: string; symbol: string; ticker: string };
   amount: number | string | { amount: number; decimals?: number };
@@ -83,7 +86,7 @@ async function transaction({
   const client = await getVultisigProvider(chain);
   let finalParams: TransactionParams[] | { from: string; to?: string; value: string; data?: string }[] = params;
 
-  if (chain === Chain.Cosmos || chain === Chain.Kujira || chain === Chain.Ripple) {
+  if (NATIVE_VALUE_CHAINS.includes(chain)) {
     finalParams = params.map((p) => ({
       data: p.data as string,
       from: p.from as string,
@@ -152,6 +155,14 @@ export async function walletTransfer(
 ) {
   if (!assetValue) {
     throw new SwapKitError("wallet_vultisig_asset_not_defined");
+  }
+
+  if (NATIVE_VALUE_CHAINS.includes(assetValue.chain) && !assetValue.isGasAsset) {
+    throw new SwapKitError("wallet_vultisig_token_transfer_not_supported", {
+      asset: assetValue.toString(),
+      chain: assetValue.chain,
+      reason: "Vultisig only sends the native coin on this chain",
+    });
   }
 
   /**

@@ -13,5 +13,6 @@
  */
 import "@swapkit/wallet-extensions/cardano/register";
 import "@swapkit/wallet-extensions/noir-wallet/register";
+import "@swapkit/wallet-extensions/vultisig/register";
 import "./ledger-wallet-provider/register";
 import "./tonconnect/register";
