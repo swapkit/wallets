@@ -102,6 +102,12 @@ async function transaction({
   });
 }
 
+// Vultisig answers Cosmos account requests with [address]; builds before August 2025 answered with the bare address.
+function getCosmosAccount(accounts: unknown) {
+  const account = Array.isArray(accounts) ? accounts[0] : accounts;
+  return typeof account === "string" ? account : undefined;
+}
+
 export async function getVultisigAddress(chain: Chain) {
   try {
     const windowProvider = (await getVultisigProvider(chain)) as Eip1193Provider;
@@ -114,10 +120,15 @@ export async function getVultisigAddress(chain: Chain) {
 
       await windowProvider.request({ method: "wallet_switch_chain", params: [{ chainId }] });
 
-      let account = await windowProvider.request({ method: "get_accounts" });
-      if (!account || (Array.isArray(account) && account.length === 0)) {
-        const connectedAcount = await windowProvider.request({ method: "request_accounts" });
-        account = connectedAcount[0].address;
+      const account =
+        getCosmosAccount(await windowProvider.request({ method: "get_accounts" })) ||
+        getCosmosAccount(await windowProvider.request({ method: "request_accounts" }));
+
+      if (!account) {
+        throw new SwapKitError({
+          errorKey: "wallet_provider_not_found",
+          info: { chain, wallet: WalletOption.VULTISIG },
+        });
       }
       return account;
     }
