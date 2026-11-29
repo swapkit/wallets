@@ -24,7 +24,7 @@ type TransactionMethod = "send_transaction" | "deposit_transaction";
 
 type TransactionParams = {
   asset: string | { chain: string; symbol: string; ticker: string };
-  amount: number | string | { amount: number; decimals?: number };
+  amount: number | string | { amount: string; decimals?: number };
   decimal?: number;
   to: string;
   data?: string;
@@ -88,7 +88,7 @@ async function transaction({
       data: p.data as string,
       from: p.from as string,
       to: p.to as string,
-      value: (p.amount as { amount: number; decimals?: number }).amount.toString(),
+      value: (p.amount as { amount: string; decimals?: number }).amount,
     }));
   }
 
@@ -155,14 +155,14 @@ export async function walletTransfer(
   }
 
   /**
-   * EVM requires amount to be hex string
-   * UTXO/Cosmos requires amount to be number
+   * Vultisig reads the base amount as a decimal string and parses it with BigInt.
+   * A number would round amounts above Number.MAX_SAFE_INTEGER before signing.
    */
 
   const from = providedFrom || (await getVultisigAddress(assetValue.chain));
   const params = [
     {
-      amount: { amount: assetValue.getBaseValue("number"), decimals: assetValue.decimal },
+      amount: { amount: assetValue.getBaseValue("string"), decimals: assetValue.decimal },
       asset: {
         chain: assetValue.chain,
         symbol: assetValue.symbol.toUpperCase(),
