@@ -25,6 +25,8 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
   connect: ({ addChain, walletType, supportedChains }) =>
     async function connectTrustWallet(chains: Chain[]) {
       const filteredChains = filterSupportedChains({ chains, supportedChains, walletType });
+      // Trust rejects a second eth_requestAccounts while one is pending, so ask once before connecting chains in parallel.
+      if (filteredChains.some((chain) => chain !== Chain.Ton)) await requestEvmAccounts();
 
       await Promise.all(
         filteredChains.map(async (chain) => {
@@ -90,15 +92,23 @@ async function connectTon() {
   return { ...toolbox, address, getBalance: () => toolbox.getBalance(address), signAndBroadcastTransaction, transfer };
 }
 
-async function connectEvm(chain: EVMChain) {
+function getEvmProvider() {
   const walletProvider = window.trustwallet as Eip1193Provider | undefined;
   if (!walletProvider) throw new SwapKitError("wallet_evm_extensions_not_found");
+  return walletProvider;
+}
+
+async function requestEvmAccounts() {
+  await getEvmProvider().request({ method: "eth_requestAccounts" });
+}
+
+async function connectEvm(chain: EVMChain) {
+  const walletProvider = getEvmProvider();
 
   const { BrowserProvider } = await import("ethers");
   const { getEvmToolboxAsync } = await import("@swapkit/toolboxes/evm");
 
   const provider = new BrowserProvider(walletProvider, "any");
-  await provider.send("eth_requestAccounts", []);
   const signer = await provider.getSigner();
   const address = await signer.getAddress();
 
