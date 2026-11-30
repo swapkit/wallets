@@ -60,7 +60,7 @@ declare global {
     coinbaseWalletExtension: EthereumWindowProvider;
     ethereum: EthereumWindowProvider;
     keplr: Keplr;
-    trustwallet: EthereumWindowProvider & { ton?: import("./trustwallet").TrustWalletTonProvider };
+    trustwallet: import("./trustwallet").TrustWalletProvider;
     phantom: { solana: SolanaProvider };
 
     cardano?: Record<string, Cip30Provider | undefined>;
