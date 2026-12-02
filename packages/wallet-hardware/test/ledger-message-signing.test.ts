@@ -86,10 +86,10 @@ describe("ledger message signing", () => {
     expect(verifyTronSignedMessage({ address, message, signature })).toBe(true);
   });
 
-  it("tells the user to enable Sign by hash when the Tron app refuses a message", async () => {
+  it("tells the user to enable Blind signing when the Tron app refuses a message", async () => {
     const transport = new Transport();
     transport.exchange = () => Promise.resolve(Buffer.from([0x6a, 0x8c]));
 
-    await expect(TronLedger(undefined, transport).signMessage("cancel")).rejects.toThrow("Sign by hash");
+    await expect(TronLedger(undefined, transport).signMessage("cancel")).rejects.toThrow("Blind signing");
   });
 });

@@ -17,8 +17,8 @@ import {
 } from "../helpers/ledgerJsDmkBridge";
 import { toMessageHex } from "../helpers/messageSignature";
 
-// The Tron app answers this word to a message request while its "Sign by hash" setting is off.
-const SIGN_BY_HASH_DISABLED_STATUS_WORD = "6a8c";
+// The Tron app answers this word to a message request while its "Blind signing" setting is off.
+const BLIND_SIGNING_DISABLED_STATUS_WORD = "6a8c";
 
 type TronLedgerParams = LedgerJsClientParams<DerivationPathArray | string>;
 
@@ -94,11 +94,11 @@ export class TronLedgerInterface implements TronSigner {
       const v = recovery < 27 ? recovery + 27 : recovery;
       return `0x${signature.slice(0, 128)}${v.toString(16)}`;
     } catch (error) {
-      if (error instanceof SwapKitError && error.info?.statusWord === SIGN_BY_HASH_DISABLED_STATUS_WORD) {
+      if (error instanceof SwapKitError && error.info?.statusWord === BLIND_SIGNING_DISABLED_STATUS_WORD) {
         throw new SwapKitError(
           {
             errorKey: "wallet_ledger_signing_error",
-            info: { message: "Turn on 'Sign by hash' in the settings of the Tron app on your Ledger, then try again" },
+            info: { message: "Turn on 'Blind signing' in the settings of the Tron app on your Ledger, then try again" },
           },
           error,
         );
