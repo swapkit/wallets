@@ -17,6 +17,7 @@ import { applyMissingSpendingMetadata } from "../../helpers/psbt";
 import type { LedgerDMKSession } from "../helpers/dmk";
 import { createLedgerSessionSigner } from "../helpers/dmk";
 import { executeLedgerDeviceAction, type LedgerDeviceActionStateHandler } from "../helpers/executeDeviceAction";
+import { toBIP137Signature } from "../helpers/messageSignature";
 import { createCachedRawTxResolver } from "../helpers/rawTx";
 import { BitcoinLedger as LegacyBitcoinLedger } from "./utxo";
 import { extractInputsFromPsbt, signLegacyPsbtTransaction } from "./utxo-legacy-adapter";
@@ -540,6 +541,15 @@ export function BitcoinLedger({
           }),
         onDeviceActionState,
       });
+    },
+    signMessage: async (message: string) => {
+      if (legacyClient) return legacyClient.signMessage(message);
+      const signer = await getSigner();
+      const { r, s, v } = await executeLedgerDeviceAction({
+        action: () => signer.signMessage(configuredPath.fullPath, message),
+        onDeviceActionState,
+      });
+      return toBIP137Signature({ header: v, r, s });
     },
     signTransaction: async (tx: Transaction) => {
       if (legacyClient) {
