@@ -3,35 +3,11 @@ import type { KeepKeySdk } from "@keepkey/keepkey-sdk";
 import { AssetValue, Chain, GAIAConfig } from "@swapkit/helpers";
 
 import { cosmosWalletMethods } from "../src/keepkey/chains/cosmos";
+import { cosmosNodeMock, keepKeyAddress } from "./helpers/cosmosNode";
 
-const keepKeyAddress = "cosmos1keepkey";
 const recipient = "cosmos1recipient";
 
-function encodeAccountResponse() {
-  const field = (tag: number, bytes: Uint8Array) => [tag, bytes.length, ...bytes];
-  const text = (value: string) => new TextEncoder().encode(value);
-  const baseAccount = Uint8Array.from([...field(0x0a, text(keepKeyAddress)), 0x18, 17, 0x20, 4]);
-  const account = Uint8Array.from([
-    ...field(0x0a, text("/cosmos.auth.v1beta1.BaseAccount")),
-    ...field(0x12, baseAccount),
-  ]);
-  return Buffer.from(field(0x0a, account)).toString("base64");
-}
-
 const nodeRequests: string[] = [];
-
-function mockCosmosNode(_input: string | URL | Request, init?: RequestInit) {
-  if (!init?.body) return Promise.resolve(Response.json([]));
-
-  const { id, method } = JSON.parse(String(init.body)) as { id?: number; method?: string };
-  nodeRequests.push(method ?? "");
-
-  const result =
-    method === "abci_query"
-      ? { response: { code: 0, height: "1", value: encodeAccountResponse() } }
-      : { node_info: { network: "cosmoshub-4" }, sync_info: { latest_block_height: "1" } };
-  return Promise.resolve(Response.json({ id, jsonrpc: "2.0", result }));
-}
 
 const deviceRefusal = new Error("refused on device");
 const signCalls: unknown[] = [];
@@ -52,7 +28,9 @@ describe("KeepKey Cosmos transfer", () => {
   beforeEach(() => {
     signCalls.length = 0;
     nodeRequests.length = 0;
-    fetchSpy = spyOn(globalThis, "fetch").mockImplementation(mockCosmosNode as typeof fetch);
+    fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
+      cosmosNodeMock((method) => nodeRequests.push(method)) as typeof fetch,
+    );
   });
 
   afterEach(() => {
