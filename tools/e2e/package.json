@@ -1,0 +1,18 @@
+{
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@swapkit/wallet-keystore": "^6.3.1",
+    "@types/bun": "1.4.5",
+    "ethers": "6.16.0"
+  },
+  "name": "@internal/e2e",
+  "private": true,
+  "scripts": {
+    "extensions": "bun run src/extensions.ts",
+    "report": "playwright show-report",
+    "test": "playwright test",
+    "test:headed": "HEADED=1 playwright test"
+  },
+  "type": "module",
+  "version": "0.0.0"
+}

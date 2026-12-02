@@ -1,0 +1,20 @@
+import { Contract, JsonRpcProvider } from "ethers";
+
+const RPC_URLS: Record<string, string> = { ETH: process.env.E2E_ETH_RPC ?? "https://ethereum-rpc.publicnode.com" };
+
+export function evmProvider(chain: string) {
+  const url = RPC_URLS[chain];
+  if (!url) throw new Error(`No RPC configured for ${chain}`);
+  return new JsonRpcProvider(url);
+}
+
+export async function waitForSuccessfulTransaction(chain: string, hash: string) {
+  const receipt = await evmProvider(chain).waitForTransaction(hash, 1, 10 * 60_000);
+  if (!receipt) throw new Error(`${hash} was not mined in time`);
+  return receipt;
+}
+
+export function tokenBalance(chain: string, token: string, owner: string): Promise<bigint> {
+  const erc20 = new Contract(token, ["function balanceOf(address) view returns (uint256)"], evmProvider(chain));
+  return erc20.getFunction("balanceOf")(owner);
+}
