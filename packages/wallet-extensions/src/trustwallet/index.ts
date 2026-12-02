@@ -1,7 +1,8 @@
-import { Chain, type EVMChain, EVMChains, filterSupportedChains, WalletOption } from "@swapkit/helpers";
+import { Chain, EVMChains, filterSupportedChains, WalletOption } from "@swapkit/helpers";
 import { createWallet, getWalletSupportedChains } from "@swapkit/wallet-core";
+import { isEvmChain } from "../helpers/evmChain";
 import type { ExtensionWallet } from "../walletTypes";
-import { getEvmWalletMethods, getNonEvmWalletMethods, isEvmChain, requestEvmAccounts } from "./helpers";
+import { getEvmWalletMethods, getNonEvmWalletMethods, requestEvmAccounts } from "./helpers";
 
 export type {
   TrustWalletBtcProvider,
@@ -14,7 +15,7 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
   connect: ({ addChain, walletType, supportedChains }) =>
     async function connectTrustWallet(chains: Chain[]) {
       const filteredChains = filterSupportedChains({ chains, supportedChains, walletType });
-      const evmChains = filteredChains.filter(isEvmChain) as EVMChain[];
+      const evmChains = filteredChains.filter(isEvmChain);
 
       // Trust rejects a second account request while one is pending, so each approval is asked for on its own.
       if (evmChains.length > 0) {

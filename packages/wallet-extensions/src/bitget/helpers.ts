@@ -1,14 +1,16 @@
 import { base64, hex } from "@scure/base";
-import { Chain, type EVMChain, EVMChains, prepareNetworkSwitch, SwapKitError, WalletOption } from "@swapkit/helpers";
+import { Chain, type EVMChain, prepareNetworkSwitch, SwapKitError, WalletOption } from "@swapkit/helpers";
 import type { RippleTransaction } from "@swapkit/toolboxes/ripple";
 import type { SolanaProvider } from "@swapkit/toolboxes/solana";
 import type { SuiChainSigner } from "@swapkit/toolboxes/sui";
-import type { TronTransaction } from "@swapkit/toolboxes/tron";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
+import { isEvmChain } from "../helpers/evmChain";
+import { applySolanaSignatures, type SolanaTransaction, solanaMessageOf } from "../helpers/solanaSigner";
 import { getTonConnectWallet } from "../helpers/tonConnect";
+import { createTronSigner } from "../helpers/tronSigner";
 import { getUtxoScriptTypeParams } from "../helpers/utxoScriptType";
-import type { BitgetProviders, BitgetSolanaTransaction } from "./types";
+import type { BitgetProviders } from "./types";
 
 const SUI_MAINNET = "sui:mainnet";
 const TRON_USER_REJECTED = 4001;
@@ -88,38 +90,22 @@ async function getSolanaWalletMethods() {
   if (!address) throw noAccountsError(Chain.Solana);
 
   const { getSolanaToolbox } = await import("@swapkit/toolboxes/solana");
-  const { PublicKey, Transaction: SolanaTransaction, VersionedTransaction } = await import("@solana/web3.js");
+  const { PublicKey, Transaction: LegacyTransaction, VersionedTransaction } = await import("@solana/web3.js");
   const publicKey = new PublicKey(address);
 
-  function messageOf(transaction: BitgetSolanaTransaction) {
-    return hex.encode("version" in transaction ? transaction.message.serialize() : transaction.serializeMessage());
-  }
-
-  async function signTransaction<T extends BitgetSolanaTransaction>(transaction: T) {
-    const requested = messageOf(transaction);
+  async function signTransaction<T extends SolanaTransaction>(transaction: T) {
+    const requested = solanaMessageOf(transaction);
     const response = await provider.signTransaction(transaction);
-    let signed = response as BitgetSolanaTransaction;
+    let signed = response as SolanaTransaction;
 
     if (Array.isArray(response)) {
       const bytes = response[0]?.signedTransaction;
       if (!bytes) throw transactionFailedError(Chain.Solana, "Bitget returned no signature");
 
-      signed = "version" in transaction ? VersionedTransaction.deserialize(bytes) : SolanaTransaction.from(bytes);
+      signed = "version" in transaction ? VersionedTransaction.deserialize(bytes) : LegacyTransaction.from(bytes);
     }
 
-    if (messageOf(signed) !== requested || messageOf(transaction) !== requested) {
-      throw transactionFailedError(Chain.Solana, "Bitget signed a different transaction than the one requested");
-    }
-
-    if (transaction instanceof VersionedTransaction) {
-      transaction.signatures = (signed as InstanceType<typeof VersionedTransaction>).signatures;
-    } else {
-      for (const { publicKey: signerKey, signature } of (signed as InstanceType<typeof SolanaTransaction>).signatures) {
-        if (signature) transaction.addSignature(signerKey, signature);
-      }
-    }
-
-    return transaction;
+    return applySolanaSignatures({ requested, signed, transaction, wallet: WalletOption.BITGET, walletName: "Bitget" });
   }
 
   const signer: SolanaProvider = {
@@ -149,20 +135,7 @@ async function getTronWalletMethods() {
   if (!address) throw noAccountsError(Chain.Tron);
 
   const { getTronToolbox } = await import("@swapkit/toolboxes/tron");
-  const signer = {
-    getAddress: () => Promise.resolve(address),
-    signTransaction: async (transaction: TronTransaction) => {
-      const signed = await tronWeb.trx.sign(structuredClone(transaction));
-
-      if (signed?.txID !== transaction.txID) {
-        throw transactionFailedError(Chain.Tron, "Bitget signed a different transaction than the one requested");
-      }
-      if (!signed.signature?.length) throw transactionFailedError(Chain.Tron, "Bitget returned no signature");
-
-      // Bitget hands back a copy without `visible` and `raw_data_hex`, which the node then cannot read
-      return { ...transaction, signature: signed.signature };
-    },
-  };
+  const signer = createTronSigner({ address, tronWeb, wallet: WalletOption.BITGET, walletName: "Bitget" });
 
   return { ...getTronToolbox({ signer }), address };
 }
@@ -274,10 +247,6 @@ async function getRippleWalletMethods() {
   const signer = { getAddress: () => Promise.resolve(address), signTransaction };
 
   return { ...getRippleToolbox({ signer }), address };
-}
-
-export function isEvmChain(chain: Chain): chain is EVMChain {
-  return (EVMChains as readonly Chain[]).includes(chain);
 }
 
 export function getWalletMethods(chain: Chain): Promise<WalletMethodsWithAddress> {

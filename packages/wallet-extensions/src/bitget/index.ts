@@ -1,8 +1,9 @@
 import { Chain, EVMChains, filterSupportedChains, WalletOption } from "@swapkit/helpers";
 import { createWallet, getWalletSupportedChains } from "@swapkit/wallet-core";
+import { isEvmChain } from "../helpers/evmChain";
 import { isUserRejection } from "../helpers/userRejection";
 import type { ExtensionWallet } from "../walletTypes";
-import { getWalletMethods, isEvmChain } from "./helpers";
+import { getWalletMethods } from "./helpers";
 
 export const bitgetWallet: ExtensionWallet<"connectBitget"> = createWallet({
   connect: ({ addChain, walletType, supportedChains }) =>

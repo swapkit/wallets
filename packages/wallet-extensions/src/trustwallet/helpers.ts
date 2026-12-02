@@ -1,11 +1,12 @@
 import { hex } from "@scure/base";
-import { Chain, type EVMChain, EVMChains, prepareNetworkSwitch, SwapKitError, WalletOption } from "@swapkit/helpers";
+import { Chain, type EVMChain, prepareNetworkSwitch, SwapKitError, WalletOption } from "@swapkit/helpers";
 import type { SolanaProvider } from "@swapkit/toolboxes/solana";
-import type { TronTransaction } from "@swapkit/toolboxes/tron";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
+import { applySolanaSignatures, type SolanaTransaction, solanaMessageOf } from "../helpers/solanaSigner";
+import { createTronSigner } from "../helpers/tronSigner";
 import { getUtxoScriptTypeParams } from "../helpers/utxoScriptType";
-import type { TrustWalletProvider, TrustWalletSolanaTransaction } from "./types";
+import type { TrustWalletProvider } from "./types";
 
 const TRON_USER_REJECTED = 4001;
 
@@ -25,14 +26,6 @@ function getChainProvider<Key extends "bitcoin" | "solana" | "tronLink">(key: Ke
 
 function noAccountsError(chain: Chain) {
   return new SwapKitError("core_wallet_connection_not_found", { chain, wallet: WalletOption.TRUSTWALLET_WEB });
-}
-
-function transactionFailedError(chain: Chain, error: string) {
-  return new SwapKitError("core_transaction_failed", { chain, error, wallet: WalletOption.TRUSTWALLET_WEB });
-}
-
-export function isEvmChain(chain: Chain): chain is EVMChain {
-  return (EVMChains as readonly Chain[]).includes(chain);
 }
 
 export async function requestEvmAccounts() {
@@ -97,32 +90,20 @@ async function getSolanaWalletMethods() {
   if (!address) throw noAccountsError(Chain.Solana);
 
   const { getSolanaToolbox } = await import("@swapkit/toolboxes/solana");
-  const { PublicKey, VersionedTransaction } = await import("@solana/web3.js");
+  const { PublicKey } = await import("@solana/web3.js");
   const publicKey = new PublicKey(address);
 
-  function messageOf(transaction: TrustWalletSolanaTransaction) {
-    return hex.encode("version" in transaction ? transaction.message.serialize() : transaction.serializeMessage());
-  }
-
-  async function signTransaction<T extends TrustWalletSolanaTransaction>(transaction: T) {
-    const requested = messageOf(transaction);
+  async function signTransaction<T extends SolanaTransaction>(transaction: T) {
+    const requested = solanaMessageOf(transaction);
     const signed = await provider.signTransaction(transaction);
 
-    if (messageOf(signed) !== requested) {
-      throw transactionFailedError(Chain.Solana, "Trust Wallet signed a different transaction than the one requested");
-    }
-
-    if (transaction instanceof VersionedTransaction) {
-      transaction.signatures = (signed as InstanceType<typeof VersionedTransaction>).signatures;
-    } else if (signed !== transaction) {
-      for (const { publicKey: signerKey, signature } of (
-        signed as Exclude<T, InstanceType<typeof VersionedTransaction>>
-      ).signatures) {
-        if (signature) transaction.addSignature(signerKey, signature);
-      }
-    }
-
-    return transaction;
+    return applySolanaSignatures({
+      requested,
+      signed,
+      transaction,
+      wallet: WalletOption.TRUSTWALLET_WEB,
+      walletName: "Trust Wallet",
+    });
   }
 
   const signer: SolanaProvider = {
@@ -151,19 +132,12 @@ async function getTronWalletMethods() {
   if (!(tronWeb && address)) throw noAccountsError(Chain.Tron);
 
   const { getTronToolbox } = await import("@swapkit/toolboxes/tron");
-  const signer = {
-    getAddress: () => Promise.resolve(address),
-    signTransaction: async (transaction: TronTransaction) => {
-      const signed = await tronWeb.trx.sign(structuredClone(transaction));
-
-      if (signed?.txID !== transaction.txID) {
-        throw transactionFailedError(Chain.Tron, "Trust Wallet signed a different transaction than the one requested");
-      }
-      if (!signed.signature?.length) throw transactionFailedError(Chain.Tron, "Trust Wallet returned no signature");
-
-      return { ...transaction, signature: signed.signature };
-    },
-  };
+  const signer = createTronSigner({
+    address,
+    tronWeb,
+    wallet: WalletOption.TRUSTWALLET_WEB,
+    walletName: "Trust Wallet",
+  });
 
   return { ...getTronToolbox({ signer }), address };
 }
