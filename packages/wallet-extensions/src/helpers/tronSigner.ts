@@ -1,5 +1,5 @@
 import { Chain, SwapKitError, type WalletOption } from "@swapkit/helpers";
-import type { TronTransaction } from "@swapkit/toolboxes/tron";
+import type { TronSigner, TronTransaction } from "@swapkit/toolboxes/tron";
 
 type TronWebSigner = { trx: { sign: (transaction: any) => Promise<any> } };
 
@@ -13,7 +13,7 @@ export function createTronSigner({
   tronWeb: TronWebSigner;
   wallet: WalletOption;
   walletName: string;
-}) {
+}): TronSigner {
   function failed(error: string) {
     return new SwapKitError("core_transaction_failed", { chain: Chain.Tron, error, wallet });
   }
