@@ -8,10 +8,12 @@ import {
   getRPCUrl,
   prepareNetworkSwitch,
   SwapKitError,
+  WalletOption,
 } from "@swapkit/helpers";
 import type { TronSignedTransaction, TronSigner, TronTransaction } from "@swapkit/toolboxes/tron";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
+import { createBitcoinMessageSigner, createSolanaMessageSigner } from "../helpers/messageSigning";
 import { getUtxoScriptTypeParams } from "../helpers/utxoScriptType";
 import { getOkxSuiWallet } from "./sui";
 import { getOkxTonWallet } from "./ton";
@@ -165,7 +167,13 @@ export async function getWalletMethods(chain: Chain): Promise<WalletMethodsWithA
           signer,
         });
 
-        return { ...toolbox, address };
+        const signMessage = await createBitcoinMessageSigner({
+          address,
+          sign: wallet.signMessage && ((message: string) => wallet.signMessage?.(message, "ecdsa")),
+          wallet: WalletOption.OKX,
+        });
+
+        return { ...toolbox, address, signing: { message: !!signMessage }, signMessage };
       })
       .with(Chain.Solana, async () => {
         if (!(window.okxwallet && "solana" in window.okxwallet)) {
@@ -176,8 +184,16 @@ export async function getWalletMethods(chain: Chain): Promise<WalletMethodsWithA
         const provider = window.okxwallet.solana;
         const { publicKey } = await provider.connect();
         const toolbox = getSolanaToolbox({ signer: provider });
+        const address = publicKey.toString();
+        const signMessage = createSolanaMessageSigner({
+          address,
+          sign:
+            provider.signMessage &&
+            (async (bytes: Uint8Array) => (await provider.signMessage?.(bytes, "utf8"))?.signature),
+          wallet: WalletOption.OKX,
+        });
 
-        return { ...toolbox, address: publicKey.toString() };
+        return { ...toolbox, address, signing: { message: !!signMessage }, signMessage };
       })
       .with(Chain.Starknet, async () => {
         if (!(window.okxwallet && "starknet" in window.okxwallet)) {

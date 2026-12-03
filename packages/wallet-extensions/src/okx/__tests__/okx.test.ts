@@ -1,7 +1,9 @@
 // @ts-nocheck - Test file with intentional mocking of browser globals
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { bech32, hex } from "@scure/base";
-import { AssetValue, Chain } from "@swapkit/helpers";
+import { base58, bech32, hex } from "@scure/base";
+import { AssetValue, Chain, UTXOScriptType } from "@swapkit/helpers";
+import { getSolanaToolbox, verifySolanaSignedMessage } from "@swapkit/toolboxes/solana";
+import { getUtxoToolbox, verifyBitcoinSignedMessage } from "@swapkit/toolboxes/utxo";
 import { NETWORK, p2sh, p2wpkh, Transaction } from "@swapkit/utxo-signer";
 import { Address, beginCell } from "@ton/core";
 import { getWallets } from "@wallet-standard/app";
@@ -382,5 +384,77 @@ describe("OKX Cosmos", () => {
     await expect(transfer).rejects.toThrow("wallet_okx_chain_not_supported");
     expect(signRequests).toHaveLength(0);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("OKX message signing", () => {
+  const PHRASE = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+  const OTHER_PHRASE = "legal winner thank year wave sausage worth useful legal winner thank yellow";
+  const MESSAGE = '{"action":"cancel_and_withdraw","payload":{"orderId":"near-ü"}}';
+
+  async function bitcoinWallet({ address, signerPhrase = PHRASE }: { address?: string; signerPhrase?: string } = {}) {
+    const keystore = await getUtxoToolbox(Chain.Bitcoin, { phrase: PHRASE, scriptType: UTXOScriptType.P2WPKH });
+    const signer = await getUtxoToolbox(Chain.Bitcoin, { phrase: signerPhrase, scriptType: UTXOScriptType.P2WPKH });
+    const connected = address ?? (await keystore.getAddress());
+
+    globalThis.window = {
+      okxwallet: {
+        bitcoin: {
+          connect: async () => ({ address: connected }),
+          signMessage: (message: string, type: string) => {
+            expect(type).toBe("ecdsa");
+            return signer.signMessage(message);
+          },
+        },
+      },
+    };
+
+    return getWalletMethods(Chain.Bitcoin);
+  }
+
+  test("returns Bitcoin and Solana signatures that prove the connected addresses", async () => {
+    const bitcoin = await bitcoinWallet();
+    const bitcoinSignature = await bitcoin.signMessage(MESSAGE);
+    expect(bitcoin.signing.message).toBe(true);
+    expect(
+      verifyBitcoinSignedMessage({
+        address: bitcoin.address,
+        chain: Chain.Bitcoin,
+        message: MESSAGE,
+        signature: bitcoinSignature,
+      }),
+    ).toBe(true);
+
+    const keystore = getSolanaToolbox({ phrase: PHRASE });
+    const solanaAddress = await keystore.getAddress();
+    globalThis.window = {
+      okxwallet: {
+        solana: {
+          connect: async () => ({ publicKey: { toString: () => solanaAddress } }),
+          signMessage: async (bytes: Uint8Array) => ({
+            signature: base58.decode(await keystore.signMessage(new TextDecoder().decode(bytes))),
+          }),
+        },
+      },
+    };
+
+    const solana = await getWalletMethods(Chain.Solana);
+    const solanaSignature = await solana.signMessage(MESSAGE);
+    expect(verifySolanaSignedMessage({ address: solanaAddress, message: MESSAGE, signature: solanaSignature })).toBe(
+      true,
+    );
+  });
+
+  test("refuses a signature from another account", async () => {
+    const bitcoin = await bitcoinWallet({ signerPhrase: OTHER_PHRASE });
+
+    await expect(bitcoin.signMessage(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
+  });
+
+  test("does not offer message signing for a Taproot address", async () => {
+    const bitcoin = await bitcoinWallet({ address: "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr" });
+
+    expect(bitcoin.signing.message).toBe(false);
+    expect(bitcoin.signMessage).toBeUndefined();
   });
 });
