@@ -110,14 +110,10 @@ describe("wallet signing support", () => {
     }
   });
 
-  test("WalletConnect declares no typed data signing", async () => {
-    const { signingSupport } = await getSigningSupport(WalletOption.WALLETCONNECT);
-    expect(Object.values(signingSupport).some((support) => support?.typedData)).toBe(false);
-  });
-
   test.each([
     WalletOption.METAMASK,
     WalletOption.LEDGER,
+    WalletOption.WALLETCONNECT,
   ])("%s declares typed data on its EVM chains only", async (option) => {
     const { signingSupport, supportedChains } = await getSigningSupport(option);
     const evmChains = supportedChains.filter((chain) => (EVMChains as readonly Chain[]).includes(chain));
