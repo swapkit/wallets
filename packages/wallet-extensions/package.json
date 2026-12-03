@@ -159,6 +159,12 @@
       "default": "./dist/src/vultisig/index.js",
       "require": "./dist/src/vultisig/index.cjs",
       "types": "./dist/types/vultisig/index.d.ts"
+    },
+    "./vultisig/register": {
+      "bun": "./src/vultisig/register.ts",
+      "default": "./dist/src/vultisig/register.js",
+      "require": "./dist/src/vultisig/register.cjs",
+      "types": "./dist/types/vultisig/register.d.ts"
     }
   },
   "files": [
