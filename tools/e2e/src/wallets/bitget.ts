@@ -33,13 +33,13 @@ export const bitget: WalletDriver = {
   },
 
   async approveTransaction(context, extensionId) {
-    // Switching network comes first when the wallet sits on another EVM chain
+    // Switching network comes first when the wallet sits on another EVM chain, adding it if it was never used
     const { clicked } = await approveInPopup(context, extensionId, {
       contains: /switch networks|Signature confirmation/i,
-      labels: ["Approve", "Confirm"],
+      labels: ["Approve", "Add a network", "Confirm"],
       prepare: unlockIfLocked,
     });
-    if (clicked === "Approve") {
+    if (clicked !== "Confirm") {
       await approveInPopup(context, extensionId, {
         contains: /Signature confirmation/i,
         labels: ["Confirm"],

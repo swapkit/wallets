@@ -17,8 +17,8 @@ export class Widget {
     return this.page.locator("main");
   }
 
-  get submitButton() {
-    return this.panel.getByRole("button").last();
+  get swapButton() {
+    return this.panel.getByRole("button", { exact: true, name: "Swap" });
   }
 
   async open(setup: WidgetSetup) {
@@ -61,12 +61,13 @@ export class Widget {
 
   async swap(amount: string) {
     await this.panel.getByRole("textbox").first().fill(amount);
-    await expect(this.submitButton).toHaveText("Swap", { timeout: 90_000 });
-    await expect(this.submitButton).toBeEnabled();
+    // The Swap button turns enabled before the quote arrives, and clicking it then does nothing
+    await expect(this.panel.getByText(/^Fees:/)).toBeVisible({ timeout: 90_000 });
+    await expect(this.swapButton).toBeEnabled();
 
     const before = await this.storedTransactions();
-    await this.submitButton.click();
-    await this.page.getByRole("dialog").getByRole("button", { name: "Confirm swap" }).click();
+    await this.swapButton.click();
+    await this.page.getByRole("dialog").getByRole("button", { name: "Confirm swap" }).click({ timeout: 120_000 });
     await this.wallet.driver.approveTransaction(this.wallet.context, this.wallet.extensionId);
 
     // The widget records the broadcast hash in its history, which is what the user sees afterwards

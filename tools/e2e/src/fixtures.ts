@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type BrowserContext, test as base, chromium, type Page } from "@playwright/test";
+import { type BrowserContext, test as base, chromium, type Page, type Request } from "@playwright/test";
 import { type ExtensionName, ensureExtension } from "./extensions";
 import { loadSeedPhrase } from "./seed";
 import { bitget } from "./wallets/bitget";
@@ -79,10 +79,28 @@ export const test = base.extend<Fixtures, Options>({
       if (message.type() === "error" || message.type() === "warning")
         logs.push(`[${message.type()}] ${message.text()}`);
     });
+    page.on("pageerror", (error) => logs.push(`[pageerror] ${error.stack ?? error.message}`));
+    if (process.env.E2E_DEBUG) page.on("console", (message) => logs.push(`[${message.type()}] ${message.text()}`));
+    const pending = new Set<Request>();
+    const isApi = (request: Request) => new URL(request.url()).hostname.endsWith("swapkit.dev");
+    page.on("request", (request) => isApi(request) && pending.add(request));
+    page.on("requestfailed", (request) => {
+      pending.delete(request);
+      if (isApi(request)) logs.push(`[api] ${request.method()} ${request.url()} failed: ${request.failure()?.errorText}`);
+    });
+    page.on("requestfinished", async (request) => {
+      pending.delete(request);
+      const status = (await request.response())?.status();
+      if (isApi(request) && request.method() !== "GET") logs.push(`[api] ${request.method()} ${request.url()} ${status}`);
+    });
 
     await use(new Widget(page, wallet));
 
-    if (logs.length > 0) await testInfo.attach("widget-console", { body: logs.join("\n"), contentType: "text/plain" });
+    for (const request of pending) logs.push(`[api] ${request.method()} ${request.url()} never answered`);
+    if (logs.length === 0) return;
+    const path = testInfo.outputPath("widget-console.txt");
+    writeFileSync(path, logs.join("\n"));
+    await testInfo.attach("widget-console", { contentType: "text/plain", path });
   },
 });
 
