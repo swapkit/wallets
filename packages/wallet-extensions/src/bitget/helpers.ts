@@ -6,6 +6,11 @@ import type { SuiChainSigner } from "@swapkit/toolboxes/sui";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
 import { isEvmChain } from "../helpers/evmChain";
+import {
+  createBitcoinMessageSigner,
+  createSolanaMessageSigner,
+  createTronMessageSigner,
+} from "../helpers/messageSigning";
 import { applySolanaSignatures, type SolanaTransaction, solanaMessageOf } from "../helpers/solanaSigner";
 import { getTonConnectWallet } from "../helpers/tonConnect";
 import { createTronSigner } from "../helpers/tronSigner";
@@ -79,7 +84,13 @@ async function getBitcoinWalletMethods() {
     signer,
   });
 
-  return { ...toolbox, address };
+  const signMessage = await createBitcoinMessageSigner({
+    address,
+    sign: (message: string) => wallet.signMessage(message, "ecdsa"),
+    wallet: WalletOption.BITGET,
+  });
+
+  return { ...toolbox, address, signing: { message: !!signMessage }, signMessage };
 }
 
 async function getSolanaWalletMethods() {
@@ -115,7 +126,13 @@ async function getSolanaWalletMethods() {
     signTransaction,
   };
 
-  return { ...getSolanaToolbox({ signer }), address };
+  const signMessage = createSolanaMessageSigner({
+    address,
+    sign: provider.signMessage && (async (bytes: Uint8Array) => (await provider.signMessage?.(bytes))?.[0]?.signature),
+    wallet: WalletOption.BITGET,
+  });
+
+  return { ...getSolanaToolbox({ signer }), address, signing: { message: !!signMessage }, signMessage };
 }
 
 async function getTronWalletMethods() {
@@ -135,9 +152,17 @@ async function getTronWalletMethods() {
   if (!address) throw noAccountsError(Chain.Tron);
 
   const { getTronToolbox } = await import("@swapkit/toolboxes/tron");
-  const signer = createTronSigner({ address, tronWeb, wallet: WalletOption.BITGET, walletName: "Bitget" });
+  const signMessage = createTronMessageSigner({
+    address,
+    signMessageV2: tronWeb.trx.signMessageV2?.bind(tronWeb.trx),
+    wallet: WalletOption.BITGET,
+  });
+  const signer = {
+    ...createTronSigner({ address, tronWeb, wallet: WalletOption.BITGET, walletName: "Bitget" }),
+    signMessage,
+  };
 
-  return { ...getTronToolbox({ signer }), address };
+  return { ...getTronToolbox({ signer }), address, signing: { message: !!signMessage } };
 }
 
 async function getAptosWalletMethods() {
