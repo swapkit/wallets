@@ -6,6 +6,12 @@ import type { SuiChainSigner } from "@swapkit/toolboxes/sui";
 import type { TronTransaction } from "@swapkit/toolboxes/tron";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
+import {
+  createBitcoinMessageSigner,
+  createSolanaMessageSigner,
+  createTronMessageSigner,
+  hasTronMessageSigning,
+} from "../helpers/messageSigning";
 import { getTonConnectWallet } from "../helpers/tonConnect";
 import { getUtxoScriptTypeParams } from "../helpers/utxoScriptType";
 import type { BitgetProviders, BitgetSolanaTransaction } from "./types";
@@ -77,7 +83,13 @@ async function getBitcoinWalletMethods() {
     signer,
   });
 
-  return { ...toolbox, address };
+  const signMessage = await createBitcoinMessageSigner({
+    address,
+    sign: (message: string) => wallet.signMessage(message, "ecdsa"),
+    wallet: WalletOption.BITGET,
+  });
+
+  return { ...toolbox, address, signing: { message: !!signMessage }, signMessage };
 }
 
 async function getSolanaWalletMethods() {
@@ -129,7 +141,13 @@ async function getSolanaWalletMethods() {
     signTransaction,
   };
 
-  return { ...getSolanaToolbox({ signer }), address };
+  const signMessage = createSolanaMessageSigner({
+    address,
+    sign: provider.signMessage && ((bytes: Uint8Array) => provider.signMessage?.(bytes)),
+    wallet: WalletOption.BITGET,
+  });
+
+  return { ...getSolanaToolbox({ signer }), address, signMessage };
 }
 
 async function getTronWalletMethods() {
@@ -149,8 +167,12 @@ async function getTronWalletMethods() {
   if (!address) throw noAccountsError(Chain.Tron);
 
   const { getTronToolbox } = await import("@swapkit/toolboxes/tron");
+  const canSignMessage = hasTronMessageSigning(tronWeb.trx);
   const signer = {
     getAddress: () => Promise.resolve(address),
+    signMessage: canSignMessage
+      ? createTronMessageSigner({ address, trx: tronWeb.trx, wallet: WalletOption.BITGET })
+      : undefined,
     signTransaction: async (transaction: TronTransaction) => {
       const signed = await tronWeb.trx.sign(structuredClone(transaction));
 
@@ -164,7 +186,7 @@ async function getTronWalletMethods() {
     },
   };
 
-  return { ...getTronToolbox({ signer }), address };
+  return { ...getTronToolbox({ signer }), address, signing: { message: canSignMessage } };
 }
 
 async function getAptosWalletMethods() {

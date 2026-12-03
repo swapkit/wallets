@@ -23,6 +23,7 @@ export type BitgetSolanaProvider = {
   connect: () => Promise<{ publicKey?: PublicKey; accounts?: { address: string }[] } | undefined>;
   disconnect: () => Promise<void>;
   publicKey: PublicKey | null;
+  signMessage?: (message: Uint8Array) => Promise<{ signature: Uint8Array }[]>;
   signTransaction: (
     transaction: BitgetSolanaTransaction,
   ) => Promise<BitgetSolanaTransaction | { signedTransaction: Uint8Array }[]>;
@@ -34,6 +35,7 @@ export type BitgetTronProvider = {
     defaultAddress: { base58: string; hex: string };
     trx: {
       sign: (transaction: any) => Promise<any>;
+      signMessageV2?: (message: string) => Promise<string>;
       sendRawTransaction: (signedTransaction: any) => Promise<any>;
       getAccount: (address: string) => Promise<any>;
       getBalance: (address: string) => Promise<number>;
