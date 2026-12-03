@@ -39,7 +39,7 @@ export const okxWallet: ExtensionWallet<"connectOkx"> = createWallet({
     [Chain.Base]: { direct: true, typedData: true },
     [Chain.Berachain]: { direct: true, typedData: true },
     [Chain.BinanceSmartChain]: { direct: true, typedData: true },
-    [Chain.Bitcoin]: { direct: true },
+    [Chain.Bitcoin]: { direct: true, message: true },
     [Chain.Cardano]: { direct: true },
     [Chain.Cosmos]: { direct: true },
     [Chain.Ethereum]: { direct: true, typedData: true },
@@ -49,10 +49,11 @@ export const okxWallet: ExtensionWallet<"connectOkx"> = createWallet({
     [Chain.Optimism]: { direct: true, typedData: true },
     [Chain.Polygon]: { direct: true, typedData: true },
     [Chain.Robinhood]: { direct: true, typedData: true },
-    [Chain.Solana]: { direct: true },
+    [Chain.Solana]: { direct: true, message: true },
     [Chain.Starknet]: { direct: true },
     [Chain.Sui]: { direct: true },
     [Chain.Ton]: { direct: true },
+    // Tron message signing waits for OKX to support TronWeb's signMessageV2
     [Chain.Tron]: { direct: true },
     [Chain.XLayer]: { direct: true, typedData: true },
     // [Chain.Aptos]: blocked on toolbox
