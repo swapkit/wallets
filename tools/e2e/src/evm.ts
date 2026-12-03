@@ -1,6 +1,9 @@
 import { Contract, JsonRpcProvider } from "ethers";
 
-const RPC_URLS: Record<string, string> = { ETH: process.env.E2E_ETH_RPC ?? "https://ethereum-rpc.publicnode.com" };
+const RPC_URLS: Record<string, string> = {
+  AVAX: process.env.E2E_AVAX_RPC ?? "https://avalanche-c-chain-rpc.publicnode.com",
+  ETH: process.env.E2E_ETH_RPC ?? "https://ethereum-rpc.publicnode.com",
+};
 
 export function evmProvider(chain: string) {
   const url = RPC_URLS[chain];

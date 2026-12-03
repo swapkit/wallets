@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { WIDGET_URL } from "./env";
+import { USE_DEV_API, WIDGET_URL } from "./env";
 import type { ExtensionWallet } from "./fixtures";
 
 export type WidgetSetup = { chains: string[]; inputAsset: string; outputAsset: string; wallets: string[] };
@@ -28,6 +28,7 @@ export class Widget {
     // The playground reads its settings from localStorage, same as a user who configured it
     const formValues = {
       apiKey,
+      developMode: USE_DEV_API,
       enabledChains: setup.chains,
       enabledWalletOptions: setup.wallets,
       inputAsset: setup.inputAsset,
