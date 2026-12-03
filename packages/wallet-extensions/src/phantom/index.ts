@@ -8,6 +8,7 @@ import {
 } from "@swapkit/helpers";
 import { createWallet, getWalletSupportedChains } from "@swapkit/wallet-core";
 import type { getWallets as getStandardWallets } from "@wallet-standard/app";
+import { createSolanaMessageSigner } from "../helpers/messageSigning";
 import { getUtxoScriptTypeParams } from "../helpers/utxoScriptType";
 import type { ExtensionWallet } from "../walletTypes";
 
@@ -34,7 +35,10 @@ export const phantomWallet: ExtensionWallet<"connectPhantom"> = createWallet({
     },
   // Bitcoin disabled until Phantom's Wallet Standard integration is reviewed
   name: "connectPhantom",
-  signingSupport: { [Chain.Ethereum]: { direct: true, typedData: true }, [Chain.Solana]: { direct: true } },
+  signingSupport: {
+    [Chain.Ethereum]: { direct: true, typedData: true },
+    [Chain.Solana]: { direct: true, message: true },
+  },
   supportedChains: [Chain.Ethereum, Chain.Solana],
   walletType: WalletOption.PHANTOM,
 });
@@ -213,7 +217,13 @@ async function getWalletMethods(chain: PhantomSupportedChain) {
         return txid;
       };
 
-      return { ...toolbox, address, transfer };
+      const signMessage = createSolanaMessageSigner({
+        address,
+        sign: provider.signMessage && ((bytes: Uint8Array) => provider.signMessage(bytes, "utf8")),
+        wallet: WalletOption.PHANTOM,
+      });
+
+      return { ...toolbox, address, signMessage, transfer };
     }
 
     default: {
