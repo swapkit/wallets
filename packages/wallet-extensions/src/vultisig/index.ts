@@ -1,3 +1,5 @@
+import "./register";
+
 import {
   Chain,
   type CosmosChain,
