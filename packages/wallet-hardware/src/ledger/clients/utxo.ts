@@ -201,8 +201,6 @@ const BaseLedgerUTXO = ({
         return await runBtcOperation({ operation: (app) => app.getWalletXpub({ path, xpubVersion }) });
       },
 
-      // The app hashes the message under its own coin prefix and answers the parity of the recovery id, which
-      // BIP-137 encodes as 31 or 32 for a compressed key.
       signMessage: async (message: string) => {
         const { r, s, v } = await runBtcOperation({
           operation: (app) => app.signMessage(derivationPath, toMessageHex(message)),

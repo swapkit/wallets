@@ -369,7 +369,6 @@ async function getUTXOWalletMethods({
   const signAndBroadcastTransaction = async (transaction: Transaction | ZcashTransaction) =>
     toolbox.broadcastTx(await signLedgerTransaction({ transaction }));
 
-  // The apps sign BIP-137 only, which proves ownership of legacy and native SegWit single-key addresses.
   const signMessage =
     signDeviceMessage && isSingleKeyBIP137Address(address, utxoChain)
       ? async (message: string) => {

@@ -17,7 +17,6 @@ import {
 } from "../helpers/ledgerJsDmkBridge";
 import { toMessageHex } from "../helpers/messageSignature";
 
-// The Tron app answers this word to a message request while its "Blind signing" setting is off.
 const BLIND_SIGNING_DISABLED_STATUS_WORD = "6a8c";
 
 type TronLedgerParams = LedgerJsClientParams<DerivationPathArray | string>;
@@ -81,7 +80,6 @@ export class TronLedgerInterface implements TronSigner {
     });
   };
 
-  // TIP-191, as TronWeb signMessageV2: the app hashes the prefix, the byte length and the message.
   signMessage = async (message: string) => {
     try {
       const signature = await this.runTronOperation({

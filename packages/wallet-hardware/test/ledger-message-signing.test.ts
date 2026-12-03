@@ -18,7 +18,6 @@ function derInteger(bytes: Uint8Array) {
   return [0x02, body.length, ...body];
 }
 
-// lib-app-bitcoin answers a DER signature whose first byte carries the parity of the recovery id.
 function createLegacyMessageApp(sign: (message: string) => Promise<string>) {
   const transport = new Transport();
   let received = new Uint8Array();
@@ -26,7 +25,6 @@ function createLegacyMessageApp(sign: (message: string) => Promise<string>) {
   transport.exchange = async (apdu) => {
     const [p1, p2, data] = [apdu[2], apdu[3], apdu.subarray(5)];
     if (p1 === 0x00) {
-      // The first chunk opens with the path (count, then four bytes each) and the two-byte message length.
       const chunk = p2 === 0x01 ? data.subarray(1 + (data[0] ?? 0) * 4 + 2) : data;
       received = new Uint8Array([...received, ...chunk]);
       return Buffer.from(SW_OK);
@@ -51,7 +49,6 @@ describe("ledger message signing", () => {
     const address = await keystore.getAddress();
     const sign = async (message: string) => (await keystore.signMessage?.(message)) ?? "";
 
-    // Some r values start with a zero byte, which LedgerJS drops; the signature must still be 65 bytes.
     let shortR: string | undefined;
     for (let nonce = 0; !shortR; nonce++) {
       const message = `{"action":"cancel_and_withdraw","nonce":${nonce}}`;
@@ -74,7 +71,6 @@ describe("ledger message signing", () => {
     const message = '{"action":"cancel_and_withdraw","chain":"TRON"}';
     const expected = (await keystore.signMessage?.(message)) ?? "";
 
-    // The app answers r, s and the bare parity.
     const transport = new Transport();
     transport.exchange = () => {
       const parity = (Number.parseInt(expected.slice(-2), 16) - 27).toString(16).padStart(2, "0");
