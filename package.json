@@ -1,7 +1,5 @@
 {
-  "dependencies": {
-    "@swapkit/cosmos-signer": "0.2.0"
-  },
+  "dependencies": { "@swapkit/cosmos-signer": "0.2.0" },
   "devDependencies": {
     "@biomejs/biome": "2.4.13",
     "@changesets/changelog-github": "0.6.0",
@@ -27,9 +25,7 @@
     "zod": "4.4.3"
   },
   "name": "swapkit-wallets",
-  "overrides": {
-    "nuqs": "2.8.9"
-  },
+  "overrides": { "nuqs": "2.8.9" },
   "packageManager": "bun@1.4.5",
   "private": true,
   "scripts": {
@@ -53,9 +49,5 @@
     "type-check:ci": "bun run --filter './packages/*' type-check",
     "version-bump": "bunx changeset version && bun run enrich:changelogs && bun install"
   },
-  "workspaces": [
-    "packages/*",
-    "playgrounds/*",
-    "tools/*"
-  ]
+  "workspaces": ["packages/*", "playgrounds/*", "tools/*"]
 }
