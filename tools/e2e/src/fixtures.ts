@@ -86,12 +86,14 @@ export const test = base.extend<Fixtures, Options>({
     page.on("request", (request) => isApi(request) && pending.add(request));
     page.on("requestfailed", (request) => {
       pending.delete(request);
-      if (isApi(request)) logs.push(`[api] ${request.method()} ${request.url()} failed: ${request.failure()?.errorText}`);
+      if (isApi(request))
+        logs.push(`[api] ${request.method()} ${request.url()} failed: ${request.failure()?.errorText}`);
     });
     page.on("requestfinished", async (request) => {
       pending.delete(request);
       const status = (await request.response())?.status();
-      if (isApi(request) && request.method() !== "GET") logs.push(`[api] ${request.method()} ${request.url()} ${status}`);
+      if (isApi(request) && request.method() !== "GET")
+        logs.push(`[api] ${request.method()} ${request.url()} ${status}`);
     });
 
     await use(new Widget(page, wallet));

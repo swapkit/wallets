@@ -9,10 +9,13 @@ function extensionPages(context: BrowserContext, extensionId: string) {
 }
 
 function readText(page: Page) {
-  return page
-    .locator("body")
-    .innerText()
-    .catch(() => "");
+  return (
+    page
+      .locator("body")
+      // biome-ignore lint/nursery/useDomNodeTextContent: only visible text, Bitget keeps hidden screens in the DOM
+      .innerText()
+      .catch(() => "")
+  );
 }
 
 // Extensions keep hidden dialogs in the DOM, so only the button that is really on top counts.
@@ -28,6 +31,7 @@ function clickTopmostButton(page: Page, labels: string[]) {
       });
 
       for (const label of wanted) {
+        // biome-ignore lint/nursery/useDomNodeTextContent: only visible text, Bitget keeps hidden screens in the DOM
         const button = onTop.filter((el) => el.innerText.trim().toLowerCase() === label.toLowerCase()).at(-1);
         if (button) {
           button.click();
