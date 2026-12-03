@@ -21,6 +21,14 @@ function invalidSignatureError({ address, chain, wallet }: SignerParams & { chai
   });
 }
 
+// TronLink answers v as 00 or 01 for Ledger accounts instead of 1b or 1c.
+function toTronRecoverySignature(signature: unknown) {
+  if (typeof signature !== "string" || !/^0x[0-9a-f]{130}$/i.test(signature)) return undefined;
+
+  const v = Number.parseInt(signature.slice(130), 16);
+  return v < 27 ? `${signature.slice(0, 130)}${(v + 27).toString(16)}` : signature;
+}
+
 export function hasTronMessageSigning(trx?: TronMessageProvider) {
   return typeof trx?.signMessageV2 === "function";
 }
@@ -30,9 +38,9 @@ export function createTronMessageSigner({ address, trx, wallet }: SignerParams &
   return async (message: string) => {
     if (!trx.signMessageV2) throw notSupportedError({ chain: Chain.Tron, wallet });
 
-    const signature: unknown = await trx.signMessageV2(message);
+    const signature = toTronRecoverySignature(await trx.signMessageV2(message));
     const { verifyTronSignedMessage } = await import("@swapkit/toolboxes/tron");
-    if (!(typeof signature === "string" && verifyTronSignedMessage({ address, message, signature }))) {
+    if (!(signature && verifyTronSignedMessage({ address, message, signature }))) {
       throw invalidSignatureError({ address, chain: Chain.Tron, wallet });
     }
 
