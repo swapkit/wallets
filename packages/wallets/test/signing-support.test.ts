@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { type AddChainType, Chain, EVMChains, UTXOScriptType, WalletOption } from "@swapkit/helpers";
+import { verifyBIP322SignedMessage } from "@swapkit/toolboxes/utxo";
 import type { ChainSigningSupport, DirectSigningSupport } from "@swapkit/wallet-core";
 import { keystoreWallet } from "../src/keystore";
 import { loadWallet } from "../src/utils";
@@ -47,6 +48,8 @@ const DIRECT_SIGNING_ON_DEVELOP: Partial<Record<WalletOption, Chain[]>> = {
   [WalletOption.METAMASK]: [...EVMChains, Chain.Solana],
 };
 
+const PHRASE = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+
 describe("wallet signing support", () => {
   // Other test files leave a stub `window` on globalThis. With one present, @passkeys/core (re-exported by the
   // passkeys connector) builds a DOMParser at import time, which Bun does not provide, so load connectors without it.
@@ -58,41 +61,41 @@ describe("wallet signing support", () => {
     if (leakedWindow !== undefined) globalThis.window = leakedWindow;
   });
 
-  test("no connector other than the keystore declares Bitcoin message signing", async () => {
-    for (const option of Object.values(WalletOption).filter((option) => option !== WalletOption.KEYSTORE)) {
+  test("no connector declares the retired btcMessage capability", async () => {
+    for (const option of Object.values(WalletOption)) {
       const { signingSupport } = await getSigningSupport(option);
-      for (const support of Object.values(signingSupport)) expect(support?.btcMessage).toBeUndefined();
+      for (const support of Object.values(signingSupport)) expect(support).not.toHaveProperty("btcMessage");
     }
   });
 
-  test("the keystore declares Bitcoin message signing on Bitcoin only", async () => {
+  test("a keystore on a BIP-84 Bitcoin derivation declares message signing and signs BIP-137", async () => {
     const added: Parameters<AddChainType>[0][] = [];
     await keystoreWallet.connectKeystore.connectWallet({ addChain: (wallet) => added.push(wallet) })(
       [Chain.Bitcoin, Chain.Litecoin],
-      "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+      PHRASE,
     );
 
     const bitcoin = added.find((wallet) => wallet.chain === Chain.Bitcoin);
-    expect(bitcoin?.signing?.btcMessage).toBe(true);
+    expect(bitcoin?.signing?.message).toBe(true);
 
     const signature = Buffer.from((await bitcoin?.signMessage?.("SwapKit BIP-137")) ?? "", "base64");
     expect(signature).toHaveLength(65);
     expect(signature[0]).toBeWithin(39, 43);
-    expect(added.find((wallet) => wallet.chain === Chain.Litecoin)?.signing?.btcMessage).toBeUndefined();
   });
 
-  test("a keystore on a Taproot Bitcoin derivation does not declare Bitcoin message signing", async () => {
+  test("a keystore on a Taproot Bitcoin derivation signs a BIP-322 message its address verifies", async () => {
     const added: Parameters<AddChainType>[0][] = [];
     await keystoreWallet.connectKeystore.connectWallet({ addChain: (wallet) => added.push(wallet) })(
       [Chain.Bitcoin],
-      "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+      PHRASE,
       { [Chain.Bitcoin]: { derivationPath: [86, 0, 0, 0, 0], scriptType: UTXOScriptType.P2TR } },
     );
 
     const bitcoin = added.find((wallet) => wallet.chain === Chain.Bitcoin);
-    expect(bitcoin?.signing?.btcMessage).not.toBe(true);
-    expect(bitcoin?.signing?.direct).toBe(true);
-    await expect(bitcoin?.signMessage?.("swapkit")).rejects.toThrow("toolbox_utxo_unsupported_script_type");
+    expect(bitcoin?.signing).toEqual({ direct: true, message: true });
+
+    const signature = (await bitcoin?.signMessage?.("swapkit")) ?? "";
+    expect(verifyBIP322SignedMessage({ address: bitcoin?.address ?? "", message: "swapkit", signature })).toBe(true);
   });
 
   test("the legacy directSigningSupport alias mirrors signingSupport direct", async () => {
