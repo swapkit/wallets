@@ -225,3 +225,28 @@ describe("keystore phrase generation", () => {
     expect(await decryptFromKeystore(keystore, "password")).toBe(phrase);
   });
 });
+
+describe("keystore named NEAR account", () => {
+  test("forwards the NEAR account to the toolbox and fails the connect when the phrase doesn't control it", async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const { id } = JSON.parse(String(init?.body ?? "{}")) as { id?: unknown };
+      const keys = [
+        { access_key: { nonce: 1, permission: "FullAccess" }, public_key: "ed25519:11111111111111111111111111111111" },
+      ];
+      return new Response(JSON.stringify({ id, jsonrpc: "2.0", result: { keys } }));
+    }) as typeof fetch;
+
+    try {
+      await expect(
+        createKeystoreWallet({
+          chains: [Chain.Bitcoin, Chain.Near],
+          nearAccountId: "hippo1.near",
+          phrase: TEST_PHRASE,
+        }),
+      ).rejects.toMatchObject({ errorKey: "toolbox_near_account_key_mismatch" });
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});

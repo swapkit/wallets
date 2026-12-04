@@ -39,6 +39,8 @@ export type KeystoreDerivationPathMap = {
     : DerivationPathArray | { derivationPath: DerivationPathArray };
 };
 export type KeystoreDerivationPathMapOrIndex = KeystoreDerivationPathMap | number;
+/** `nearAccountId` uses a named NEAR account (alice.near) that has the phrase's key, instead of its implicit account. */
+export type KeystoreConnectOptions = { nearAccountId?: string };
 
 function readChainDerivation<C extends Chain>(chain: C, entry: KeystoreChainDerivation | undefined) {
   // Only an absent entry means the default path; 0, "", false and null are mistakes.
@@ -185,8 +187,9 @@ export const keystoreWallet = createWallet({
       chains: Chain[],
       phrase: string,
       derivationPathMapOrIndex?: KeystoreDerivationPathMapOrIndex,
+      options?: KeystoreConnectOptions,
     ) {
-      const wallets = await createKeystoreWallet({ chains, derivationPathMapOrIndex, phrase });
+      const wallets = await createKeystoreWallet({ chains, derivationPathMapOrIndex, phrase, ...options });
 
       for (const wallet of Object.values(wallets)) {
         addChain({
@@ -211,11 +214,12 @@ export async function createKeystoreWallet<T extends Chain[]>({
   chains,
   phrase,
   derivationPathMapOrIndex,
+  nearAccountId,
 }: {
   chains: T;
   phrase: string;
   derivationPathMapOrIndex?: KeystoreDerivationPathMapOrIndex;
-}) {
+} & KeystoreConnectOptions) {
   if (typeof phrase !== "string" || !phrase.trim()) {
     throw new SwapKitError("wallet_missing_params", { param: "phrase", wallet: WalletOption.KEYSTORE });
   }
@@ -262,9 +266,12 @@ export async function createKeystoreWallet<T extends Chain[]>({
       const { getToolbox } = await import("@swapkit/toolboxes");
 
       // Toolboxes must never receive path and index together; without a path each derives its own default.
-      const toolboxParams = derivationPath
-        ? { derivationPath, phrase, ...(scriptType ? { scriptType } : {}) }
-        : { index: walletIndex, phrase };
+      const toolboxParams = {
+        ...(derivationPath
+          ? { derivationPath, phrase, ...(scriptType ? { scriptType } : {}) }
+          : { index: walletIndex, phrase }),
+        ...(chain === Chain.Near && nearAccountId ? { accountId: nearAccountId } : {}),
+      };
       const toolbox = await getToolbox(chain, toolboxParams as Parameters<typeof getToolbox>[1]);
       const address = (await toolbox.getAddress()) || "";
 
@@ -278,6 +285,10 @@ export async function createKeystoreWallet<T extends Chain[]>({
       return wallet;
     }),
   );
+
+  // An account the phrase doesn't control is a configuration error, not a chain that failed to connect.
+  const nearResult = walletResults[derivations.findIndex(({ chain }) => chain === Chain.Near)];
+  if (nearAccountId && nearResult?.status === "rejected") throw nearResult.reason;
 
   const wallets = walletResults.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
   const firstResult = walletResults[0];
