@@ -1,5 +1,31 @@
 # @swapkit-dev/wallet-mobile
 
+## 4.3.35
+
+### Patch Changes
+
+- [#253](https://github.com/swapkit/wallets/pull/253) [`7395dff`](https://github.com/swapkit/wallets/commit/7395dff6cdac88b0796894cd2c9756f51a9b9c29) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Update SwapKit SDK dependencies:
+
+  - [#551](https://github.com/swapkit/sdk/pull/551) Sign NEAR limit order cancels with the connected wallet
+  - [#542](https://github.com/swapkit/sdk/pull/542) Let Solana sends choose a faster fee level based on current network demand
+  - [#553](https://github.com/swapkit/sdk/pull/553) Include activation costs when estimating transfer fees to new addresses
+  - [#549](https://github.com/swapkit/sdk/pull/549) Add message signing and verification for Bitcoin-family chains, Tron, Solana and EVM
+  - [#538](https://github.com/swapkit/sdk/pull/538) Swap quotes can ask for an exact output amount (via @swapkit/helpers@6.8.0)
+  - [#550](https://github.com/swapkit/sdk/pull/550) Taproot message signing and verification (via @swapkit/helpers@6.8.0)
+  - [#552](https://github.com/swapkit/sdk/pull/552) Read Tron balances from the configured node so funded wallets stop showing as empty (via @swapkit/helpers@6.8.0)
+  - [#555](https://github.com/swapkit/sdk/pull/555) Fix Aptos token balances and reject incomplete addresses (via @swapkit/helpers@6.8.0)
+  - [#532](https://github.com/swapkit/sdk/pull/532) Register .near names from any NEAR wallet and confirm the account was created (via @swapkit/helpers@6.8.0)
+  - [#545](https://github.com/swapkit/sdk/pull/545) Stop Stellar token sends to accounts that cannot receive the token (via @swapkit/helpers@6.8.0)
+  - [#547](https://github.com/swapkit/sdk/pull/547) SwapKitApi.getGasRate returns the gas rates instead of always failing (via @swapkit/helpers@6.8.0)
+  - [#556](https://github.com/swapkit/sdk/pull/556) Large Solana transfers sign the exact amount, and oversized UTXO amounts are refused instead of rounded (via @swapkit/helpers@6.8.0)
+  - [#543](https://github.com/swapkit/sdk/pull/543) Reject Bitcoin-style sends that are too small before asking the user to sign (via @swapkit/helpers@6.8.0)
+  - [#548](https://github.com/swapkit/sdk/pull/548) [Bot] Update Token List (via @swapkit/helpers@6.8.0)
+  - …and 4 more dependency changes
+  - [#541](https://github.com/swapkit/sdk/pull/541) Let apps check a Stellar memo before sending
+  - [#540](https://github.com/swapkit/sdk/pull/540) Let apps check an XRP destination tag before sending
+  - [#537](https://github.com/swapkit/sdk/pull/537) Zcash can read its chain data from a Blockbook provider such as QuickNode
+  - [#536](https://github.com/swapkit/sdk/pull/536) Zcash transfers no longer make one extra request per unspent output
+
 ## 4.3.34
 
 ### Patch Changes
