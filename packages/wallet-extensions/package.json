@@ -167,11 +167,16 @@
       "types": "./dist/types/vultisig/register.d.ts"
     }
   },
-  "files": ["dist/", "src/"],
+  "files": [
+    "dist/",
+    "src/"
+  ],
   "homepage": "https://github.com/swapkit/wallets",
   "license": "SEE LICENSE IN LICENSE",
   "name": "@swapkit/wallet-extensions",
-  "publishConfig": { "access": "public" },
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "directory": "packages/wallet-extensions",
     "type": "git",
@@ -185,5 +190,5 @@
     "type-check:go": "tsgo"
   },
   "type": "module",
-  "version": "4.10.1"
+  "version": "4.11.0"
 }
