@@ -133,4 +133,19 @@ describe("trust wallet extension", () => {
       [Chain.Tron]: TRON_ADDRESS,
     });
   });
+
+  test("does not register Tron when the approval returns no success code", async () => {
+    const provider = Object.assign(new TrustLikeProvider(), {
+      tronLink: {
+        request: () => Promise.resolve(undefined),
+        tronWeb: { defaultAddress: { base58: TRON_ADDRESS }, trx: { sign: () => Promise.resolve({}) } },
+      },
+    });
+    const { added, connect } = connectWith(provider);
+
+    await expect(connect([Chain.Tron])).rejects.toMatchObject({
+      message: expect.stringContaining("core_wallet_connection_failed"),
+    });
+    expect(added.some(({ chain }) => chain === Chain.Tron)).toBe(false);
+  });
 });

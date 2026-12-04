@@ -1,7 +1,7 @@
 import { Chain, SwapKitError, type WalletOption } from "@swapkit/helpers";
 import type { TronSigner, TronTransaction } from "@swapkit/toolboxes/tron";
 
-type TronWebSigner = { trx: { sign: (transaction: any) => Promise<any> } };
+export type TronWebSigner = { trx: { sign: (transaction: any) => Promise<any> } };
 
 export function createTronSigner({
   address,

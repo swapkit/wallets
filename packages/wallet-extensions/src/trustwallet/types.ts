@@ -1,5 +1,7 @@
-import type { PublicKey, Transaction, VersionedTransaction } from "@solana/web3.js";
+import type { PublicKey } from "@solana/web3.js";
 import type { EthereumWindowProvider } from "@swapkit/helpers";
+import type { SolanaTransaction } from "../helpers/solanaSigner";
+import type { TronWebSigner } from "../helpers/tronSigner";
 
 export type TrustWalletBtcAccount = { address: string; addressType?: string; publicKey?: string; purpose?: string };
 
@@ -9,18 +11,16 @@ export type TrustWalletBtcProvider = {
   signPSBT: (params: { psbtHex: string; options?: { autoFinalized?: boolean } }) => Promise<string>;
 };
 
-export type TrustWalletSolanaTransaction = Transaction | VersionedTransaction;
-
 export type TrustWalletSolanaProvider = {
   connect: () => Promise<{ publicKey?: PublicKey } | undefined>;
   disconnect: () => Promise<void>;
   publicKey: PublicKey | null;
-  signTransaction: <T extends TrustWalletSolanaTransaction>(transaction: T) => Promise<T>;
+  signTransaction: <T extends SolanaTransaction>(transaction: T) => Promise<T>;
 };
 
 export type TrustWalletTronProvider = {
-  request: (args: { method: string; params?: unknown }) => Promise<{ code: number; message?: string }>;
-  tronWeb?: { defaultAddress?: { base58?: string }; trx: { sign: (transaction: any) => Promise<any> } };
+  request: (args: { method: string; params?: unknown }) => Promise<{ code: number; message?: string } | undefined>;
+  tronWeb?: TronWebSigner & { defaultAddress?: { base58?: string } };
 };
 
 export type TrustWalletProvider = EthereumWindowProvider & {

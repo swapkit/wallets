@@ -126,6 +126,18 @@ async function getTronWalletMethods() {
       wallet: WalletOption.TRUSTWALLET_WEB,
     });
   }
+  // Trust answers nothing when no account was granted, and defaultAddress can still hold an old one
+  if (response?.code !== 200) {
+    throw new SwapKitError({
+      errorKey: "core_wallet_connection_failed",
+      info: {
+        chain: Chain.Tron,
+        code: response?.code,
+        message: response?.message,
+        wallet: WalletOption.TRUSTWALLET_WEB,
+      },
+    });
+  }
 
   const tronWeb = provider.tronWeb;
   const address = tronWeb?.defaultAddress?.base58;
