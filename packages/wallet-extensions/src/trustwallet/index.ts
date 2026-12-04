@@ -2,7 +2,7 @@ import { Chain, EVMChains, filterSupportedChains, WalletOption } from "@swapkit/
 import { createWallet, getWalletSupportedChains } from "@swapkit/wallet-core";
 import { isEvmChain } from "../helpers/evmChain";
 import type { ExtensionWallet } from "../walletTypes";
-import { getEvmWalletMethods, getNonEvmWalletMethods, requestEvmAccounts } from "./helpers";
+import { getEvmWalletMethods, getNonEvmWalletMethods, requestEvmAccounts, revokeEvmPermissions } from "./helpers";
 
 export type {
   TrustWalletBtcProvider,
@@ -20,8 +20,13 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
       // Trust rejects a second account request while one is pending, so each approval is asked for on its own.
       if (evmChains.length > 0) {
         await requestEvmAccounts();
+        // All EVM chains share one site permission, so it is revoked once instead of once per chain
+        let revoked: Promise<unknown> | undefined;
+        const disconnect = () => (revoked ??= revokeEvmPermissions());
         await Promise.all(
-          evmChains.map(async (chain) => addChain({ ...(await getEvmWalletMethods(chain)), chain, walletType })),
+          evmChains.map(async (chain) =>
+            addChain({ ...(await getEvmWalletMethods(chain, disconnect)), chain, walletType }),
+          ),
         );
       }
 

@@ -32,7 +32,11 @@ export async function requestEvmAccounts() {
   await getTrustWallet().request({ method: "eth_requestAccounts" });
 }
 
-export async function getEvmWalletMethods(chain: EVMChain) {
+export function revokeEvmPermissions() {
+  return getTrustWallet().request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] });
+}
+
+export async function getEvmWalletMethods(chain: EVMChain, disconnect: () => Promise<unknown>) {
   const { BrowserProvider } = await import("ethers");
   const { getEvmToolboxAsync } = await import("@swapkit/toolboxes/evm");
 
@@ -48,7 +52,7 @@ export async function getEvmWalletMethods(chain: EVMChain) {
       toolbox: { ...toolbox, getBalance: () => toolbox.getBalance(address) },
     }),
     address,
-    disconnect: () => provider.send("wallet_revokePermissions", [{ eth_accounts: {} }]),
+    disconnect,
   };
 }
 

@@ -28,6 +28,7 @@ async function approve<T>(value: T) {
 class TrustLikeProvider {
   approved = false;
   requestAccountsCalls = 0;
+  revokeCalls = 0;
 
   async request({ method }: { method: string; params?: unknown[] }) {
     if (method === "eth_requestAccounts") {
@@ -38,6 +39,7 @@ class TrustLikeProvider {
       return [ADDRESS];
     }
     if (method === "eth_accounts") return this.approved ? [ADDRESS] : [];
+    if (method === "wallet_revokePermissions") this.revokeCalls += 1;
     return null;
   }
 }
@@ -84,13 +86,13 @@ afterAll(() => {
 
 function connectWith(provider: TrustLikeProvider & Record<string, unknown>) {
   (globalThis as any).window = { trustwallet: provider };
-  const added: { chain: Chain; address: string }[] = [];
+  const added: { chain: Chain; address: string; disconnect?: () => Promise<unknown> }[] = [];
   return {
     added,
     connect: async (chains: Chain[]) => {
       const { trustwalletWallet } = await import("../src/trustwallet");
       await trustwalletWallet.connectTrustWallet.connectWallet({
-        addChain: (wallet: { chain: Chain; address: string }) => added.push(wallet),
+        addChain: (wallet: (typeof added)[number]) => added.push(wallet),
       } as any)(chains);
     },
   };
@@ -108,6 +110,9 @@ describe("trust wallet extension", () => {
       [Chain.Arbitrum, Chain.Base, Chain.BinanceSmartChain, Chain.Ethereum].sort(),
     );
     expect(added.every(({ address }) => address === ADDRESS)).toBe(true);
+
+    await Promise.all(added.map(({ disconnect }) => disconnect?.()));
+    expect(provider.revokeCalls).toBe(1);
   });
 
   test("asks for Bitcoin, Solana and Tron one approval at a time", async () => {
