@@ -27,10 +27,12 @@ import {
   getUTXOAccountPath,
   getUTXOAddressPath,
   getUtxoApi,
+  isSingleKeyBIP137Address,
   type UTXOBuildTxParams,
   type UTXOForMultiAddressTransfer,
   type UTXOTransferParams,
   type UTXOType,
+  verifyBitcoinSignedMessage,
 } from "@swapkit/toolboxes/utxo";
 import type { Transaction, ZcashTransaction } from "@swapkit/utxo-signer";
 import { createWallet, getWalletSupportedChains, type HardwareExtendedPublicKeyInfo } from "@swapkit/wallet-core";
@@ -186,20 +188,20 @@ export const ledgerWallet = createWallet({
   name: "connectLedger",
   signingSupport: {
     ...Object.fromEntries(LEDGER_EVM_CHAINS.map((chain) => [chain, { direct: true, typedData: true }])),
-    [Chain.Bitcoin]: { direct: true },
-    [Chain.BitcoinCash]: { direct: true },
+    [Chain.Bitcoin]: { direct: true, message: true },
+    [Chain.BitcoinCash]: { direct: true, message: true },
     [Chain.Cardano]: { direct: true },
     [Chain.Cosmos]: { direct: true },
-    [Chain.Dash]: { direct: true },
-    [Chain.Dogecoin]: { direct: true },
-    [Chain.Litecoin]: { direct: true },
+    [Chain.Dash]: { direct: true, message: true },
+    [Chain.Dogecoin]: { direct: true, message: true },
+    [Chain.Litecoin]: { direct: true, message: true },
     [Chain.Near]: { direct: true },
     [Chain.Ripple]: { direct: true },
     [Chain.Stellar]: { direct: true },
     [Chain.Sui]: { direct: true },
     [Chain.THORChain]: { direct: true },
     [Chain.Ton]: { direct: true },
-    [Chain.Tron]: { direct: true },
+    [Chain.Tron]: { direct: true, message: true },
     // ZEC transparent transfers use DSK, but route-level PCZT signing remains unsupported.
   },
   supportedChains: [...LEDGER_SUPPORTED_CHAINS_CONFIG],
@@ -306,7 +308,7 @@ async function getUTXOWalletMethods({
     (chain === Chain.Bitcoin ? getUTXOScriptTypeForPath(derivationPath) : undefined) ??
     getScriptTypeForAddress(address, utxoChain);
 
-  const { publicKey, signLedgerTransaction, toolboxSigner } = await match(chain)
+  const { publicKey, signDeviceMessage, signLedgerTransaction, toolboxSigner } = await match(chain)
     .with(Chain.Bitcoin, async () => {
       const bitcoinSigner = signer as BitcoinLedgerClient;
       // Nested SegWit and taproot inputs need the key behind them (redeemScript, tapInternalKey).
@@ -314,6 +316,7 @@ async function getUTXOWalletMethods({
       const publicKey = needsPublicKey ? await bitcoinSigner.getPublicKey() : undefined;
       return {
         publicKey,
+        signDeviceMessage: bitcoinSigner.signMessage,
         signLedgerTransaction: ({ inputUtxos, transaction }: SignLedgerTransactionParams) =>
           bitcoinSigner.signTransactionHex({ inputUtxos, tx: transaction as Transaction }),
         toolboxSigner: {
@@ -328,6 +331,7 @@ async function getUTXOWalletMethods({
       const legacySigner = signer as LegacyUTXOLedgerClient;
       return {
         publicKey: undefined,
+        signDeviceMessage: legacySigner.signMessage,
         signLedgerTransaction: ({ inputUtxos, transaction }: SignLedgerTransactionParams) =>
           signLegacyPsbtTransaction({
             chain: utxoChain,
@@ -342,6 +346,7 @@ async function getUTXOWalletMethods({
       const zcashSigner = signer as ZcashLedgerClient;
       return {
         publicKey: undefined,
+        signDeviceMessage: undefined,
         signLedgerTransaction: async ({ inputUtxos, transaction }: SignLedgerTransactionParams) => {
           if (!("consensusBranchId" in transaction)) {
             throw new SwapKitError("wallet_ledger_method_not_supported", {
@@ -363,6 +368,17 @@ async function getUTXOWalletMethods({
     : getUtxoToolbox(utxoChain, { scriptType });
   const signAndBroadcastTransaction = async (transaction: Transaction | ZcashTransaction) =>
     toolbox.broadcastTx(await signLedgerTransaction({ transaction }));
+
+  const signMessage =
+    signDeviceMessage && isSingleKeyBIP137Address(address, utxoChain)
+      ? async (message: string) => {
+          const signature = await signDeviceMessage(message);
+          if (!verifyBitcoinSignedMessage({ address, chain: utxoChain, message, signature })) {
+            throw new SwapKitError({ errorKey: "wallet_ledger_invalid_signature", info: { address, chain } });
+          }
+          return signature;
+        }
+      : undefined;
 
   // The toolbox's transfer parameters plus a public key override; the sender is always the Ledger account.
   const transfer = async (params: UTXOTransferParams & Pick<UTXOBuildTxParams, "enableRBF" | "publicKey">) => {
@@ -572,6 +588,8 @@ async function getUTXOWalletMethods({
     getExtendedPublicKey,
     getExtendedPublicKeyInfo,
     signAndBroadcastTransaction,
+    signing: { message: !!signMessage },
+    signMessage,
     transfer,
     transferFromMultipleAddresses,
   };
@@ -698,12 +716,20 @@ async function getTronWalletMethods({
   onDeviceActionState,
   transport,
 }: WalletMethodsParams<Chain.Tron>) {
-  const { getTronToolbox } = await import("@swapkit/toolboxes/tron");
+  const { getTronToolbox, verifyTronSignedMessage } = await import("@swapkit/toolboxes/tron");
   const signer = await getLedgerClient({ chain, derivationPath, dmkSession, onDeviceActionState, transport });
   const address = await getLedgerAddress({ chain, ledgerClient: signer });
   const toolbox = getTronToolbox({ signer });
 
-  return { ...toolbox, address };
+  const signMessage = async (message: string) => {
+    const signature = await signer.signMessage(message);
+    if (!verifyTronSignedMessage({ address, message, signature })) {
+      throw new SwapKitError({ errorKey: "wallet_ledger_invalid_signature", info: { address, chain } });
+    }
+    return signature;
+  };
+
+  return { ...toolbox, address, signMessage };
 }
 
 async function getSuiWalletMethods({
