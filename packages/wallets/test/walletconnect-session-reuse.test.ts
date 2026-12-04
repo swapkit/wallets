@@ -12,7 +12,7 @@ import {
   DEFAULT_TRON_METHODS,
   getPreferredPairingTopic,
   getPreferredSession,
-  getSessionDirectSigningSupport,
+  getSessionSigningSupport,
   type PairingConnectClient,
   type WalletconnectLifecycleClient,
 } from "../src/walletconnect";
@@ -155,7 +155,7 @@ describe("WalletConnect namespaces", () => {
   });
 });
 
-describe("getSessionDirectSigningSupport", () => {
+describe("getSessionSigningSupport", () => {
   it("returns true when the approved session grants each signer family's required methods", () => {
     const grants: { chain: Chain; methods: string[]; namespace: string }[] = [
       { chain: Chain.Ethereum, methods: [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION], namespace: "eip155" },
@@ -176,7 +176,7 @@ describe("getSessionDirectSigningSupport", () => {
         topic: `session-${namespace}`,
       });
 
-      expect(getSessionDirectSigningSupport(chain, session)).toBe(true);
+      expect(getSessionSigningSupport(chain, session)).toBe(true);
     }
   });
 
@@ -194,7 +194,7 @@ describe("getSessionDirectSigningSupport", () => {
       topic: "missing-method",
     });
 
-    expect(getSessionDirectSigningSupport(Chain.Cosmos, session)).toBe(false);
+    expect(getSessionSigningSupport(Chain.Cosmos, session)).toBe(false);
   });
 
   it("returns false when the approved accounts do not cover the chain", () => {
@@ -210,7 +210,7 @@ describe("getSessionDirectSigningSupport", () => {
       topic: "wrong-account-chain",
     });
 
-    expect(getSessionDirectSigningSupport(Chain.Cosmos, session)).toBe(false);
+    expect(getSessionSigningSupport(Chain.Cosmos, session)).toBe(false);
   });
 
   it("supports namespaces keyed by the chain CAIP-2 id", () => {
@@ -227,7 +227,7 @@ describe("getSessionDirectSigningSupport", () => {
       topic: "caip2-namespace",
     });
 
-    expect(getSessionDirectSigningSupport(Chain.Ethereum, session)).toBe(true);
+    expect(getSessionSigningSupport(Chain.Ethereum, session)).toBe(true);
   });
 
   it("unions family and CAIP-2 namespace grants", () => {
@@ -245,7 +245,7 @@ describe("getSessionDirectSigningSupport", () => {
       topic: "merged-namespaces",
     });
 
-    expect(getSessionDirectSigningSupport(Chain.Cosmos, session)).toBe(true);
+    expect(getSessionSigningSupport(Chain.Cosmos, session)).toBe(true);
   });
 
   it("does not require cosmos_signDirect for the amino signer path", () => {
@@ -263,11 +263,11 @@ describe("getSessionDirectSigningSupport", () => {
     });
 
     expect(session.namespaces.cosmos?.methods).not.toContain(DEFAULT_COSMOS_METHODS.COSMOS_SIGN_DIRECT);
-    expect(getSessionDirectSigningSupport(Chain.Cosmos, session)).toBe(true);
+    expect(getSessionSigningSupport(Chain.Cosmos, session)).toBe(true);
   });
 
   it("returns false when the session is undefined", () => {
-    expect(getSessionDirectSigningSupport(Chain.Ethereum, undefined)).toBe(false);
+    expect(getSessionSigningSupport(Chain.Ethereum, undefined)).toBe(false);
   });
 });
 

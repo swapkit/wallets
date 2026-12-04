@@ -32,17 +32,17 @@ export interface Walletconnect {
 }
 
 const SIGNING_SUPPORT: ChainSigningSupport = {
-  [Chain.Arbitrum]: { direct: true },
-  [Chain.Aurora]: { direct: true },
-  [Chain.Avalanche]: { direct: true },
-  [Chain.Base]: { direct: true },
-  [Chain.Berachain]: { direct: true },
-  [Chain.BinanceSmartChain]: { direct: true },
-  [Chain.Ethereum]: { direct: true },
-  [Chain.Monad]: { direct: true },
-  [Chain.Optimism]: { direct: true },
-  [Chain.Polygon]: { direct: true },
-  [Chain.XLayer]: { direct: true },
+  [Chain.Arbitrum]: { direct: true, typedData: true },
+  [Chain.Aurora]: { direct: true, typedData: true },
+  [Chain.Avalanche]: { direct: true, typedData: true },
+  [Chain.Base]: { direct: true, typedData: true },
+  [Chain.Berachain]: { direct: true, typedData: true },
+  [Chain.BinanceSmartChain]: { direct: true, typedData: true },
+  [Chain.Ethereum]: { direct: true, typedData: true },
+  [Chain.Monad]: { direct: true, typedData: true },
+  [Chain.Optimism]: { direct: true, typedData: true },
+  [Chain.Polygon]: { direct: true, typedData: true },
+  [Chain.XLayer]: { direct: true, typedData: true },
   [Chain.Cosmos]: { direct: true },
   [Chain.Kujira]: { direct: true },
   [Chain.Maya]: { direct: true },
@@ -51,7 +51,11 @@ const SIGNING_SUPPORT: ChainSigningSupport = {
   [Chain.Tron]: { direct: true },
 };
 
-export function getSessionDirectSigningSupport(chain: Chain, session: SessionTypes.Struct | undefined): boolean {
+export function getSessionSigningSupport(
+  chain: Chain,
+  session: SessionTypes.Struct | undefined,
+  kind: "direct" | "typedData" = "direct",
+): boolean {
   if (!session) return false;
 
   const chainId = chainToChainId(chain);
@@ -65,6 +69,9 @@ export function getSessionDirectSigningSupport(chain: Chain, session: SessionTyp
 
   const methods = new Set([...(namespaceGrant?.methods ?? []), ...(chainGrant?.methods ?? [])]);
   const requiredMethods = (() => {
+    if (kind === "typedData") {
+      return namespace === "eip155" ? [DEFAULT_EIP155_METHODS.ETH_SIGN_TYPED_DATA_V4] : [];
+    }
     switch (namespace) {
       case "eip155":
         return [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION];
@@ -113,8 +120,10 @@ export const walletconnectWallet = createWallet({
             disconnect: walletconnect.disconnect,
             signing: {
               ...SIGNING_SUPPORT[chain],
-              direct:
-                SIGNING_SUPPORT[chain]?.direct === true && getSessionDirectSigningSupport(chain, walletconnect.session),
+              direct: SIGNING_SUPPORT[chain]?.direct === true && getSessionSigningSupport(chain, walletconnect.session),
+              ...(SIGNING_SUPPORT[chain]?.typedData && {
+                typedData: getSessionSigningSupport(chain, walletconnect.session, "typedData"),
+              }),
             },
             walletType: WalletOption.WALLETCONNECT,
           });
