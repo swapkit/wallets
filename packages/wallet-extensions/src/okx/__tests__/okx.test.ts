@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { bech32, hex } from "@scure/base";
 import { AssetValue, Chain } from "@swapkit/helpers";
+import { NETWORK, p2sh, p2wpkh, Transaction } from "@swapkit/utxo-signer";
 import { Address, beginCell } from "@ton/core";
 import { getWallets } from "@wallet-standard/app";
 
@@ -111,6 +112,57 @@ describe("connectOkx", () => {
 
     expect(await result).toBe(true);
     expect(added[0].address).toBe(address);
+  });
+});
+
+describe("OKX Bitcoin", () => {
+  // Compressed public key of the secp256k1 generator point
+  const PUBLIC_KEY = hex.decode("0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798");
+
+  async function signWithOkx(payment: { address: string; script: Uint8Array }) {
+    const sentPsbts: string[] = [];
+    globalThis.window = {
+      okxwallet: {
+        bitcoin: {
+          connect: () => Promise.resolve({ address: payment.address, publicKey: hex.encode(PUBLIC_KEY) }),
+          getPublicKey: () => Promise.resolve(hex.encode(PUBLIC_KEY)),
+          signPsbt: (psbtHex: string) => {
+            sentPsbts.push(psbtHex);
+            return Promise.resolve(psbtHex);
+          },
+        },
+      },
+    };
+
+    const tx = new Transaction();
+    tx.addInput({
+      index: 0,
+      txid: new Uint8Array(32).fill(1),
+      witnessUtxo: { amount: 10_000n, script: payment.script },
+    });
+    tx.addOutputAddress(payment.address, 5_000n, NETWORK);
+
+    const wallet = await getWalletMethods(Chain.Bitcoin);
+    await wallet.signTransaction(tx);
+
+    return Transaction.fromPSBT(hex.decode(sentPsbts[0] ?? "")).getInput(0);
+  }
+
+  test("adds the redeemScript of a nested SegWit input before OKX signs", async () => {
+    const segwit = p2wpkh(PUBLIC_KEY, NETWORK);
+    const nested = p2sh(segwit, NETWORK);
+
+    const input = await signWithOkx({ address: nested.address ?? "", script: nested.script });
+
+    expect(hex.encode(input.redeemScript ?? new Uint8Array())).toBe(hex.encode(segwit.script));
+  });
+
+  test("leaves a native SegWit input as it was", async () => {
+    const segwit = p2wpkh(PUBLIC_KEY, NETWORK);
+
+    const input = await signWithOkx({ address: segwit.address ?? "", script: segwit.script });
+
+    expect(input.redeemScript).toBeUndefined();
   });
 });
 
