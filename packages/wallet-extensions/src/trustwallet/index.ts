@@ -3,9 +3,9 @@ import { createWallet, getWalletSupportedChains } from "@swapkit/wallet-core";
 import { isEvmChain } from "../helpers/evmChain";
 import type { ExtensionWallet } from "../walletTypes";
 import {
+  getEvmProvider,
   getEvmWalletMethods,
   getNonEvmWalletMethods,
-  hasEvmProvider,
   providersNotFoundError,
   requestEvmAccounts,
   revokeEvmPermissions,
@@ -26,16 +26,18 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
       // Chains this Trust Wallet does not inject are left out, so the rest still connect
       const missing: Chain[] = [];
 
+      const evmProvider = getEvmProvider();
+
       // Trust rejects a second account request while one is pending, so each approval is asked for on its own.
-      if (!hasEvmProvider()) missing.push(...evmChains);
+      if (!evmProvider) missing.push(...evmChains);
       else if (evmChains.length > 0) {
-        await requestEvmAccounts();
+        await requestEvmAccounts(evmProvider);
         // All EVM chains share one site permission, so it is revoked once instead of once per chain
         let revoked: Promise<unknown> | undefined;
-        const disconnect = () => (revoked ??= revokeEvmPermissions());
+        const disconnect = () => (revoked ??= revokeEvmPermissions(evmProvider));
         await Promise.all(
           evmChains.map(async (chain) =>
-            addChain({ ...(await getEvmWalletMethods(chain, disconnect)), chain, walletType }),
+            addChain({ ...(await getEvmWalletMethods(chain, evmProvider, disconnect)), chain, walletType }),
           ),
         );
       }

@@ -1,5 +1,5 @@
 import { hex } from "@scure/base";
-import { Chain, type EVMChain, prepareNetworkSwitch, SKConfig, SwapKitError, WalletOption } from "@swapkit/helpers";
+import { Chain, type EVMChain, prepareNetworkSwitch, SwapKitError, WalletOption } from "@swapkit/helpers";
 import type { SolanaProvider } from "@swapkit/toolboxes/solana";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
@@ -25,13 +25,9 @@ function getTrustWallet() {
   return wallet;
 }
 
-function getEvmProvider() {
+export function getEvmProvider() {
   const wallet = getTrustWallet();
   return (wallet.request ? wallet : wallet.ethereum) as Eip1193Provider | undefined;
-}
-
-export function hasEvmProvider() {
-  return !!getEvmProvider();
 }
 
 export function providersNotFoundError(chains: Chain[]) {
@@ -41,29 +37,27 @@ export function providersNotFoundError(chains: Chain[]) {
   });
 }
 
-function requireEvmProvider() {
-  const provider = getEvmProvider();
-  if (!provider) throw providersNotFoundError([]);
-  return provider;
-}
-
 function noAccountsError(chain: Chain) {
   return new SwapKitError("core_wallet_connection_not_found", { chain, wallet: WalletOption.TRUSTWALLET_WEB });
 }
 
-export async function requestEvmAccounts() {
-  await requireEvmProvider().request({ method: "eth_requestAccounts" });
+export async function requestEvmAccounts(evmProvider: Eip1193Provider) {
+  await evmProvider.request({ method: "eth_requestAccounts" });
 }
 
-export function revokeEvmPermissions() {
-  return requireEvmProvider().request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] });
+export function revokeEvmPermissions(evmProvider: Eip1193Provider) {
+  return evmProvider.request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] });
 }
 
-export async function getEvmWalletMethods(chain: EVMChain, disconnect: () => Promise<unknown>) {
+export async function getEvmWalletMethods(
+  chain: EVMChain,
+  evmProvider: Eip1193Provider,
+  disconnect: () => Promise<unknown>,
+) {
   const { BrowserProvider } = await import("ethers");
   const { getEvmToolboxAsync } = await import("@swapkit/toolboxes/evm");
 
-  const provider = new BrowserProvider(requireEvmProvider(), "any");
+  const provider = new BrowserProvider(evmProvider, "any");
   const signer = await provider.getSigner();
   const address = await signer.getAddress();
   const toolbox = await getEvmToolboxAsync(chain, { provider, signer });
@@ -200,10 +194,8 @@ export function getNonEvmWalletMethods(chain: Chain): Promise<WalletMethodsWithA
       return wallet.bitcoin && getBitcoinWalletMethods(wallet.bitcoin);
     case Chain.Solana:
       return wallet.solana && getSolanaWalletMethods(wallet.solana);
-    case Chain.Ton: {
-      const hasManifest = !!SKConfig.get("integrations").tonConnect?.manifestUrl;
-      return wallet.tonBridge && hasManifest ? getTonWalletMethods(wallet.tonBridge) : undefined;
-    }
+    case Chain.Ton:
+      return wallet.tonBridge && getTonWalletMethods(wallet.tonBridge);
     case Chain.Tron: {
       const provider = wallet.tronLink ?? wallet.tron;
       return provider && getTronWalletMethods(provider);
