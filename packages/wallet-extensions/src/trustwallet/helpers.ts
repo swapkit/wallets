@@ -25,16 +25,9 @@ function getTrustWallet() {
   return wallet;
 }
 
-// A name alone is not enough: the provider only counts when it has the method the connection starts with
-function usable<T>(candidate: unknown, method: string) {
-  return typeof (candidate as Record<string, unknown> | undefined)?.[method] === "function"
-    ? (candidate as T)
-    : undefined;
-}
-
 function getEvmProvider() {
   const wallet = getTrustWallet();
-  return usable<Eip1193Provider>(wallet, "request") ?? usable<Eip1193Provider>(wallet.ethereum, "request");
+  return (wallet.request ? wallet : wallet.ethereum) as Eip1193Provider | undefined;
 }
 
 export function hasEvmProvider() {
@@ -203,23 +196,16 @@ export function getNonEvmWalletMethods(chain: Chain): Promise<WalletMethodsWithA
   const wallet = getTrustWallet();
 
   switch (chain) {
-    case Chain.Bitcoin: {
-      const provider = usable<TrustWalletBtcProvider>(wallet.bitcoin, "requestAccounts");
-      return provider && getBitcoinWalletMethods(provider);
-    }
-    case Chain.Solana: {
-      const provider = usable<TrustWalletSolanaProvider>(wallet.solana, "connect");
-      return provider && getSolanaWalletMethods(provider);
-    }
+    case Chain.Bitcoin:
+      return wallet.bitcoin && getBitcoinWalletMethods(wallet.bitcoin);
+    case Chain.Solana:
+      return wallet.solana && getSolanaWalletMethods(wallet.solana);
     case Chain.Ton: {
-      const bridge = usable<TonConnectBridge>(wallet.tonBridge, "connect");
       const hasManifest = !!SKConfig.get("integrations").tonConnect?.manifestUrl;
-      return bridge && hasManifest ? getTonWalletMethods(bridge) : undefined;
+      return wallet.tonBridge && hasManifest ? getTonWalletMethods(wallet.tonBridge) : undefined;
     }
     case Chain.Tron: {
-      const provider =
-        usable<TrustWalletTronProvider>(wallet.tronLink, "request") ??
-        usable<TrustWalletTronProvider>(wallet.tron, "request");
+      const provider = wallet.tronLink ?? wallet.tron;
       return provider && getTronWalletMethods(provider);
     }
     default:
