@@ -15,6 +15,7 @@ export interface TronLinkWindow {
     fullNode?: { host: string };
     trx: {
       sign: (transaction: TronTransaction) => Promise<TronSignedTransaction>;
+      signMessageV2?: (message: string) => Promise<string>;
       sendRawTransaction: (signedTx: TronSignedTransaction) => Promise<string>;
       getBalance: (address: string) => Promise<number>;
       getAccountResources: (address: string) => Promise<unknown>;
