@@ -1,6 +1,6 @@
 import { Chain, SwapKitError, WalletOption } from "@swapkit/helpers";
 import { getTronToolbox, type TronTransaction } from "@swapkit/toolboxes/tron";
-import { createTronMessageSigner, hasTronMessageSigning } from "../helpers/messageSigning";
+import { createTronMessageSigner } from "../helpers/messageSigning";
 import type { TronLinkWindow } from "./types.js";
 import { TronLinkResponseCode } from "./types.js";
 
@@ -89,11 +89,15 @@ export async function getWalletForChain(chain: Chain, expectedNetwork?: string):
   }
 
   const { trx } = tronLink.tronWeb;
-  const canSignMessage = hasTronMessageSigning(trx);
+  const signMessage = createTronMessageSigner({
+    address,
+    signMessageV2: trx.signMessageV2?.bind(trx),
+    wallet: WalletOption.TRONLINK,
+  });
 
   const signer = {
     getAddress: async () => address,
-    signMessage: canSignMessage ? createTronMessageSigner({ address, trx, wallet: WalletOption.TRONLINK }) : undefined,
+    signMessage,
     signTransaction: async (transaction: TronTransaction) => {
       return await tronLink.tronWeb.trx.sign(transaction);
     },
@@ -101,7 +105,7 @@ export async function getWalletForChain(chain: Chain, expectedNetwork?: string):
 
   const toolbox = getTronToolbox({ signer });
 
-  return { ...toolbox, address, signing: { message: canSignMessage } };
+  return { ...toolbox, address, signing: { message: !!signMessage } };
 }
 
 export function setupEventListeners(

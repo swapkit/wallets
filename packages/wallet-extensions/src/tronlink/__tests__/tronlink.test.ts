@@ -13,7 +13,15 @@ afterEach(() => {
   globalThis.window = undefined;
 });
 
-async function connectTronLink({ signerPhrase, ledger = false }: { signerPhrase: string; ledger?: boolean }) {
+async function connectTronLink({
+  signerPhrase,
+  ledger = false,
+  legacy = false,
+}: {
+  signerPhrase: string;
+  ledger?: boolean;
+  legacy?: boolean;
+}) {
   const account = getTronToolbox({ phrase: PHRASE });
   const signer = getTronToolbox({ phrase: signerPhrase });
   const base58 = await account.getAddress();
@@ -28,11 +36,13 @@ async function connectTronLink({ signerPhrase, ledger = false }: { signerPhrase:
         fullNode: { host: "https://api.trongrid.io" },
         trx: {
           sign: async (tx) => tx,
-          signMessageV2: async (message: string) => {
-            const signature = await signer.signMessage(message);
-            const v = Number.parseInt(signature.slice(130), 16) - 27;
-            return ledger ? `${signature.slice(0, 130)}0${v}` : signature;
-          },
+          signMessageV2: legacy
+            ? undefined
+            : async (message: string) => {
+                const signature = await signer.signMessage(message);
+                const v = Number.parseInt(signature.slice(130), 16) - 27;
+                return ledger ? `${signature.slice(0, 130)}0${v}` : signature;
+              },
         },
       },
     },
@@ -58,6 +68,13 @@ describe("TronLink message signing", () => {
 
     expect(["1b", "1c"]).toContain(signature.slice(130));
     expect(verifyTronSignedMessage({ address: wallet.address, message: MESSAGE, signature })).toBe(true);
+  });
+
+  test("connects without message signing when TronLink has no signMessageV2", async () => {
+    const legacy = await connectTronLink({ legacy: true, signerPhrase: PHRASE });
+
+    expect(legacy.signing.message).toBe(false);
+    expect(legacy.signMessage).toBeUndefined();
   });
 
   test("refuses a signature from another account", async () => {
