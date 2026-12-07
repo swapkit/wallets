@@ -52,9 +52,9 @@ export function createSolanaMessageSigner({
   sign,
   wallet,
 }: SignerParams & { sign?: (message: Uint8Array) => Promise<unknown> }) {
-  return async (message: string) => {
-    if (!sign) throw notSupportedError({ chain: Chain.Solana, wallet });
+  if (!sign) return undefined;
 
+  return async (message: string) => {
     const bytes = toSolanaSignatureBytes(await sign(new TextEncoder().encode(message)));
     const signature = bytes && base58.encode(bytes);
     const { verifySolanaSignedMessage } = await import("@swapkit/toolboxes/solana");

@@ -223,7 +223,7 @@ async function getWalletMethods(chain: PhantomSupportedChain) {
         wallet: WalletOption.PHANTOM,
       });
 
-      return { ...toolbox, address, signMessage, transfer };
+      return { ...toolbox, address, signing: { message: !!signMessage }, signMessage, transfer };
     }
 
     default: {
