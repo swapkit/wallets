@@ -43,6 +43,7 @@ import {
   type LedgerDeviceActionStateHandler,
   type LedgerDMKSession,
 } from "./helpers";
+import { withScriptTypeHeader } from "./helpers/messageSignature";
 import { createCachedRawTxResolver } from "./helpers/rawTx";
 
 type BitcoinLedgerClient = ReturnType<typeof import("./clients/bitcoin")["BitcoinLedger"]>;
@@ -288,6 +289,26 @@ export async function getLedgerExtendedPublicKey(
   }
 }
 
+function withVerifiedSignature({
+  address,
+  chain,
+  sign,
+  verify,
+}: {
+  address: string;
+  chain: Chain;
+  sign: (message: string) => Promise<string>;
+  verify: (params: { address: string; message: string; signature: string }) => boolean;
+}) {
+  return async (message: string) => {
+    const signature = await sign(message);
+    if (!verify({ address, message, signature })) {
+      throw new SwapKitError({ errorKey: "wallet_ledger_invalid_signature", info: { address, chain } });
+    }
+    return signature;
+  };
+}
+
 async function getUTXOWalletMethods({
   address: providedAddress,
   chain,
@@ -371,13 +392,12 @@ async function getUTXOWalletMethods({
 
   const signMessage =
     signDeviceMessage && isSingleKeyBIP137Address(address, utxoChain)
-      ? async (message: string) => {
-          const signature = await signDeviceMessage(message);
-          if (!verifyBitcoinSignedMessage({ address, chain: utxoChain, message, signature })) {
-            throw new SwapKitError({ errorKey: "wallet_ledger_invalid_signature", info: { address, chain } });
-          }
-          return signature;
-        }
+      ? withVerifiedSignature({
+          address,
+          chain,
+          sign: async (message) => withScriptTypeHeader(await signDeviceMessage(message), scriptType),
+          verify: (params) => verifyBitcoinSignedMessage({ ...params, chain: utxoChain }),
+        })
       : undefined;
 
   // The toolbox's transfer parameters plus a public key override; the sender is always the Ledger account.
@@ -721,13 +741,12 @@ async function getTronWalletMethods({
   const address = await getLedgerAddress({ chain, ledgerClient: signer });
   const toolbox = getTronToolbox({ signer });
 
-  const signMessage = async (message: string) => {
-    const signature = await signer.signMessage(message);
-    if (!verifyTronSignedMessage({ address, message, signature })) {
-      throw new SwapKitError({ errorKey: "wallet_ledger_invalid_signature", info: { address, chain } });
-    }
-    return signature;
-  };
+  const signMessage = withVerifiedSignature({
+    address,
+    chain,
+    sign: (message) => signer.signMessage(message),
+    verify: verifyTronSignedMessage,
+  });
 
   return { ...toolbox, address, signMessage };
 }

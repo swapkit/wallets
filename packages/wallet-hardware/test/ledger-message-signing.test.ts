@@ -7,6 +7,7 @@ import { getUtxoToolbox, verifyBitcoinSignedMessage } from "@swapkit/toolboxes/u
 
 import { TronLedger } from "../src/ledger/clients/tron";
 import { BitcoinCashLedger, DashLedger, DogecoinLedger, LitecoinLedger } from "../src/ledger/clients/utxo";
+import { withScriptTypeHeader } from "../src/ledger/helpers/messageSignature";
 
 const PHRASE = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
 const SW_OK = [0x90, 0x00];
@@ -63,6 +64,23 @@ describe("ledger message signing", () => {
       expect(base64.decode(signature)).toHaveLength(65);
       expect(verifyBitcoinSignedMessage({ address, chain, message, signature })).toBe(true);
     }
+  });
+
+  it("marks a native SegWit signature with the SegWit header", async () => {
+    const keystore = await getUtxoToolbox(Chain.Litecoin, { phrase: PHRASE, scriptType: UTXOScriptType.P2WPKH });
+    const address = await keystore.getAddress();
+    const sign = async (text: string) => (await keystore.signMessage?.(text)) ?? "";
+    const message = '{"action":"cancel_and_withdraw","chain":"LTC"}';
+
+    const deviceSignature = await LitecoinLedger({
+      derivationPath: "m/84'/2'/0'/0/0",
+      transport: createLegacyMessageApp(sign),
+    }).signMessage(message);
+    const signature = withScriptTypeHeader(deviceSignature, UTXOScriptType.P2WPKH);
+
+    expect(address.startsWith("ltc1q")).toBe(true);
+    expect(signature).toBe(await sign(message));
+    expect(verifyBitcoinSignedMessage({ address, chain: Chain.Litecoin, message, signature })).toBe(true);
   });
 
   it("returns a Tron signature in the signMessageV2 encoding", async () => {
