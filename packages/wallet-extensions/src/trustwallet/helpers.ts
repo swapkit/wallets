@@ -1,5 +1,5 @@
 import { hex } from "@scure/base";
-import { Chain, type EVMChain, prepareNetworkSwitch, SwapKitError, WalletOption } from "@swapkit/helpers";
+import { Chain, type EVMChain, prepareNetworkSwitch, SKConfig, SwapKitError, WalletOption } from "@swapkit/helpers";
 import type { SolanaProvider } from "@swapkit/toolboxes/solana";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
@@ -194,8 +194,11 @@ export function getNonEvmWalletMethods(chain: Chain): Promise<WalletMethodsWithA
       return wallet.bitcoin && getBitcoinWalletMethods(wallet.bitcoin);
     case Chain.Solana:
       return wallet.solana && getSolanaWalletMethods(wallet.solana);
-    case Chain.Ton:
-      return wallet.tonBridge && getTonWalletMethods(wallet.tonBridge);
+    case Chain.Ton: {
+      // Without a TON Connect manifest the integrator does not offer TON, so it is left out like a chain not injected
+      const hasManifest = !!SKConfig.get("integrations").tonConnect?.manifestUrl;
+      return wallet.tonBridge && hasManifest ? getTonWalletMethods(wallet.tonBridge) : undefined;
+    }
     case Chain.Tron: {
       const provider = wallet.tronLink ?? wallet.tron;
       return provider && getTronWalletMethods(provider);
