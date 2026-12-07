@@ -92,6 +92,7 @@ declare global {
           bitcoin: {
             connect: () => Promise<{ address: string; publicKey: string }>;
             disconnect: () => Promise<void>;
+            getPublicKey?: () => Promise<string>;
             signMessage: (message: string, { from }: { from: string }) => Promise<string>;
             signPsbt: (psbtHex: string, { from, type }: { from: string; type: string }) => Promise<string>;
           };

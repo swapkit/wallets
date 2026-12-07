@@ -127,14 +127,32 @@ export async function getWalletMethods(chain: Chain): Promise<WalletMethodsWithA
           throw new SwapKitError("wallet_okx_not_found", { chain: Chain.Bitcoin });
         }
 
-        const { getUtxoToolbox } = await import("@swapkit/toolboxes/utxo");
+        const { getMissingSpendingMetadata, getNetworkForChain, getUtxoToolbox } = await import(
+          "@swapkit/toolboxes/utxo"
+        );
 
         const { bitcoin: wallet } = window.okxwallet;
-        const address = (await wallet.connect()).address;
+        const connection = await wallet.connect();
+        const address = connection.address;
+        const publicKeyHex = (await wallet.getPublicKey?.()) ?? connection.publicKey;
+        const publicKey = publicKeyHex ? hex.decode(publicKeyHex) : undefined;
 
         const signer = {
           getAddress: async () => Promise.resolve(address),
           signTransaction: async (tx: InstanceType<typeof Transaction>) => {
+            // OKX does not add the redeemScript that nested SegWit (3...) inputs need to be finalized
+            if (publicKey) {
+              const network = getNetworkForChain(Chain.Bitcoin);
+              for (const { index, ...metadata } of getMissingSpendingMetadata({
+                chain: Chain.Bitcoin,
+                network,
+                publicKey,
+                tx,
+              })) {
+                tx.updateInput(index, metadata);
+              }
+            }
+
             const psbtHex = hex.encode(tx.toPSBT(0));
             const signedPsbtHex = await wallet.signPsbt(psbtHex, { from: address, type: "list" });
 
