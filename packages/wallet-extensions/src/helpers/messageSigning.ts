@@ -1,3 +1,4 @@
+import { base58 } from "@scure/base";
 import { Chain, SwapKitError, type WalletOption } from "@swapkit/helpers";
 
 type SignerParams = { address: string; wallet: WalletOption };
@@ -32,6 +33,26 @@ export function createTronMessageSigner({
     const { verifyTronSignedMessage } = await import("@swapkit/toolboxes/tron");
     if (!(signature && verifyTronSignedMessage({ address, message, signature }))) {
       throw invalidSignatureError({ address, chain: Chain.Tron, wallet });
+    }
+
+    return signature;
+  };
+}
+
+// ed25519 over the UTF-8 bytes of the message, returned as base58.
+export function createSolanaMessageSigner({
+  address,
+  sign,
+  wallet,
+}: SignerParams & { sign?: (message: Uint8Array) => Promise<Uint8Array | undefined> }) {
+  if (!sign) return undefined;
+
+  return async (message: string) => {
+    const bytes = await sign(new TextEncoder().encode(message));
+    const signature = bytes && base58.encode(new Uint8Array(bytes));
+    const { verifySolanaSignedMessage } = await import("@swapkit/toolboxes/solana");
+    if (!(signature && verifySolanaSignedMessage({ address, message, signature }))) {
+      throw invalidSignatureError({ address, chain: Chain.Solana, wallet });
     }
 
     return signature;
