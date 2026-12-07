@@ -39,24 +39,17 @@ export function createTronMessageSigner({
   };
 }
 
-// Phantom answers { signature }, Bitget [{ signature }], others the bytes alone.
-function toSolanaSignatureBytes(response: unknown): Uint8Array | undefined {
-  const entry = Array.isArray(response) ? response[0] : response;
-  const bytes = entry && typeof entry === "object" && "signature" in entry ? entry.signature : entry;
-  return bytes instanceof Uint8Array || Array.isArray(bytes) ? new Uint8Array(bytes) : undefined;
-}
-
 // ed25519 over the UTF-8 bytes of the message, returned as base58.
 export function createSolanaMessageSigner({
   address,
   sign,
   wallet,
-}: SignerParams & { sign?: (message: Uint8Array) => Promise<unknown> }) {
+}: SignerParams & { sign?: (message: Uint8Array) => Promise<Uint8Array | undefined> }) {
   if (!sign) return undefined;
 
   return async (message: string) => {
-    const bytes = toSolanaSignatureBytes(await sign(new TextEncoder().encode(message)));
-    const signature = bytes && base58.encode(bytes);
+    const bytes = await sign(new TextEncoder().encode(message));
+    const signature = bytes && base58.encode(new Uint8Array(bytes));
     const { verifySolanaSignedMessage } = await import("@swapkit/toolboxes/solana");
     if (!(signature && verifySolanaSignedMessage({ address, message, signature }))) {
       throw invalidSignatureError({ address, chain: Chain.Solana, wallet });

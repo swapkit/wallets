@@ -219,7 +219,8 @@ async function getWalletMethods(chain: PhantomSupportedChain) {
 
       const signMessage = createSolanaMessageSigner({
         address,
-        sign: provider.signMessage && ((bytes: Uint8Array) => provider.signMessage(bytes, "utf8")),
+        sign:
+          provider.signMessage && (async (bytes: Uint8Array) => (await provider.signMessage(bytes, "utf8"))?.signature),
         wallet: WalletOption.PHANTOM,
       });
 
