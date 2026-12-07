@@ -1,12 +1,19 @@
 import { hex } from "@scure/base";
-import { Chain, type EVMChain, prepareNetworkSwitch, SwapKitError, WalletOption } from "@swapkit/helpers";
+import { Chain, type EVMChain, prepareNetworkSwitch, SKConfig, SwapKitError, WalletOption } from "@swapkit/helpers";
 import type { SolanaProvider } from "@swapkit/toolboxes/solana";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
 import { applySolanaSignatures, type SolanaTransaction, solanaMessageOf } from "../helpers/solanaSigner";
+import { getTonConnectWallet } from "../helpers/tonConnect";
 import { createTronSigner } from "../helpers/tronSigner";
 import { getUtxoScriptTypeParams } from "../helpers/utxoScriptType";
-import type { TrustWalletProvider } from "./types";
+import type { TonConnectBridge } from "../types";
+import type {
+  TrustWalletBtcProvider,
+  TrustWalletProvider,
+  TrustWalletSolanaProvider,
+  TrustWalletTronProvider,
+} from "./types";
 
 const TRON_USER_REJECTED = 4001;
 
@@ -18,10 +25,33 @@ function getTrustWallet() {
   return wallet;
 }
 
-function getChainProvider<Key extends "bitcoin" | "solana" | "tronLink">(key: Key, chain: Chain) {
-  const provider = getTrustWallet()[key];
-  if (!provider) throw new SwapKitError("wallet_provider_not_found", { chain, wallet: WalletOption.TRUSTWALLET_WEB });
-  return provider as NonNullable<TrustWalletProvider[Key]>;
+// A name alone is not enough: the provider only counts when it has the method the connection starts with
+function usable<T>(candidate: unknown, method: string) {
+  return typeof (candidate as Record<string, unknown> | undefined)?.[method] === "function"
+    ? (candidate as T)
+    : undefined;
+}
+
+function getEvmProvider() {
+  const wallet = getTrustWallet();
+  return usable<Eip1193Provider>(wallet, "request") ?? usable<Eip1193Provider>(wallet.ethereum, "request");
+}
+
+export function hasEvmProvider() {
+  return !!getEvmProvider();
+}
+
+export function providersNotFoundError(chains: Chain[]) {
+  return new SwapKitError({
+    errorKey: "wallet_provider_not_found",
+    info: { chains, injected: Object.keys(getTrustWallet()), wallet: WalletOption.TRUSTWALLET_WEB },
+  });
+}
+
+function requireEvmProvider() {
+  const provider = getEvmProvider();
+  if (!provider) throw providersNotFoundError([]);
+  return provider;
 }
 
 function noAccountsError(chain: Chain) {
@@ -29,18 +59,18 @@ function noAccountsError(chain: Chain) {
 }
 
 export async function requestEvmAccounts() {
-  await getTrustWallet().request({ method: "eth_requestAccounts" });
+  await requireEvmProvider().request({ method: "eth_requestAccounts" });
 }
 
 export function revokeEvmPermissions() {
-  return getTrustWallet().request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] });
+  return requireEvmProvider().request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] });
 }
 
 export async function getEvmWalletMethods(chain: EVMChain, disconnect: () => Promise<unknown>) {
   const { BrowserProvider } = await import("ethers");
   const { getEvmToolboxAsync } = await import("@swapkit/toolboxes/evm");
 
-  const provider = new BrowserProvider(getTrustWallet() as Eip1193Provider, "any");
+  const provider = new BrowserProvider(requireEvmProvider(), "any");
   const signer = await provider.getSigner();
   const address = await signer.getAddress();
   const toolbox = await getEvmToolboxAsync(chain, { provider, signer });
@@ -56,8 +86,7 @@ export async function getEvmWalletMethods(chain: EVMChain, disconnect: () => Pro
   };
 }
 
-async function getBitcoinWalletMethods() {
-  const provider = getChainProvider("bitcoin", Chain.Bitcoin);
+async function getBitcoinWalletMethods(provider: TrustWalletBtcProvider) {
   const accounts = await provider.requestAccounts();
   const address = accounts.find(({ purpose }) => !purpose || purpose === "payment")?.address;
   if (!address) throw noAccountsError(Chain.Bitcoin);
@@ -87,8 +116,7 @@ function decodePsbt(psbt: string) {
   return Uint8Array.from(atob(psbt), (char) => char.charCodeAt(0));
 }
 
-async function getSolanaWalletMethods() {
-  const provider = getChainProvider("solana", Chain.Solana);
+async function getSolanaWalletMethods(provider: TrustWalletSolanaProvider) {
   const connection = await provider.connect();
   const address = provider.publicKey?.toString() ?? connection?.publicKey?.toString();
   if (!address) throw noAccountsError(Chain.Solana);
@@ -120,8 +148,7 @@ async function getSolanaWalletMethods() {
   return { ...getSolanaToolbox({ signer }), address };
 }
 
-async function getTronWalletMethods() {
-  const provider = getChainProvider("tronLink", Chain.Tron);
+async function getTronWalletMethods(provider: TrustWalletTronProvider) {
   const response = await provider.request({ method: "tron_requestAccounts" });
 
   if (response?.code === TRON_USER_REJECTED) {
@@ -158,14 +185,43 @@ async function getTronWalletMethods() {
   return { ...getTronToolbox({ signer }), address };
 }
 
-export function getNonEvmWalletMethods(chain: Chain): Promise<WalletMethodsWithAddress> {
+function getTonWalletMethods(bridge: TonConnectBridge) {
+  return getTonConnectWallet({
+    bridge,
+    mainnetOnlyError: () =>
+      new SwapKitError({
+        errorKey: "wallet_chain_not_supported",
+        info: { chain: Chain.Ton, reason: "Only mainnet is supported", wallet: WalletOption.TRUSTWALLET_WEB },
+      }),
+    noAccountError: () => noAccountsError(Chain.Ton),
+    wallet: WalletOption.TRUSTWALLET_WEB,
+  });
+}
+
+// Resolves to nothing when this Trust Wallet does not inject the chain, so the caller can leave it out
+export function getNonEvmWalletMethods(chain: Chain): Promise<WalletMethodsWithAddress> | undefined {
+  const wallet = getTrustWallet();
+
   switch (chain) {
-    case Chain.Bitcoin:
-      return getBitcoinWalletMethods();
-    case Chain.Solana:
-      return getSolanaWalletMethods();
-    case Chain.Tron:
-      return getTronWalletMethods();
+    case Chain.Bitcoin: {
+      const provider = usable<TrustWalletBtcProvider>(wallet.bitcoin, "requestAccounts");
+      return provider && getBitcoinWalletMethods(provider);
+    }
+    case Chain.Solana: {
+      const provider = usable<TrustWalletSolanaProvider>(wallet.solana, "connect");
+      return provider && getSolanaWalletMethods(provider);
+    }
+    case Chain.Ton: {
+      const bridge = usable<TonConnectBridge>(wallet.tonBridge, "connect");
+      const hasManifest = !!SKConfig.get("integrations").tonConnect?.manifestUrl;
+      return bridge && hasManifest ? getTonWalletMethods(bridge) : undefined;
+    }
+    case Chain.Tron: {
+      const provider =
+        usable<TrustWalletTronProvider>(wallet.tronLink, "request") ??
+        usable<TrustWalletTronProvider>(wallet.tron, "request");
+      return provider && getTronWalletMethods(provider);
+    }
     default:
       throw new SwapKitError({
         errorKey: "wallet_chain_not_supported",
