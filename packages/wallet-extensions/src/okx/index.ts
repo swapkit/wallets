@@ -53,8 +53,7 @@ export const okxWallet: ExtensionWallet<"connectOkx"> = createWallet({
     [Chain.Starknet]: { direct: true },
     [Chain.Sui]: { direct: true },
     [Chain.Ton]: { direct: true },
-    // Tron message signing waits for OKX to support TronWeb's signMessageV2
-    [Chain.Tron]: { direct: true },
+    [Chain.Tron]: { direct: true, message: true },
     [Chain.XLayer]: { direct: true, typedData: true },
     // [Chain.Aptos]: blocked on toolbox
   },

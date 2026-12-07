@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { base58, bech32, hex } from "@scure/base";
 import { AssetValue, Chain, UTXOScriptType } from "@swapkit/helpers";
 import { getSolanaToolbox, verifySolanaSignedMessage } from "@swapkit/toolboxes/solana";
+import { getTronToolbox, verifyTronSignedMessage } from "@swapkit/toolboxes/tron";
 import { getUtxoToolbox, verifyBitcoinSignedMessage } from "@swapkit/toolboxes/utxo";
 import { NETWORK, p2sh, p2wpkh, Transaction } from "@swapkit/utxo-signer";
 import { Address, beginCell } from "@ton/core";
@@ -449,6 +450,35 @@ describe("OKX message signing", () => {
     const bitcoin = await bitcoinWallet({ signerPhrase: OTHER_PHRASE });
 
     await expect(bitcoin.signMessage(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
+  });
+
+  test("signs ASCII Tron messages and refuses others before asking the wallet", async () => {
+    const keystore = getTronToolbox({ phrase: PHRASE });
+    const address = await keystore.getAddress();
+    const requested: string[] = [];
+    globalThis.window = {
+      okxwallet: {
+        tronLink: {
+          request: async () => [address],
+          tronWeb: {
+            defaultAddress: { base58: address },
+            trx: {
+              signMessageV2: (message: string) => {
+                requested.push(message);
+                return keystore.signMessage(message);
+              },
+            },
+          },
+        },
+      },
+    };
+
+    const tron = await getWalletMethods(Chain.Tron);
+    const ascii = '{"action":"cancel_and_withdraw","payload":{"orderId":"near-1"}}';
+    expect(verifyTronSignedMessage({ address, message: ascii, signature: await tron.signMessage(ascii) })).toBe(true);
+
+    await expect(tron.signMessage(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
+    expect(requested).toEqual([ascii]);
   });
 
   test("does not offer message signing for a Taproot address", async () => {

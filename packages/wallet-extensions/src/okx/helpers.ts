@@ -13,7 +13,11 @@ import {
 import type { TronSignedTransaction, TronSigner, TronTransaction } from "@swapkit/toolboxes/tron";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
-import { createBitcoinMessageSigner, createSolanaMessageSigner } from "../helpers/messageSigning";
+import {
+  createBitcoinMessageSigner,
+  createSolanaMessageSigner,
+  createTronMessageSigner,
+} from "../helpers/messageSigning";
 import { getUtxoScriptTypeParams } from "../helpers/utxoScriptType";
 import { getOkxSuiWallet } from "./sui";
 import { getOkxTonWallet } from "./ton";
@@ -286,8 +290,29 @@ export async function getWalletMethods(chain: Chain): Promise<WalletMethodsWithA
 
         const address = (tronLink as { tronWeb: { defaultAddress: { base58: string } } }).tronWeb.defaultAddress.base58;
 
+        const { trx } = tronLink.tronWeb;
+        const signVerifiedMessage = createTronMessageSigner({
+          address,
+          signMessageV2: trx.signMessageV2?.bind(trx),
+          wallet: WalletOption.OKX,
+        });
+        // OKX puts the length in characters instead of bytes in the TIP-191 prefix, so only ASCII verifies.
+        const signMessage =
+          signVerifiedMessage &&
+          (async (message: string) => {
+            if (new TextEncoder().encode(message).length !== message.length) {
+              throw new SwapKitError("core_wallet_sign_message_not_supported", {
+                chain: Chain.Tron,
+                message: "OKX Wallet can only sign Tron messages made of ASCII characters",
+                wallet: WalletOption.OKX,
+              });
+            }
+            return await signVerifiedMessage(message);
+          });
+
         const signer: TronSigner = {
           getAddress: async () => address,
+          signMessage,
           signTransaction: async (transaction: TronTransaction) => {
             return (await (
               tronLink as { tronWeb: { trx: { sign: (tx: TronTransaction) => Promise<TronTransaction> } } }
@@ -297,7 +322,7 @@ export async function getWalletMethods(chain: Chain): Promise<WalletMethodsWithA
 
         const toolbox = getTronToolbox({ signer });
 
-        return { ...toolbox, address };
+        return { ...toolbox, address, signing: { message: !!signMessage } };
       })
       .with(Chain.Aptos, async () => {
         if (!(window.okxwallet && "aptos" in window.okxwallet)) {
