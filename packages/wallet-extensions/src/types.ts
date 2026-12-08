@@ -93,7 +93,7 @@ declare global {
             connect: () => Promise<{ address: string; publicKey: string }>;
             disconnect: () => Promise<void>;
             getPublicKey?: () => Promise<string>;
-            signMessage: (message: string, { from }: { from: string }) => Promise<string>;
+            signMessage?: (message: string, type?: "ecdsa" | "bip322-simple") => Promise<string>;
             signPsbt: (psbtHex: string, { from, type }: { from: string; type: string }) => Promise<string>;
           };
           keplr: {
@@ -113,7 +113,9 @@ declare global {
             ) => Promise<boolean>;
             getOfflineSignerOnlyAmino: (chainId: string) => OfflineAminoSigner;
           };
-          solana: SolanaProvider;
+          solana: SolanaProvider & {
+            signMessage?: (message: Uint8Array, display?: "utf8") => Promise<{ signature?: Uint8Array } | undefined>;
+          };
           starknet: OkxStarknetProvider;
           cardano: Cip30Provider;
           near: NearBrowserWalletProvider & {
@@ -130,6 +132,7 @@ declare global {
               defaultAddress: { base58: string; hex: string };
               trx: {
                 sign: (transaction: any) => Promise<any>;
+                signMessageV2?: (message: string) => Promise<string>;
                 sendRawTransaction: (signedTransaction: any) => Promise<any>;
                 getAccount: (address: string) => Promise<any>;
                 getBalance: (address: string) => Promise<number>;

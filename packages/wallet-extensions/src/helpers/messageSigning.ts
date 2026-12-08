@@ -58,3 +58,27 @@ export function createSolanaMessageSigner({
     return signature;
   };
 }
+
+// BIP-137 as base64 of 65 bytes, which proves only legacy and native SegWit single-key addresses.
+export async function createBitcoinMessageSigner({
+  address,
+  sign,
+  wallet,
+}: SignerParams & { sign?: (message: string) => unknown }) {
+  const { isSingleKeyBIP137Address, verifyBitcoinSignedMessage } = await import("@swapkit/toolboxes/utxo");
+  if (!(sign && isSingleKeyBIP137Address(address, Chain.Bitcoin))) return undefined;
+
+  return async (message: string) => {
+    const signature = await sign(message);
+    if (
+      !(
+        typeof signature === "string" &&
+        verifyBitcoinSignedMessage({ address, chain: Chain.Bitcoin, message, signature })
+      )
+    ) {
+      throw invalidSignatureError({ address, chain: Chain.Bitcoin, wallet });
+    }
+
+    return signature;
+  };
+}
