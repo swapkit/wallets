@@ -7,14 +7,17 @@ const OTHER_PHRASE = "legal winner thank year wave sausage worth useful legal wi
 const MESSAGE = '{"action":"cancel_and_withdraw","payload":{"orderId":"Zażółć"}}';
 
 type Keystore = { getAddress: () => Promise<string>; signMessage?: (message: string) => Promise<string> };
-let trezorKeystore: Keystore | undefined;
+let trezorAnswer: { address?: Keystore; signer?: Keystore } = {};
 
 mock.module("@trezor/connect-web", () => ({
   default: {
     dispose: mock(() => Promise.resolve(undefined)),
     init: mock(() => Promise.resolve(undefined)),
     signMessage: mock(async ({ message }: { message: string }) => ({
-      payload: { address: await trezorKeystore?.getAddress(), signature: await trezorKeystore?.signMessage?.(message) },
+      payload: {
+        address: await trezorAnswer.address?.getAddress(),
+        signature: await trezorAnswer.signer?.signMessage?.(message),
+      },
       success: true,
     })),
   },
@@ -22,7 +25,7 @@ mock.module("@trezor/connect-web", () => ({
 
 const { trezorWallet } = await import("../src/trezor");
 
-type ConnectedWallet = { signing?: { message?: boolean }; signMessage?: (message: string) => Promise<string> };
+type ConnectedWallet = { signing?: Record<string, boolean>; signMessage?: (message: string) => Promise<string> };
 
 async function connect(chain: Chain, path: number[], phrase: string, scriptType: UTXOScriptType) {
   const keystore = (await getUtxoToolbox(chain as typeof Chain.Bitcoin, { phrase, scriptType })) as Keystore;
@@ -44,17 +47,24 @@ describe("trezor message signing", () => {
     [Chain.Dash, [44, 5, 0, 0, 0], UTXOScriptType.P2PKH],
   ] as const)("returns a %s signature that proves the address", async (chain, path, scriptType) => {
     const { address, keystore, wallet } = await connect(chain, [...path], PHRASE, scriptType);
-    trezorKeystore = keystore;
+    trezorAnswer = { address: keystore, signer: keystore };
 
     const signature = (await wallet.signMessage?.(MESSAGE)) ?? "";
 
-    expect(wallet.signing?.message).toBe(true);
+    expect(wallet.signing).toEqual({ direct: true, message: true });
     expect(verifyBitcoinSignedMessage({ address, chain, message: MESSAGE, signature })).toBe(true);
   });
 
-  it("refuses a signature from another address", async () => {
-    const { wallet } = await connect(Chain.Bitcoin, [84, 0, 0, 0, 0], PHRASE, UTXOScriptType.P2WPKH);
-    trezorKeystore = await getUtxoToolbox(Chain.Bitcoin, { phrase: OTHER_PHRASE, scriptType: UTXOScriptType.P2WPKH });
+  it.each([
+    ["a signature from another key", "address"],
+    ["an answer for another address", "signer"],
+  ] as const)("refuses %s", async (_, connectedKeyAnswers) => {
+    const { keystore, wallet } = await connect(Chain.Bitcoin, [84, 0, 0, 0, 0], PHRASE, UTXOScriptType.P2WPKH);
+    const otherKeystore = await getUtxoToolbox(Chain.Bitcoin, {
+      phrase: OTHER_PHRASE,
+      scriptType: UTXOScriptType.P2WPKH,
+    });
+    trezorAnswer = { address: otherKeystore, signer: otherKeystore, [connectedKeyAnswers]: keystore };
 
     await expect(wallet.signMessage?.(MESSAGE) ?? Promise.resolve()).rejects.toThrow(
       "toolbox_utxo_message_signing_failed",
@@ -65,6 +75,6 @@ describe("trezor message signing", () => {
     const { wallet } = await connect(Chain.Bitcoin, [86, 0, 0, 0, 0], PHRASE, UTXOScriptType.P2TR);
 
     expect(wallet.signMessage).toBeUndefined();
-    expect(wallet.signing?.message).toBe(false);
+    expect(wallet.signing).toEqual({ direct: true, message: false });
   });
 });
