@@ -1,10 +1,10 @@
 import { hex } from "@scure/base";
-import { Chain, type EVMChain, prepareNetworkSwitch, SKConfig, SwapKitError, WalletOption } from "@swapkit/helpers";
+import { Chain, type EVMChain, prepareNetworkSwitch, SwapKitError, WalletOption } from "@swapkit/helpers";
 import type { SolanaProvider } from "@swapkit/toolboxes/solana";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
 import { applySolanaSignatures, type SolanaTransaction, solanaMessageOf } from "../helpers/solanaSigner";
-import { getTonConnectWallet } from "../helpers/tonConnect";
+import { canConnectTon, getTonConnectWallet } from "../helpers/tonConnect";
 import { createTronSigner } from "../helpers/tronSigner";
 import { getUtxoScriptTypeParams } from "../helpers/utxoScriptType";
 import type { TonConnectBridge } from "../types";
@@ -34,6 +34,13 @@ export function providersNotFoundError(chains: Chain[]) {
   return new SwapKitError({
     errorKey: "wallet_provider_not_found",
     info: { chains, injected: Object.keys(getTrustWallet()), wallet: WalletOption.TRUSTWALLET_WEB },
+  });
+}
+
+function mainnetOnlyError(chain: Chain) {
+  return new SwapKitError({
+    errorKey: "wallet_chain_not_supported",
+    info: { chain, message: "Mainnet only", wallet: WalletOption.TRUSTWALLET_WEB },
   });
 }
 
@@ -175,11 +182,7 @@ async function getTronWalletMethods(provider: TrustWalletTronProvider) {
 function getTonWalletMethods(bridge: TonConnectBridge) {
   return getTonConnectWallet({
     bridge,
-    mainnetOnlyError: () =>
-      new SwapKitError({
-        errorKey: "wallet_chain_not_supported",
-        info: { chain: Chain.Ton, reason: "Only mainnet is supported", wallet: WalletOption.TRUSTWALLET_WEB },
-      }),
+    mainnetOnlyError: () => mainnetOnlyError(Chain.Ton),
     noAccountError: () => noAccountsError(Chain.Ton),
     wallet: WalletOption.TRUSTWALLET_WEB,
   });
@@ -194,11 +197,8 @@ export function getNonEvmWalletMethods(chain: Chain): Promise<WalletMethodsWithA
       return wallet.bitcoin && getBitcoinWalletMethods(wallet.bitcoin);
     case Chain.Solana:
       return wallet.solana && getSolanaWalletMethods(wallet.solana);
-    case Chain.Ton: {
-      // Without a TON Connect manifest the integrator does not offer TON, so it is left out like a chain not injected
-      const hasManifest = !!SKConfig.get("integrations").tonConnect?.manifestUrl;
-      return wallet.tonBridge && hasManifest ? getTonWalletMethods(wallet.tonBridge) : undefined;
-    }
+    case Chain.Ton:
+      return canConnectTon(wallet.tonBridge) ? getTonWalletMethods(wallet.tonBridge) : undefined;
     case Chain.Tron: {
       const provider = wallet.tronLink ?? wallet.tron;
       return provider && getTronWalletMethods(provider);
