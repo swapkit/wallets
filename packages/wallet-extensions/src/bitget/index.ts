@@ -42,28 +42,13 @@ export const bitgetWallet: ExtensionWallet<"connectBitget"> = createWallet({
     },
   name: "connectBitget",
   signingSupport: {
-    ...Object.fromEntries(EVMChains.map((chain) => [chain, { direct: true }])),
-    ...Object.fromEntries(
-      [
-        Chain.Arbitrum,
-        Chain.Aurora,
-        Chain.Avalanche,
-        Chain.Base,
-        Chain.Berachain,
-        Chain.BinanceSmartChain,
-        Chain.Ethereum,
-        Chain.Gnosis,
-        Chain.Monad,
-        Chain.Optimism,
-        Chain.Polygon,
-        Chain.XLayer,
-      ].map((chain) => [chain, { direct: true, typedData: true }]),
-    ),
-    [Chain.Bitcoin]: { direct: true },
+    ...Object.fromEntries(EVMChains.map((chain) => [chain, { direct: true, typedData: true }])),
+    [Chain.Bitcoin]: { direct: true, message: true },
     [Chain.Ripple]: { direct: true },
-    [Chain.Solana]: { direct: true },
+    [Chain.Solana]: { direct: true, message: true },
     [Chain.Sui]: { direct: true },
     [Chain.Ton]: { direct: true },
+    // Bitget's signMessageV2 refuses plain text and signs hex as text, so it cannot sign Tron cancels
     [Chain.Tron]: { direct: true },
     // [Chain.Aptos]: blocked on toolbox — getAptosToolbox needs to accept AptosExtensionProvider
   },

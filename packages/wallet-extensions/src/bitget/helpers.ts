@@ -6,6 +6,7 @@ import type { SuiChainSigner } from "@swapkit/toolboxes/sui";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
 import { isEvmChain } from "../helpers/evmChain";
+import { createBitcoinMessageSigner, createSolanaMessageSigner } from "../helpers/messageSigning";
 import { applySolanaSignatures, type SolanaTransaction, solanaMessageOf } from "../helpers/solanaSigner";
 import { getTonConnectWallet } from "../helpers/tonConnect";
 import { createTronSigner } from "../helpers/tronSigner";
@@ -79,7 +80,13 @@ async function getBitcoinWalletMethods() {
     signer,
   });
 
-  return { ...toolbox, address };
+  const signMessage = await createBitcoinMessageSigner({
+    address,
+    sign: (message: string) => wallet.signMessage(message, "ecdsa"),
+    wallet: WalletOption.BITGET,
+  });
+
+  return { ...toolbox, address, signing: { message: !!signMessage }, signMessage };
 }
 
 async function getSolanaWalletMethods() {
@@ -115,7 +122,19 @@ async function getSolanaWalletMethods() {
     signTransaction,
   };
 
-  return { ...getSolanaToolbox({ signer }), address };
+  // The extension answers { signature }, while Bitget's docs describe [{ signature }]
+  const signMessage = createSolanaMessageSigner({
+    address,
+    sign:
+      provider.signMessage &&
+      (async (bytes: Uint8Array) => {
+        const signed = await provider.signMessage?.(bytes);
+        return (Array.isArray(signed) ? signed[0] : signed)?.signature;
+      }),
+    wallet: WalletOption.BITGET,
+  });
+
+  return { ...getSolanaToolbox({ signer }), address, signing: { message: !!signMessage }, signMessage };
 }
 
 async function getTronWalletMethods() {
