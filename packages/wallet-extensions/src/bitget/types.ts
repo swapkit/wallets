@@ -37,7 +37,6 @@ export type BitgetTronProvider = {
     defaultAddress: { base58: string; hex: string };
     trx: {
       sign: (transaction: any) => Promise<any>;
-      signMessageV2?: (message: string) => Promise<string>;
       sendRawTransaction: (signedTransaction: any) => Promise<any>;
       getAccount: (address: string) => Promise<any>;
       getBalance: (address: string) => Promise<number>;

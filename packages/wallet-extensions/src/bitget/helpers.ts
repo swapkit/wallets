@@ -6,11 +6,7 @@ import type { SuiChainSigner } from "@swapkit/toolboxes/sui";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
 import { isEvmChain } from "../helpers/evmChain";
-import {
-  createBitcoinMessageSigner,
-  createSolanaMessageSigner,
-  createTronMessageSigner,
-} from "../helpers/messageSigning";
+import { createBitcoinMessageSigner, createSolanaMessageSigner } from "../helpers/messageSigning";
 import { applySolanaSignatures, type SolanaTransaction, solanaMessageOf } from "../helpers/solanaSigner";
 import { getTonConnectWallet } from "../helpers/tonConnect";
 import { createTronSigner } from "../helpers/tronSigner";
@@ -158,17 +154,9 @@ async function getTronWalletMethods() {
   if (!address) throw noAccountsError(Chain.Tron);
 
   const { getTronToolbox } = await import("@swapkit/toolboxes/tron");
-  const signMessage = createTronMessageSigner({
-    address,
-    signMessageV2: tronWeb.trx.signMessageV2?.bind(tronWeb.trx),
-    wallet: WalletOption.BITGET,
-  });
-  const signer = {
-    ...createTronSigner({ address, tronWeb, wallet: WalletOption.BITGET, walletName: "Bitget" }),
-    signMessage,
-  };
+  const signer = createTronSigner({ address, tronWeb, wallet: WalletOption.BITGET, walletName: "Bitget" });
 
-  return { ...getTronToolbox({ signer }), address, signing: { message: !!signMessage } };
+  return { ...getTronToolbox({ signer }), address };
 }
 
 async function getAptosWalletMethods() {

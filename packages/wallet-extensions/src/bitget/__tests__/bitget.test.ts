@@ -5,7 +5,6 @@ import { base58, base64 } from "@scure/base";
 import { Keypair, SystemProgram, Transaction } from "@solana/web3.js";
 import { Chain, SwapKitError, UTXOScriptType } from "@swapkit/helpers";
 import { getSolanaToolbox, verifySolanaSignedMessage } from "@swapkit/toolboxes/solana";
-import { getTronToolbox, verifyTronSignedMessage } from "@swapkit/toolboxes/tron";
 import { getUtxoToolbox, verifyBitcoinSignedMessage } from "@swapkit/toolboxes/utxo";
 import { encode } from "ripple-binary-codec";
 
@@ -265,8 +264,6 @@ describe("Bitget message signing", () => {
     });
     const solana = getSolanaToolbox({ phrase: PHRASE });
     const solanaSigner = getSolanaToolbox({ phrase: signerPhrase });
-    const tron = getTronToolbox({ phrase: PHRASE });
-    const tronSigner = getTronToolbox({ phrase: signerPhrase });
     const solanaAddress = await solana.getAddress();
 
     globalThis.window = {
@@ -280,11 +277,6 @@ describe("Bitget message signing", () => {
             signedMessage: bytes,
           }),
         },
-        tronLink: { request: async () => ({ code: 200 }) },
-        tronWeb: {
-          defaultAddress: { base58: await tron.getAddress() },
-          trx: { signMessageV2: (message: string) => tronSigner.signMessage(message) },
-        },
         unisat: {
           requestAccounts: async () => [await bitcoin.getAddress()],
           signMessage: (message: string, type: string) => {
@@ -295,11 +287,11 @@ describe("Bitget message signing", () => {
       },
     };
 
-    return Promise.all([Chain.Bitcoin, Chain.Solana, Chain.Tron].map((chain) => getWalletMethods(chain)));
+    return Promise.all([Chain.Bitcoin, Chain.Solana].map((chain) => getWalletMethods(chain)));
   }
 
-  test("returns Bitcoin, Solana and Tron signatures that prove the connected addresses", async () => {
-    const [bitcoin, solana, tron] = await connectWallets(PHRASE);
+  test("returns Bitcoin and Solana signatures that prove the connected addresses", async () => {
+    const [bitcoin, solana] = await connectWallets(PHRASE);
     const sign = (wallet) => wallet.signMessage(MESSAGE);
 
     expect(
@@ -313,9 +305,6 @@ describe("Bitget message signing", () => {
     expect(
       verifySolanaSignedMessage({ address: solana.address, message: MESSAGE, signature: await sign(solana) }),
     ).toBe(true);
-    expect(verifyTronSignedMessage({ address: tron.address, message: MESSAGE, signature: await sign(tron) })).toBe(
-      true,
-    );
   });
 
   test("refuses signatures from another account", async () => {
