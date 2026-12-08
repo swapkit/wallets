@@ -126,9 +126,15 @@ async function getSolanaWalletMethods() {
     signTransaction,
   };
 
+  // The extension answers { signature }, while Bitget's docs describe [{ signature }]
   const signMessage = createSolanaMessageSigner({
     address,
-    sign: provider.signMessage && (async (bytes: Uint8Array) => (await provider.signMessage?.(bytes))?.[0]?.signature),
+    sign:
+      provider.signMessage &&
+      (async (bytes: Uint8Array) => {
+        const signed = await provider.signMessage?.(bytes);
+        return (Array.isArray(signed) ? signed[0] : signed)?.signature;
+      }),
     wallet: WalletOption.BITGET,
   });
 

@@ -274,9 +274,11 @@ describe("Bitget message signing", () => {
         solana: {
           connect: async () => ({ accounts: [{ address: solanaAddress }] }),
           publicKey: null,
-          signMessage: async (bytes: Uint8Array) => [
-            { signature: base58.decode(await solanaSigner.signMessage(new TextDecoder().decode(bytes))) },
-          ],
+          signMessage: async (bytes: Uint8Array) => ({
+            publicKey: solanaAddress,
+            signature: base58.decode(await solanaSigner.signMessage(new TextDecoder().decode(bytes))),
+            signedMessage: bytes,
+          }),
         },
         tronLink: { request: async () => ({ code: 200 }) },
         tronWeb: {
