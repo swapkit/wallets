@@ -2,7 +2,14 @@ import { Chain, EVMChains, filterSupportedChains, WalletOption } from "@swapkit/
 import { createWallet, getWalletSupportedChains } from "@swapkit/wallet-core";
 import { isEvmChain } from "../helpers/evmChain";
 import type { ExtensionWallet } from "../walletTypes";
-import { getEvmWalletMethods, getNonEvmWalletMethods, requestEvmAccounts, revokeEvmPermissions } from "./helpers";
+import {
+  getEvmProvider,
+  getEvmWalletMethods,
+  getNonEvmWalletMethods,
+  providersNotFoundError,
+  requestEvmAccounts,
+  revokeEvmPermissions,
+} from "./helpers";
 
 export type {
   TrustWalletBtcProvider,
@@ -16,23 +23,32 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
     async function connectTrustWallet(chains: Chain[]) {
       const filteredChains = filterSupportedChains({ chains, supportedChains, walletType });
       const evmChains = filteredChains.filter(isEvmChain);
+      // Chains this Trust Wallet does not inject are left out, so the rest still connect
+      const missing: Chain[] = [];
+
+      const evmProvider = getEvmProvider();
 
       // Trust rejects a second account request while one is pending, so each approval is asked for on its own.
-      if (evmChains.length > 0) {
-        await requestEvmAccounts();
+      if (!evmProvider) missing.push(...evmChains);
+      else if (evmChains.length > 0) {
+        await requestEvmAccounts(evmProvider);
         // All EVM chains share one site permission, so it is revoked once instead of once per chain
         let revoked: Promise<unknown> | undefined;
-        const disconnect = () => (revoked ??= revokeEvmPermissions());
+        const disconnect = () => (revoked ??= revokeEvmPermissions(evmProvider));
         await Promise.all(
           evmChains.map(async (chain) =>
-            addChain({ ...(await getEvmWalletMethods(chain, disconnect)), chain, walletType }),
+            addChain({ ...(await getEvmWalletMethods(chain, evmProvider, disconnect)), chain, walletType }),
           ),
         );
       }
 
       for (const chain of filteredChains.filter((chain) => !isEvmChain(chain))) {
-        addChain({ ...(await getNonEvmWalletMethods(chain)), chain, walletType });
+        const walletMethods = getNonEvmWalletMethods(chain);
+        if (walletMethods) addChain({ ...(await walletMethods), chain, walletType });
+        else missing.push(chain);
       }
+
+      if (missing.length > 0 && missing.length === filteredChains.length) throw providersNotFoundError(missing);
 
       return true;
     },
@@ -41,9 +57,10 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
     ...Object.fromEntries(EVMChains.map((chain) => [chain, { direct: true, typedData: true }])),
     [Chain.Bitcoin]: { direct: true },
     [Chain.Solana]: { direct: true },
+    [Chain.Ton]: { direct: true },
     [Chain.Tron]: { direct: true },
   },
-  supportedChains: [...EVMChains, Chain.Bitcoin, Chain.Solana, Chain.Tron],
+  supportedChains: [...EVMChains, Chain.Bitcoin, Chain.Solana, Chain.Ton, Chain.Tron],
   walletType: WalletOption.TRUSTWALLET_WEB,
 });
 

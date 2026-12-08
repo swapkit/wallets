@@ -139,6 +139,36 @@ describe("trust wallet extension", () => {
     });
   });
 
+  test("in the mobile app browser, connects the chains it injects and leaves out the rest", async () => {
+    const holder = {
+      ethereum: new TrustLikeProvider(),
+      solana: { connect: () => approve({ publicKey: { toString: () => SOL_ADDRESS } }), publicKey: null },
+      tron: {
+        request: () => approve({ code: 200 }),
+        tronWeb: { defaultAddress: { base58: TRON_ADDRESS }, trx: { sign: () => Promise.resolve({}) } },
+      },
+    };
+    const { added, connect } = connectWith(holder as never);
+
+    await connect([Chain.Ethereum, Chain.Bitcoin, Chain.Solana, Chain.Ton, Chain.Tron]);
+
+    expect(Object.fromEntries(added.map(({ chain, address }) => [chain, address]))).toEqual({
+      [Chain.Ethereum]: ADDRESS,
+      [Chain.Solana]: SOL_ADDRESS,
+      [Chain.Tron]: TRON_ADDRESS,
+    });
+  });
+
+  test("fails when none of the requested chains is injected, naming what the wallet does inject", async () => {
+    const { added, connect } = connectWith({ ethereum: new TrustLikeProvider(), solana: {} } as never);
+
+    await expect(connect([Chain.Bitcoin, Chain.Tron])).rejects.toMatchObject({
+      errorKey: "wallet_provider_not_found",
+      info: { chains: [Chain.Bitcoin, Chain.Tron], injected: ["ethereum", "solana"] },
+    });
+    expect(added).toEqual([]);
+  });
+
   test("does not register Tron when the approval returns no success code", async () => {
     const provider = Object.assign(new TrustLikeProvider(), {
       tronLink: {

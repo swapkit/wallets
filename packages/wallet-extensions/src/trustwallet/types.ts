@@ -2,6 +2,7 @@ import type { PublicKey } from "@solana/web3.js";
 import type { EthereumWindowProvider } from "@swapkit/helpers";
 import type { SolanaTransaction } from "../helpers/solanaSigner";
 import type { TronWebSigner } from "../helpers/tronSigner";
+import type { TonConnectBridge } from "../types";
 
 export type TrustWalletBtcAccount = { address: string; addressType?: string; publicKey?: string; purpose?: string };
 
@@ -23,8 +24,12 @@ export type TrustWalletTronProvider = {
   tronWeb?: TronWebSigner & { defaultAddress?: { base58?: string } };
 };
 
-export type TrustWalletProvider = EthereumWindowProvider & {
+// The extension is the EVM provider itself; the mobile app browser injects a holder with one provider per chain
+export type TrustWalletProvider = Partial<EthereumWindowProvider> & {
   bitcoin?: TrustWalletBtcProvider;
+  ethereum?: EthereumWindowProvider;
   solana?: TrustWalletSolanaProvider;
+  tonBridge?: TonConnectBridge;
+  tron?: TrustWalletTronProvider;
   tronLink?: TrustWalletTronProvider;
 };
