@@ -111,12 +111,18 @@ class WalletconnectSigner extends AbstractSigner {
       topic: session.topic,
     });
 
-    let recovered: string | undefined;
-    try {
-      if (typeof signature === "string") recovered = verifyTypedData(domain, structTypes, value, signature);
-    } catch {}
+    const recoversToAddress = (sig: unknown): sig is string => {
+      try {
+        return (
+          typeof sig === "string" &&
+          verifyTypedData(domain, structTypes, value, sig).toLowerCase() === address.toLowerCase()
+        );
+      } catch {
+        return false;
+      }
+    };
 
-    if (typeof signature !== "string" || recovered?.toLowerCase() !== address.toLowerCase()) {
+    if (!recoversToAddress(signature)) {
       throw new SwapKitError("wallet_walletconnect_invalid_method", {
         chain: this.chain,
         method,

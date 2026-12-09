@@ -51,6 +51,16 @@ const SIGNING_SUPPORT: ChainSigningSupport = {
   [Chain.Tron]: { direct: true },
 };
 
+const REQUIRED_SESSION_METHODS: Record<"direct" | "typedData", Partial<Record<string, string[]>>> = {
+  direct: {
+    cosmos: [DEFAULT_COSMOS_METHODS.COSMOS_SIGN_AMINO, DEFAULT_COSMOS_METHODS.COSMOS_GET_ACCOUNTS],
+    eip155: [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION],
+    near: [DEFAULT_NEAR_METHODS.NEAR_SIGN_AND_SEND_TRANSACTION],
+    tron: [DEFAULT_TRON_METHODS.TRON_SIGN_TRANSACTION],
+  },
+  typedData: { eip155: [DEFAULT_EIP155_METHODS.ETH_SIGN_TYPED_DATA_V4] },
+};
+
 export function getSessionSigningSupport(
   chain: Chain,
   session: SessionTypes.Struct | undefined,
@@ -68,26 +78,7 @@ export function getSessionSigningSupport(
   if (!accounts.some((account) => account.startsWith(`${chainId}:`))) return false;
 
   const methods = new Set([...(namespaceGrant?.methods ?? []), ...(chainGrant?.methods ?? [])]);
-  const requiredMethods = (() => {
-    if (namespace === "eip155") {
-      return [
-        kind === "typedData"
-          ? DEFAULT_EIP155_METHODS.ETH_SIGN_TYPED_DATA_V4
-          : DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION,
-      ];
-    }
-    if (kind !== "direct") return [];
-    switch (namespace) {
-      case "cosmos":
-        return [DEFAULT_COSMOS_METHODS.COSMOS_SIGN_AMINO, DEFAULT_COSMOS_METHODS.COSMOS_GET_ACCOUNTS];
-      case "near":
-        return [DEFAULT_NEAR_METHODS.NEAR_SIGN_AND_SEND_TRANSACTION];
-      case "tron":
-        return [DEFAULT_TRON_METHODS.TRON_SIGN_TRANSACTION];
-      default:
-        return [];
-    }
-  })();
+  const requiredMethods = REQUIRED_SESSION_METHODS[kind][namespace] ?? [];
 
   return requiredMethods.length > 0 && requiredMethods.every((method) => methods.has(method));
 }

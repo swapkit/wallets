@@ -266,6 +266,24 @@ describe("getSessionSigningSupport", () => {
     expect(getSessionSigningSupport(Chain.Cosmos, session)).toBe(true);
   });
 
+  it("requires eth_signTypedData_v4 for typed data, separately from transactions", () => {
+    const chainId = chainToChainId(Chain.Ethereum);
+    const sessionWith = (methods: string[]) =>
+      makeSession({
+        expiry: now() + 60,
+        namespaces: { eip155: { accounts: [`${chainId}:0x123`], events: [], methods } },
+        topic: "typed-data",
+      });
+
+    const typedDataOnly = sessionWith([DEFAULT_EIP155_METHODS.ETH_SIGN_TYPED_DATA_V4]);
+    const transactionsOnly = sessionWith([DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION]);
+
+    expect(getSessionSigningSupport(Chain.Ethereum, typedDataOnly, "typedData")).toBe(true);
+    expect(getSessionSigningSupport(Chain.Ethereum, typedDataOnly)).toBe(false);
+    expect(getSessionSigningSupport(Chain.Ethereum, transactionsOnly, "typedData")).toBe(false);
+    expect(getSessionSigningSupport(Chain.Cosmos, typedDataOnly, "typedData")).toBe(false);
+  });
+
   it("returns false when the session is undefined", () => {
     expect(getSessionSigningSupport(Chain.Ethereum, undefined)).toBe(false);
   });
