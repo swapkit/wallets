@@ -69,12 +69,15 @@ export function getSessionSigningSupport(
 
   const methods = new Set([...(namespaceGrant?.methods ?? []), ...(chainGrant?.methods ?? [])]);
   const requiredMethods = (() => {
-    if (kind === "typedData") {
-      return namespace === "eip155" ? [DEFAULT_EIP155_METHODS.ETH_SIGN_TYPED_DATA_V4] : [];
+    if (namespace === "eip155") {
+      return [
+        kind === "typedData"
+          ? DEFAULT_EIP155_METHODS.ETH_SIGN_TYPED_DATA_V4
+          : DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION,
+      ];
     }
+    if (kind !== "direct") return [];
     switch (namespace) {
-      case "eip155":
-        return [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION];
       case "cosmos":
         return [DEFAULT_COSMOS_METHODS.COSMOS_SIGN_AMINO, DEFAULT_COSMOS_METHODS.COSMOS_GET_ACCOUNTS];
       case "near":
@@ -88,6 +91,9 @@ export function getSessionSigningSupport(
 
   return requiredMethods.length > 0 && requiredMethods.every((method) => methods.has(method));
 }
+
+export const getSessionDirectSigningSupport = (chain: Chain, session: SessionTypes.Struct | undefined) =>
+  getSessionSigningSupport(chain, session);
 
 export const walletconnectWallet = createWallet({
   connect: ({ addChain, supportedChains, walletType }) =>
@@ -121,9 +127,9 @@ export const walletconnectWallet = createWallet({
             signing: {
               ...SIGNING_SUPPORT[chain],
               direct: SIGNING_SUPPORT[chain]?.direct === true && getSessionSigningSupport(chain, walletconnect.session),
-              ...(SIGNING_SUPPORT[chain]?.typedData && {
-                typedData: getSessionSigningSupport(chain, walletconnect.session, "typedData"),
-              }),
+              typedData:
+                SIGNING_SUPPORT[chain]?.typedData === true &&
+                getSessionSigningSupport(chain, walletconnect.session, "typedData"),
             },
             walletType: WalletOption.WALLETCONNECT,
           });

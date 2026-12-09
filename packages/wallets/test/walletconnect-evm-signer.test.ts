@@ -77,7 +77,7 @@ describe("WalletconnectSigner.signTypedData", () => {
       return signingWallet.signTypedData(domain, structTypes, message);
     });
     const walletconnect = {
-      accounts: [`eip155:1:${wallet.address}`],
+      accounts: [`eip155:10:${Wallet.createRandom().address}`, `eip155:1:${wallet.address}`],
       client: { request },
       session: { topic: "test-topic" },
     } as unknown as Walletconnect;

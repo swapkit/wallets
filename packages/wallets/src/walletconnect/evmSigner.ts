@@ -95,9 +95,13 @@ class WalletconnectSigner extends AbstractSigner {
       throw new SwapKitError("wallet_walletconnect_connection_not_established");
     }
 
+    const address = await this.getAddress();
+    if (!address) {
+      throw new SwapKitError("wallet_walletconnect_connection_not_established");
+    }
+
     const { TypedDataEncoder, verifyTypedData } = await import("ethers");
     const method = DEFAULT_EIP155_METHODS.ETH_SIGN_TYPED_DATA_V4;
-    const address = await this.getAddress();
     const { EIP712Domain: _, ...structTypes } = types;
     const payload = TypedDataEncoder.getPayload(domain, structTypes, value);
 
@@ -107,15 +111,12 @@ class WalletconnectSigner extends AbstractSigner {
       topic: session.topic,
     });
 
-    const recovered = (() => {
-      try {
-        return typeof signature === "string" ? verifyTypedData(domain, structTypes, value, signature) : "";
-      } catch {
-        return "";
-      }
-    })();
+    let recovered: string | undefined;
+    try {
+      if (typeof signature === "string") recovered = verifyTypedData(domain, structTypes, value, signature);
+    } catch {}
 
-    if (!address || recovered.toLowerCase() !== address.toLowerCase()) {
+    if (typeof signature !== "string" || recovered?.toLowerCase() !== address.toLowerCase()) {
       throw new SwapKitError("wallet_walletconnect_invalid_method", {
         chain: this.chain,
         method,
@@ -124,7 +125,7 @@ class WalletconnectSigner extends AbstractSigner {
       });
     }
 
-    return signature as string;
+    return signature;
   };
 
   sendTransaction = async ({ from, to, value, data }: TransactionRequest) => {
