@@ -1,5 +1,60 @@
 # @swapkit-dev/wallet-extensions
 
+## 5.0.0
+
+### Major Changes
+
+- [#238](https://github.com/swapkit/wallets/pull/238) [`b513d40`](https://github.com/swapkit/wallets/commit/b513d408121085705c0d078433953b7b6c2611ad) Thanks [@ice-chillios](https://github.com/ice-chillios)! - **NEAR wallets now come from the `near-api-js` 7 toolbox of `@swapkit/toolboxes` 7.** The NEAR wallets these packages connect (Wallet Selector, WalletConnect and the keystore in `@swapkit/wallets`, Ledger in `@swapkit/wallet-hardware`, OneKey in `@swapkit/wallet-extensions`) take and return `near-api-js` 7 transactions, signed transactions and public keys instead of `@near-js/*` 2.x ones. `@swapkit/sdk` bundles these wallets and moves to `@swapkit/core` 6, `@swapkit/plugins` 6, `@swapkit/server` 7 and `@swapkit/wallet-keystore` 7. The `@swapkit/toolboxes` 7 and `@swapkit/plugins` 6 release notes list the NEAR toolbox changes.
+
+  To upgrade:
+
+  - Upgrade the SwapKit SDK packages (`@swapkit/core`, `@swapkit/plugins`, `@swapkit/toolboxes` and the rest) together with these packages, so every NEAR wallet comes from the same toolbox.
+  - Uninstall `@near-js/accounts`, `@near-js/crypto` and `@near-js/transactions` if you installed them for SwapKit. To use NEAR, install `near-api-js` 7.5.3, the version `@swapkit/toolboxes` 7.0.0 pins. It is now an optional peer dependency (`^7.5.3`) of `@swapkit/wallets`, `@swapkit/wallet-hardware` and `@swapkit/wallet-extensions`, so these packages accept the `near-api-js` 7.x that a later `@swapkit/toolboxes` pins without a release of their own; `@swapkit/sdk` declares no peer of its own and reaches it through `@swapkit/wallets`. `near-api-js` 7.5.3 declares `engines: { node: ">=22.22.2", pnpm: ">=10.4.1" }`. None of these packages declares an `engines` field, so projects that do not install `near-api-js` are not held to that minimum.
+
+  Wallet Selector 10 still signs `@near-js` 2.x transactions, so `@swapkit/wallets` keeps `@near-js/transactions` and `@near-js/crypto` 2.x and hands each transaction to the selected wallet as the same borsh bytes, rebuilt as 2.x classes. A transaction that the 2.x encoding cannot carry unchanged, such as one with a gas key action, is rejected with `wallet_near_method_not_supported` before the wallet sees it.
+
+  `@swapkit/wallet-hardware` moves `@ledgerhq/hw-app-near` to 6.38, which builds on `near-api-js` 7. Installing the Ledger wallet no longer pulls in `near-api-js` 3 and the `@near-js` 1.x packages.
+
+### Minor Changes
+
+- [#257](https://github.com/swapkit/wallets/pull/257) [`6118e00`](https://github.com/swapkit/wallets/commit/6118e00b4faeb611e38fea1caf6e8153f687df75) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Bitget Wallet signs messages on Bitcoin and Solana, so NEAR limit orders placed from Bitget can be cancelled. The wallet declares the `message` signing capability on both chains and exposes `signMessage`: BIP-137 (base64, `ecdsa` signing) on Bitcoin and ed25519 (base58) on Solana, each checked against the connected address before it is returned. On Bitcoin only legacy and native SegWit addresses get it. Tron is left out: Bitget's `signMessageV2` refuses a plain text message and signs a hex one as text, so it cannot produce the signature a cancel needs. Bitget also declares typed data signing on every EVM chain it supports, not only on twelve of them.
+
+- [#256](https://github.com/swapkit/wallets/pull/256) [`3dedfc0`](https://github.com/swapkit/wallets/commit/3dedfc098708cff8f5e9066785cf3d6a1b0da69a) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - OKX Wallet signs messages on Bitcoin, Solana and Tron, so NEAR limit orders placed from OKX can be cancelled. The wallet declares the `message` signing capability on those chains and exposes `signMessage`: BIP-137 (base64, OKX `ecdsa` signing) on Bitcoin, ed25519 (base58) on Solana and TIP-191 (`signMessageV2`, `0x` hex) on Tron, each checked against the connected address before it is returned. On Bitcoin only legacy and native SegWit addresses get it; a Taproot or nested SegWit account connects without it. On Tron, OKX writes the message length in characters instead of bytes, so only ASCII messages verify: any other message is refused before the wallet is asked.
+
+- [#255](https://github.com/swapkit/wallets/pull/255) [`37dd499`](https://github.com/swapkit/wallets/commit/37dd4990123aae978f8ff2b10f7b6c2a0bd79c9f) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Phantom signs messages on Solana, so NEAR limit orders placed from Phantom can be cancelled. The wallet declares the `message` signing capability on Solana and exposes `signMessage`, which asks Phantom to sign the UTF-8 bytes of the message and returns the ed25519 signature in base58 after checking it against the connected address.
+
+- [#254](https://github.com/swapkit/wallets/pull/254) [`3f4bd11`](https://github.com/swapkit/wallets/commit/3f4bd114a4fb38bdb169d7f28eabedf9db925670) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - TronLink signs messages on Tron, so NEAR limit orders placed from TronLink can be cancelled. The wallet declares the `message` signing capability and exposes `signMessage`, which uses TronLink's `signMessageV2` (TIP-191, `0x` hex) and checks the signature against the connected address before returning it. Signatures from Ledger accounts, which TronLink returns with a recovery byte of 00 or 01, are returned with the usual 1b or 1c. A TronLink version without `signMessageV2` connects without the capability.
+
+- [#263](https://github.com/swapkit/wallets/pull/263) [`4ced72b`](https://github.com/swapkit/wallets/commit/4ced72ba9b8beaf6a1fdc7396a50158e9116de00) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Trust Wallet connects from its mobile app browser: networks the wallet does not offer there are left out instead of failing the whole connection, and Tron and TON connect when the app provides them. Bitget, OKX, OneKey and Trust Wallet refuse a TON transaction without messages before asking the wallet.
+
+### Patch Changes
+
+- [#262](https://github.com/swapkit/wallets/pull/262) [`27bf503`](https://github.com/swapkit/wallets/commit/27bf503c3c0c9deba2b9a7712e0b5a523fda7ba9) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - OKX Wallet can send Bitcoin from nested SegWit (3...) addresses instead of failing with "inputType: sh without redeemScript"
+
+- [#238](https://github.com/swapkit/wallets/pull/238) [`b513d40`](https://github.com/swapkit/wallets/commit/b513d408121085705c0d078433953b7b6c2611ad) Thanks [@ice-chillios](https://github.com/ice-chillios)! - Update SwapKit SDK dependencies:
+
+  - [#533](https://github.com/swapkit/sdk/pull/533) Move the NEAR toolbox and plugin from the deprecated @near-js/\* packages to near-api-js 7
+  - [#505](https://github.com/swapkit/sdk/pull/505) Add an Esplora UTXO data provider (via @swapkit/toolboxes@7.0.0)
+  - [#579](https://github.com/swapkit/sdk/pull/579) Show an error instead of an empty wallet when Blockchair fails (via @swapkit/toolboxes@7.0.0)
+  - [#575](https://github.com/swapkit/sdk/pull/575) Let a keystore use a named NEAR account such as alice.near (via @swapkit/toolboxes@7.0.0)
+  - [#576](https://github.com/swapkit/sdk/pull/576) Let Pearl swaps work without setting up your own Pearl node access (via @swapkit/toolboxes@7.0.0)
+  - [#573](https://github.com/swapkit/sdk/pull/573) Let Zcash sends work with QuickNode's Blockbook (via @swapkit/toolboxes@7.0.0)
+  - [#578](https://github.com/swapkit/sdk/pull/578) Fix CI: Fix the error shown when a named NEAR account doesn't exist (via @swapkit/toolboxes@7.0.0)
+  - [#580](https://github.com/swapkit/sdk/pull/580) Fix token approval from a swap route on EVM chains (via @swapkit/toolboxes@7.0.0)
+  - [#577](https://github.com/swapkit/sdk/pull/577) [Bot] Update Token List (via @swapkit/toolboxes@7.0.0)
+  - [#532](https://github.com/swapkit/sdk/pull/532) Register .near names from any NEAR wallet and confirm the account was created
+  - [#551](https://github.com/swapkit/sdk/pull/551) Sign NEAR limit order cancels with the connected wallet
+  - [#550](https://github.com/swapkit/sdk/pull/550) Taproot message signing and verification
+  - [#538](https://github.com/swapkit/sdk/pull/538) Swap quotes can ask for an exact output amount (via @swapkit/helpers@6.8.0)
+  - [#549](https://github.com/swapkit/sdk/pull/549) Add message signing and verification for Bitcoin-family chains, Tron, Solana and EVM (via @swapkit/helpers@6.8.0)
+  - [#552](https://github.com/swapkit/sdk/pull/552) Read Tron balances from the configured node so funded wallets stop showing as empty (via @swapkit/helpers@6.8.0)
+  - [#555](https://github.com/swapkit/sdk/pull/555) Fix Aptos token balances and reject incomplete addresses (via @swapkit/helpers@6.8.0)
+  - [#545](https://github.com/swapkit/sdk/pull/545) Stop Stellar token sends to accounts that cannot receive the token (via @swapkit/helpers@6.8.0)
+  - [#547](https://github.com/swapkit/sdk/pull/547) SwapKitApi.getGasRate returns the gas rates instead of always failing (via @swapkit/helpers@6.8.0)
+  - [#556](https://github.com/swapkit/sdk/pull/556) Large Solana transfers sign the exact amount, and oversized UTXO amounts are refused instead of rounded (via @swapkit/helpers@6.8.0)
+  - [#543](https://github.com/swapkit/sdk/pull/543) Reject Bitcoin-style sends that are too small before asking the user to sign (via @swapkit/helpers@6.8.0)
+  - …and 6 more dependency changes
+
 ## 4.11.0
 
 ### Minor Changes
