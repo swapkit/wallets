@@ -55,7 +55,7 @@ export const WALLET_DISPLAY_NAMES: Partial<Record<WalletOption, string>> = {
   [WalletOption.TRUSTWALLET_WEB]: "Trust Wallet",
   [WalletOption.VULTISIG]: "Vultisig",
   [WalletOption.WALLETCONNECT]: "WalletConnect",
-  [WalletOption.WALLET_SELECTOR]: "Wallet Selector",
+  [WalletOption.WALLET_SELECTOR]: "NEAR Connect",
   [WalletOption.XAMAN]: "Xaman",
 };
 

@@ -60,7 +60,6 @@ const dtsPlugin = {
         paths: {
           ...(pkgName === "ui" ? { "@swapkit/*": ["./node_modules/@swapkit/*", "../../node_modules/@swapkit/*"] } : {}),
           "@cosmjs/*": ["../../node_modules/@cosmjs/*"],
-          "@near-wallet-selector/*": ["../../node_modules/@near-wallet-selector/*"],
           "@solana/*": ["../../node_modules/@solana/*"],
           "@ton/*": ["../../node_modules/@ton/*"],
           "@walletconnect/*": ["../../node_modules/@walletconnect/*"],
