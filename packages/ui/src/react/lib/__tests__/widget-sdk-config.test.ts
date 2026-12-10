@@ -100,11 +100,13 @@ describe("Blockbook UTXO data providers", () => {
         [Chain.BitcoinCash]: { type: "blockbook", url: "https://bch.example" },
         [Chain.Dash]: { type: "blockbook", url: "wss://dash.example" },
         [Chain.Dogecoin]: { type: "other", url: "https://doge.example" },
+        [Chain.Ethereum]: { type: "blockbook", url: "https://eth.example" },
         [Chain.Litecoin]: { type: "blockbook", url: "http://ltc.example" },
         [Chain.Zcash]: { type: "blockbook", url: "https://zec.example" },
       } as never),
     ).toEqual({
       [Chain.Bitcoin]: { type: "blockbook", url: "https://btc.example" },
+      [Chain.BitcoinCash]: { type: "blockbook", url: "https://bch.example" },
       [Chain.Litecoin]: { type: "blockbook", url: "http://ltc.example" },
       [Chain.Zcash]: { type: "blockbook", url: "https://zec.example" },
     });
