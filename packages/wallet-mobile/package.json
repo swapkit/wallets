@@ -1,9 +1,9 @@
 {
   "author": "swapkit",
   "dependencies": {
-    "@swapkit/helpers": "^6.8.0",
-    "@swapkit/toolboxes": "^6.9.0",
-    "@swapkit/wallet-core": "^5.1.7"
+    "@swapkit/helpers": "^6.9.0",
+    "@swapkit/toolboxes": "^7.0.0",
+    "@swapkit/wallet-core": "^5.1.9"
   },
   "description": "SwapKit - Wallet Mobile",
   "exports": {
