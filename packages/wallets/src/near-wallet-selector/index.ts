@@ -11,6 +11,7 @@ import { Chain, filterSupportedChains, SKConfig, SwapKitError, WalletOption } fr
 import { getNearToolbox, type NearSigner } from "@swapkit/toolboxes/near";
 import { createWallet, getWalletSupportedChains } from "@swapkit/wallet-core";
 import type { Transaction } from "near-api-js";
+import { match, P } from "ts-pattern";
 
 type NearJsCrypto = typeof import("@near-js/crypto");
 type NearJsTransactions = typeof import("@near-js/transactions");
@@ -56,52 +57,46 @@ function rebuildWalletSelectorTransaction(
     return new AccessKey({ nonce, permission });
   };
 
-  const toAction = (action: WalletSelectorAction): WalletSelectorAction => {
-    const {
-      addKey,
-      deleteKey,
-      deployContract,
-      deployGlobalContract,
-      functionCall,
-      signedDelegate,
-      stake,
-      useGlobalContract,
-    } = action;
-
-    if (action.createAccount) return actionCreators.createAccount();
-    if (deployContract) return actionCreators.deployContract(bytes(deployContract.code));
-    if (functionCall) {
-      const { args, deposit, gas, methodName } = functionCall;
-      return actionCreators.functionCall(methodName, bytes(args), gas, deposit);
-    }
-    if (action.transfer) return actionCreators.transfer(action.transfer.deposit);
-    if (stake) return actionCreators.stake(stake.stake, toPublicKey(stake.publicKey));
-    if (addKey) return actionCreators.addKey(toPublicKey(addKey.publicKey), toAccessKey(addKey.accessKey));
-    if (deleteKey) return actionCreators.deleteKey(toPublicKey(deleteKey.publicKey));
-    if (action.deleteAccount) return actionCreators.deleteAccount(action.deleteAccount.beneficiaryId);
-    if (signedDelegate) {
-      const { delegateAction, signature } = signedDelegate;
-      return actionCreators.signedDelegate({
-        delegateAction: new DelegateAction({
-          ...delegateAction,
-          actions: delegateAction.actions.map(toAction),
-          publicKey: toPublicKey(delegateAction.publicKey),
+  // A borsh-decoded action carries exactly one variant key.
+  const toAction = (action: WalletSelectorAction): WalletSelectorAction =>
+    match(action)
+      .with({ createAccount: P.nonNullable }, () => actionCreators.createAccount())
+      .with({ deployContract: P.nonNullable }, ({ deployContract }) =>
+        actionCreators.deployContract(bytes(deployContract.code)),
+      )
+      .with({ functionCall: P.nonNullable }, ({ functionCall: { args, deposit, gas, methodName } }) =>
+        actionCreators.functionCall(methodName, bytes(args), gas, deposit),
+      )
+      .with({ transfer: P.nonNullable }, ({ transfer }) => actionCreators.transfer(transfer.deposit))
+      .with({ stake: P.nonNullable }, ({ stake }) => actionCreators.stake(stake.stake, toPublicKey(stake.publicKey)))
+      .with({ addKey: P.nonNullable }, ({ addKey }) =>
+        actionCreators.addKey(toPublicKey(addKey.publicKey), toAccessKey(addKey.accessKey)),
+      )
+      .with({ deleteKey: P.nonNullable }, ({ deleteKey }) => actionCreators.deleteKey(toPublicKey(deleteKey.publicKey)))
+      .with({ deleteAccount: P.nonNullable }, ({ deleteAccount }) =>
+        actionCreators.deleteAccount(deleteAccount.beneficiaryId),
+      )
+      .with({ signedDelegate: P.nonNullable }, ({ signedDelegate: { delegateAction, signature } }) =>
+        actionCreators.signedDelegate({
+          delegateAction: new DelegateAction({
+            ...delegateAction,
+            actions: delegateAction.actions.map(toAction),
+            publicKey: toPublicKey(delegateAction.publicKey),
+          }),
+          signature: toSignature(signature),
         }),
-        signature: toSignature(signature),
+      )
+      .with({ deployGlobalContract: P.nonNullable }, ({ deployGlobalContract: { code, deployMode } }) =>
+        actionCreators.deployGlobalContract(bytes(code), new GlobalContractDeployMode(deployMode)),
+      )
+      .with({ useGlobalContract: P.nonNullable }, ({ useGlobalContract: { contractIdentifier } }) => {
+        const { AccountId, CodeHash } = contractIdentifier;
+        const identifier = new GlobalContractIdentifier(CodeHash ? { CodeHash: bytes(CodeHash) } : { AccountId });
+        return new Action({ useGlobalContract: new UseGlobalContract({ contractIdentifier: identifier }) });
+      })
+      .otherwise(() => {
+        throw new Error(`Unknown @near-js 2.x action ${Object.keys(action)[0]}`);
       });
-    }
-    if (deployGlobalContract) {
-      const { code, deployMode } = deployGlobalContract;
-      return actionCreators.deployGlobalContract(bytes(code), new GlobalContractDeployMode(deployMode));
-    }
-    if (useGlobalContract) {
-      const { AccountId, CodeHash } = useGlobalContract.contractIdentifier;
-      const contractIdentifier = new GlobalContractIdentifier(CodeHash ? { CodeHash: bytes(CodeHash) } : { AccountId });
-      return new Action({ useGlobalContract: new UseGlobalContract({ contractIdentifier }) });
-    }
-
-    throw new Error(`Unknown @near-js 2.x action ${Object.keys(action)[0]}`);
-  };
 
   return new nearJs.Transaction({
     actions: decoded.actions.map(toAction),
