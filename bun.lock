@@ -185,7 +185,7 @@
         "ts-pattern": "^5.9.0",
       },
       "peerDependencies": {
-        "near-api-js": "7.5.3",
+        "near-api-js": "^7.5.3",
       },
       "optionalPeers": [
         "near-api-js",
@@ -272,7 +272,7 @@
         "xrpl": "4.6.0",
       },
       "peerDependencies": {
-        "near-api-js": "7.5.3",
+        "near-api-js": "^7.5.3",
       },
       "optionalPeers": [
         "near-api-js",
@@ -364,7 +364,7 @@
         "xumm": "1.8.0",
       },
       "peerDependencies": {
-        "near-api-js": "7.5.3",
+        "near-api-js": "^7.5.3",
       },
       "optionalPeers": [
         "near-api-js",
