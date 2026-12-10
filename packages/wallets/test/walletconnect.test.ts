@@ -1,6 +1,6 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, mock } from "bun:test";
 import { base64, hex } from "@scure/base";
-import { Chain, SwapKitError } from "@swapkit/helpers";
+import { Chain, SKConfig, SwapKitError } from "@swapkit/helpers";
 
 import {
   decodePublicKey,
@@ -9,6 +9,31 @@ import {
   getWalletConnectSignature,
   walletconnectWallet,
 } from "../src/walletconnect";
+
+const connectCalls: Record<string, unknown>[] = [];
+const openedUris: string[] = [];
+
+mock.module("@walletconnect/sign-client", () => ({
+  SignClient: {
+    init: () =>
+      Promise.resolve({
+        connect: (params: Record<string, unknown>) => {
+          connectCalls.push(params);
+          return Promise.resolve({ approval: () => Promise.reject(new Error("Proposal expired")), uri: "wc:fresh" });
+        },
+        find: () => [],
+      }),
+  },
+}));
+
+mock.module("@walletconnect/modal", () => ({
+  WalletConnectModal: class {
+    closeModal() {}
+    openModal({ uri }: { uri: string }) {
+      openedUris.push(uri);
+    }
+  },
+}));
 
 const compressedPublicKey = Uint8Array.from([2, ...Array.from({ length: 32 }, (_, index) => index + 1)]);
 
@@ -22,6 +47,20 @@ describe("WalletConnect direct signing support", () => {
     expect(signingSupport[Chain.Near]?.direct).toBe(true);
     expect(signingSupport[Chain.THORChain]?.direct).toBe(true);
     expect(signingSupport[Chain.Tron]?.direct).toBe(true);
+  });
+});
+
+describe("WalletConnect connect", () => {
+  it("proposes over a fresh pairing and shows its QR code", async () => {
+    SKConfig.set({ apiKeys: { walletConnectProjectId: "fresh-pairing-project" } });
+
+    await expect(
+      walletconnectWallet.connectWalletconnect.connectWallet({ addChain: () => {} })([Chain.Ethereum]),
+    ).rejects.toThrow(SwapKitError);
+
+    expect(connectCalls).toHaveLength(1);
+    expect(connectCalls[0]).not.toHaveProperty("pairingTopic");
+    expect(openedUris).toEqual(["wc:fresh"]);
   });
 });
 

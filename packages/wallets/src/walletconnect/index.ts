@@ -469,7 +469,7 @@ export function getSharedSignClient(key: string, init: () => Promise<SignClientC
   return client;
 }
 
-export function getDefaultAppMetadata(): ClientMetadata {
+function getDefaultAppMetadata(): ClientMetadata {
   const origin = globalThis.location?.origin;
   return origin?.startsWith("http") ? { ...DEFAULT_APP_METADATA, url: origin } : DEFAULT_APP_METADATA;
 }
