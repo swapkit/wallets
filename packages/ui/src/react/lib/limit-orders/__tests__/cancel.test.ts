@@ -128,10 +128,18 @@ describe("getCancelGate", () => {
     expect(gate({ canSignCancel: false })).toEqual({ kind: "wallet", reason: "cannotSignCancel" });
   });
 
-  test("a NEAR cancel needs no signature, so any wallet of the maker is enough", () => {
+  test("a NEAR Bitcoin cancel needs a wallet that signs messages", () => {
     const order = makeOrder({ maker: BTC_ADDRESS, provider: ProviderName.NEAR, sellAsset: "BTC.BTC" });
-    const canSignCancel = walletCanSignCancel(order, { chain: Chain.Bitcoin, signing: { direct: false } });
-    expect(gate({ canSignCancel, connectedAddress: BTC_ADDRESS, order })).toEqual({ kind: "ready" });
+    const signer = { chain: Chain.Bitcoin, signing: { message: true }, signMessage: () => "" };
+    expect(gate({ canSignCancel: walletCanSignCancel(order, signer), connectedAddress: BTC_ADDRESS, order })).toEqual({
+      kind: "ready",
+    });
+
+    const canSignCancel = walletCanSignCancel(order, { chain: Chain.Bitcoin, signing: { direct: true } });
+    expect(gate({ canSignCancel, connectedAddress: BTC_ADDRESS, order })).toEqual({
+      kind: "wallet",
+      reason: "cannotSignCancel",
+    });
   });
 
   test("a Harbor Bitcoin cancel needs a wallet that signs Bitcoin messages", () => {

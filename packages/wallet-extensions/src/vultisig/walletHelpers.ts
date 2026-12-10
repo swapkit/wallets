@@ -22,9 +22,12 @@ import type { VultisigCosmosProvider } from "../types";
 
 type TransactionMethod = "send_transaction" | "deposit_transaction";
 
+// Requests on these chains carry only a `value`, which Vultisig sends as the chain's native coin.
+const NATIVE_VALUE_CHAINS: Chain[] = [Chain.Cosmos, Chain.Kujira, Chain.Ripple];
+
 type TransactionParams = {
   asset: string | { chain: string; symbol: string; ticker: string };
-  amount: number | string | { amount: number; decimals?: number };
+  amount: number | string | { amount: string; decimals?: number };
   decimal?: number;
   to: string;
   data?: string;
@@ -83,12 +86,12 @@ async function transaction({
   const client = await getVultisigProvider(chain);
   let finalParams: TransactionParams[] | { from: string; to?: string; value: string; data?: string }[] = params;
 
-  if (chain === Chain.Cosmos || chain === Chain.Kujira || chain === Chain.Ripple) {
+  if (NATIVE_VALUE_CHAINS.includes(chain)) {
     finalParams = params.map((p) => ({
       data: p.data as string,
       from: p.from as string,
       to: p.to as string,
-      value: (p.amount as { amount: number; decimals?: number }).amount.toString(),
+      value: (p.amount as { amount: string; decimals?: number }).amount,
     }));
   }
 
@@ -100,6 +103,12 @@ async function transaction({
       });
     }
   });
+}
+
+// Vultisig answers Cosmos account requests with [address]; builds before August 2025 answered with the bare address.
+function getCosmosAccount(accounts: unknown) {
+  const account = Array.isArray(accounts) ? accounts[0] : accounts;
+  return typeof account === "string" ? account : undefined;
 }
 
 export async function getVultisigAddress(chain: Chain) {
@@ -114,10 +123,15 @@ export async function getVultisigAddress(chain: Chain) {
 
       await windowProvider.request({ method: "wallet_switch_chain", params: [{ chainId }] });
 
-      let account = await windowProvider.request({ method: "get_accounts" });
-      if (!account || (Array.isArray(account) && account.length === 0)) {
-        const connectedAcount = await windowProvider.request({ method: "request_accounts" });
-        account = connectedAcount[0].address;
+      const account =
+        getCosmosAccount(await windowProvider.request({ method: "get_accounts" })) ||
+        getCosmosAccount(await windowProvider.request({ method: "request_accounts" }));
+
+      if (!account) {
+        throw new SwapKitError({
+          errorKey: "wallet_provider_not_found",
+          info: { chain, wallet: WalletOption.VULTISIG },
+        });
       }
       return account;
     }
@@ -154,15 +168,23 @@ export async function walletTransfer(
     throw new SwapKitError("wallet_vultisig_asset_not_defined");
   }
 
+  if (NATIVE_VALUE_CHAINS.includes(assetValue.chain) && !assetValue.isGasAsset) {
+    throw new SwapKitError("wallet_vultisig_token_transfer_not_supported", {
+      asset: assetValue.toString(),
+      chain: assetValue.chain,
+      reason: "Vultisig only sends the native coin on this chain",
+    });
+  }
+
   /**
-   * EVM requires amount to be hex string
-   * UTXO/Cosmos requires amount to be number
+   * Vultisig reads the base amount as a decimal string and parses it with BigInt.
+   * A number would round amounts above Number.MAX_SAFE_INTEGER before signing.
    */
 
   const from = providedFrom || (await getVultisigAddress(assetValue.chain));
   const params = [
     {
-      amount: { amount: assetValue.getBaseValue("number"), decimals: assetValue.decimal },
+      amount: { amount: assetValue.getBaseValue("string"), decimals: assetValue.decimal },
       asset: {
         chain: assetValue.chain,
         symbol: assetValue.symbol.toUpperCase(),

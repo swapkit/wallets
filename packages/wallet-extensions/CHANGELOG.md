@@ -1,5 +1,43 @@
 # @swapkit-dev/wallet-extensions
 
+## 4.11.0
+
+### Minor Changes
+
+- [#250](https://github.com/swapkit/wallets/pull/250) [`bc3eab2`](https://github.com/swapkit/wallets/commit/bc3eab2c93448fcdf33e02778bab4f5503cba234) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Trust Wallet extension connects and signs on Bitcoin, Solana and Tron. TON is no longer offered for it, because the extension only supports TON through TON Connect; the unused `TrustWalletTonProvider` type is removed.
+
+### Patch Changes
+
+- [#253](https://github.com/swapkit/wallets/pull/253) [`7395dff`](https://github.com/swapkit/wallets/commit/7395dff6cdac88b0796894cd2c9756f51a9b9c29) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Update SwapKit SDK dependencies:
+
+  - [#551](https://github.com/swapkit/sdk/pull/551) Sign NEAR limit order cancels with the connected wallet
+  - [#542](https://github.com/swapkit/sdk/pull/542) Let Solana sends choose a faster fee level based on current network demand
+  - [#553](https://github.com/swapkit/sdk/pull/553) Include activation costs when estimating transfer fees to new addresses
+  - [#549](https://github.com/swapkit/sdk/pull/549) Add message signing and verification for Bitcoin-family chains, Tron, Solana and EVM
+  - [#538](https://github.com/swapkit/sdk/pull/538) Swap quotes can ask for an exact output amount (via @swapkit/helpers@6.8.0)
+  - [#550](https://github.com/swapkit/sdk/pull/550) Taproot message signing and verification (via @swapkit/helpers@6.8.0)
+  - [#552](https://github.com/swapkit/sdk/pull/552) Read Tron balances from the configured node so funded wallets stop showing as empty (via @swapkit/helpers@6.8.0)
+  - [#555](https://github.com/swapkit/sdk/pull/555) Fix Aptos token balances and reject incomplete addresses (via @swapkit/helpers@6.8.0)
+  - [#532](https://github.com/swapkit/sdk/pull/532) Register .near names from any NEAR wallet and confirm the account was created (via @swapkit/helpers@6.8.0)
+  - [#545](https://github.com/swapkit/sdk/pull/545) Stop Stellar token sends to accounts that cannot receive the token (via @swapkit/helpers@6.8.0)
+  - [#547](https://github.com/swapkit/sdk/pull/547) SwapKitApi.getGasRate returns the gas rates instead of always failing (via @swapkit/helpers@6.8.0)
+  - [#556](https://github.com/swapkit/sdk/pull/556) Large Solana transfers sign the exact amount, and oversized UTXO amounts are refused instead of rounded (via @swapkit/helpers@6.8.0)
+  - [#543](https://github.com/swapkit/sdk/pull/543) Reject Bitcoin-style sends that are too small before asking the user to sign (via @swapkit/helpers@6.8.0)
+  - [#548](https://github.com/swapkit/sdk/pull/548) [Bot] Update Token List (via @swapkit/helpers@6.8.0)
+  - …and 4 more dependency changes
+  - [#541](https://github.com/swapkit/sdk/pull/541) Let apps check a Stellar memo before sending
+  - [#540](https://github.com/swapkit/sdk/pull/540) Let apps check an XRP destination tag before sending
+  - [#537](https://github.com/swapkit/sdk/pull/537) Zcash can read its chain data from a Blockbook provider such as QuickNode
+  - [#536](https://github.com/swapkit/sdk/pull/536) Zcash transfers no longer make one extra request per unspent output
+
+- [#249](https://github.com/swapkit/wallets/pull/249) [`d23d661`](https://github.com/swapkit/wallets/commit/d23d66171a17101ad1638e95e9d4ad52847565b6) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Trust Wallet extension connects on a site it has not approved yet instead of failing with "request already pending"
+
+- [#245](https://github.com/swapkit/wallets/pull/245) [`8841789`](https://github.com/swapkit/wallets/commit/88417890ef152e92e88efa28fcb21537159b7a25) Thanks [@ice-chillios](https://github.com/ice-chillios)! - Vultisig on Cosmos and Kujira now connects with the account address as a string. Before, the connector kept the extension's `[address]` reply as the address, so the wallet address was an array. On a first connection it read an `address` field the reply does not have, so the address was undefined. The connector now accepts the current `[address]` reply and the bare address that extension builds before August 2025 returned, and throws `wallet_provider_not_found` when neither carries an address.
+
+- [#248](https://github.com/swapkit/wallets/pull/248) [`c3c974b`](https://github.com/swapkit/wallets/commit/c3c974ba6e9df80651e5daea6b829c5f76007128) Thanks [@ice-chillios](https://github.com/ice-chillios)! - Vultisig transfers, THORChain and Maya deposits, and UTXO swaps now ask the extension to sign the exact amount. Before, the base amount was converted to a JavaScript number, so amounts above 2^53 - 1 base units were rounded before signing. That is about 900,719 CACAO or DOT, or about 90 million units of an 8-decimal asset such as RUNE or DOGE. The amount is now sent as a decimal string, which is the type the extension declares. EVM and Solana were not affected.
+
+- [#247](https://github.com/swapkit/wallets/pull/247) [`5f18f8e`](https://github.com/swapkit/wallets/commit/5f18f8e514b26603b5b5500d6cf053ea37b88bdb) Thanks [@ice-chillios](https://github.com/ice-chillios)! - Vultisig on XRP, Cosmos and Kujira now refuses to transfer a token instead of asking the extension to send the chain's native coin. On these chains the request to Vultisig carries only an amount, which the extension reads as the native coin, so 1000 RLUSD on XRP would have been sent as 1000 XRP. Such a transfer now throws `wallet_vultisig_token_transfer_not_supported` (code 80401) before Vultisig is asked to sign. Native XRP, ATOM and KUJI transfers are unchanged. The error code is registered by the connector and by `@swapkit/wallets/register`, and it can also be imported as `@swapkit/wallet-extensions/vultisig/register`.
+
 ## 4.10.1
 
 ### Patch Changes

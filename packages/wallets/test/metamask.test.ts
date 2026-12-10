@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
 import * as realConnectMultichain from "@metamask/connect-multichain";
+import * as realHelpers from "@swapkit/helpers";
 import { Chain, SwapKitError, WalletOption } from "@swapkit/helpers";
 import * as realSolanaToolbox from "@swapkit/toolboxes/solana";
 import * as realEvmExtensions from "@swapkit/wallet-extensions/evm-extensions";
@@ -21,6 +22,7 @@ const solanaSigners: Record<string, unknown>[] = [];
 const browserProviders: MockBrowserProvider[] = [];
 
 let connectError: unknown;
+const chainsWithRpcDown = new Set<Chain>();
 let sessionData: SessionData | undefined;
 
 class MockBrowserProvider {
@@ -50,6 +52,7 @@ const mockClient = {
 };
 
 const realConnectMultichainSnapshot = { ...realConnectMultichain };
+const realHelpersSnapshot = { ...realHelpers };
 const realEthersSnapshot = { ...realEthers };
 const realEvmExtensionsSnapshot = { ...realEvmExtensions };
 const realSolanaToolboxSnapshot = { ...realSolanaToolbox };
@@ -59,6 +62,14 @@ mock.module("@metamask/connect-multichain", () => ({
     createClientOptions.push(options);
     return Promise.resolve(mockClient);
   },
+}));
+
+mock.module("@swapkit/helpers", () => ({
+  ...realHelpersSnapshot,
+  getRPCUrl: (chain: Chain) =>
+    chainsWithRpcDown.has(chain)
+      ? Promise.reject(new SwapKitError("helpers_chain_rpc_connection_failed", { chain }))
+      : Promise.resolve(`https://${chain.toLowerCase()}.example/rpc`),
 }));
 
 mock.module("ethers", () => ({ ...realEthersSnapshot, BrowserProvider: MockBrowserProvider }));
@@ -87,6 +98,7 @@ describe("metamask multichain wallet", () => {
     solanaSigners.length = 0;
     browserProviders.length = 0;
     connectError = undefined;
+    chainsWithRpcDown.clear();
     sessionData = {
       sessionScopes: {
         eip155: { accounts: [`eip155:1:${ETHEREUM_ADDRESS}`] },
@@ -207,6 +219,34 @@ describe("metamask multichain wallet", () => {
     expect(disconnectCalls).toEqual([[SOLANA_MAINNET_CAIP2]]);
   });
 
+  test("connects the other chains when one chain's RPC is down", async () => {
+    const { metamaskWallet } = await import("../src/metamask");
+    const addChainCalls: Record<string, unknown>[] = [];
+    chainsWithRpcDown.add(Chain.Solana);
+
+    await metamaskWallet.connectMetamask.connectWallet({
+      addChain: (chainWallet) => addChainCalls.push(chainWallet as Record<string, unknown>),
+    })([Chain.Ethereum, Chain.Solana], { dapp: { name: "SwapKit Test" } });
+
+    expect(createClientOptions).toEqual([
+      { api: { supportedNetworks: { "eip155:1": "https://eth.example/rpc" } }, dapp: { name: "SwapKit Test" } },
+    ]);
+    expect(connectCalls).toEqual([{ caipAccountIds: [], scopes: ["eip155:1"] }]);
+    expect(addChainCalls.map(({ chain }) => chain)).toEqual([Chain.Ethereum]);
+  });
+
+  test("throws the RPC error when no requested chain has a reachable RPC", async () => {
+    const { metamaskWallet } = await import("../src/metamask");
+    chainsWithRpcDown.add(Chain.Ethereum);
+
+    await expect(
+      metamaskWallet.connectMetamask.connectWallet({ addChain: () => {} })([Chain.Ethereum], {
+        dapp: { name: "SwapKit Test" },
+      }),
+    ).rejects.toThrow("helpers_chain_rpc_connection_failed");
+    expect(connectCalls).toEqual([]);
+  });
+
   test("loadWallet returns the multichain MetaMask connector", async () => {
     const { loadWallet } = await import("../src/utils");
 
@@ -230,6 +270,7 @@ describe("metamask multichain wallet", () => {
 
 afterAll(() => {
   mock.module("@metamask/connect-multichain", () => realConnectMultichainSnapshot);
+  mock.module("@swapkit/helpers", () => realHelpersSnapshot);
   mock.module("ethers", () => realEthersSnapshot);
   mock.module("@swapkit/wallet-extensions/evm-extensions", () => realEvmExtensionsSnapshot);
   mock.module("@swapkit/toolboxes/solana", () => realSolanaToolboxSnapshot);

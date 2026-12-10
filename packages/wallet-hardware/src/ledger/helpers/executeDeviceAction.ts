@@ -16,6 +16,7 @@ const DEVICE_ACTION_STATUS = {
 
 export const LEDGER_USER_INTERACTION_REQUIRED = {
   None: "none" as UserInteractionRequired.None,
+  SignPersonalMessage: "sign-personal-message" as UserInteractionRequired.SignPersonalMessage,
   SignTransaction: "sign-transaction" as UserInteractionRequired.SignTransaction,
   VerifyAddress: "verify-address" as UserInteractionRequired.VerifyAddress,
 } as const;

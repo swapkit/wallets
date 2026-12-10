@@ -16,6 +16,8 @@ export type BitgetBtcProvider = {
   ) => Promise<string>;
 };
 
+type BitgetSolanaSignedMessage = { signature: Uint8Array };
+
 export type BitgetSolanaTransaction = Transaction | VersionedTransaction;
 
 // Bitget answers either like Phantom or in the Wallet Standard shape, depending on the wallet version
@@ -23,6 +25,7 @@ export type BitgetSolanaProvider = {
   connect: () => Promise<{ publicKey?: PublicKey; accounts?: { address: string }[] } | undefined>;
   disconnect: () => Promise<void>;
   publicKey: PublicKey | null;
+  signMessage?: (message: Uint8Array) => Promise<BitgetSolanaSignedMessage | BitgetSolanaSignedMessage[]>;
   signTransaction: (
     transaction: BitgetSolanaTransaction,
   ) => Promise<BitgetSolanaTransaction | { signedTransaction: Uint8Array }[]>;

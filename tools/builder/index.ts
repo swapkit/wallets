@@ -45,6 +45,8 @@ export async function buildPackage({
     external: [...packageExternals, ...external],
     metafile: Boolean(bundlePackages),
     minify: !isDebug,
+    // bun 1.4 defaults this on; its <link rel="modulepreload"> URLs break once an app re-bundles the package.
+    modulePreload: false,
     outdir: "./dist",
     packages: bundlePackages ? "bundle" : (packages ?? "external"),
     sourcemap: "linked",
