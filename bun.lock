@@ -34,7 +34,7 @@
     },
     "packages/sdk": {
       "name": "@swapkit/sdk",
-      "version": "5.1.8",
+      "version": "6.0.0",
       "dependencies": {
         "@stricahq/typhonjs": "~3.0.1",
         "@swapkit/core": "^6.0.0",
@@ -144,7 +144,7 @@
     },
     "packages/wallet-extensions": {
       "name": "@swapkit/wallet-extensions",
-      "version": "4.11.0",
+      "version": "5.0.0",
       "dependencies": {
         "@aptos-labs/ts-sdk": "~1.34.0",
         "@cosmjs/amino": "~0.37.0",
@@ -193,7 +193,7 @@
     },
     "packages/wallet-hardware": {
       "name": "@swapkit/wallet-hardware",
-      "version": "6.3.3",
+      "version": "7.0.0",
       "dependencies": {
         "@cardano-foundation/ledgerjs-hw-app-cardano": "~8.1.0",
         "@cosmjs/amino": "~0.37.0",
@@ -280,7 +280,7 @@
     },
     "packages/wallet-mobile": {
       "name": "@swapkit/wallet-mobile",
-      "version": "4.3.35",
+      "version": "4.3.36",
       "dependencies": {
         "@swapkit/helpers": "^6.9.0",
         "@swapkit/toolboxes": "^7.0.0",
@@ -289,7 +289,7 @@
     },
     "packages/wallets": {
       "name": "@swapkit/wallets",
-      "version": "6.4.1",
+      "version": "7.0.0",
       "dependencies": {
         "@coinbase/wallet-sdk": "~4.3.7",
         "@cosmjs/amino": "~0.37.0",
