@@ -160,16 +160,9 @@ export async function handleApprovalIfNeeded({
     return { confirmed: false };
   }
 
-  try {
-    const updatedRoute = await SwapKitApi.getRouteWithTx(getRouteParams);
-    return { confirmed: true, updatedRoute };
-  } catch (error) {
-    captureWidgetError(error, {
-      category: "transaction",
-      tags: { provider: route?.providers?.[0] ?? "unknown", stage: "approval" },
-    });
-    throw error;
-  }
+  // The caller decides which rebuild errors are expected and reports the rest
+  const updatedRoute = await SwapKitApi.getRouteWithTx(getRouteParams);
+  return { confirmed: true, updatedRoute };
 }
 
 // The swapkit plugin owns the trustline mechanics; the widget only supplies the wording.

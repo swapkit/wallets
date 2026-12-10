@@ -21,3 +21,8 @@ export function exceedsBalance(asset: string, amount: string | null, balance: As
     return false;
   }
 }
+
+export function getBalanceUsd(balance: AssetValue, pricesByTokenId: ReadonlyMap<string, { priceUSD: number }>) {
+  const price = pricesByTokenId.get(balance.toString())?.priceUSD;
+  return price === undefined ? null : (balance.getValue("number") ?? 0) * price;
+}

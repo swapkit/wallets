@@ -1,25 +1,39 @@
-import type { LedgerWalletProviderConfig } from "../lib/ledger-wallet-provider";
-import type { ControlsStoreFieldValues } from "../types";
+import {
+  blockbookProvidersFromUrls,
+  normalizeRpcUrls,
+  STUDIO_API_KEYS,
+  validBlockchairApiUrl,
+  withoutCustomSdkConfig,
+} from "../lib/widget-sdk-config";
+import type { ControlsStoreFieldValues, WidgetSdkConfig } from "../types";
 
 type FormApiKeys = ControlsStoreFieldValues["apiKeys"];
 type FormIntegrations = ControlsStoreFieldValues["integrations"];
 
-type SdkConfigPatch = {
-  apiKeys?: Partial<{ walletConnectProjectId: string; xaman: string; passkeys: string; keepKey: string }>;
-  integrations?: Partial<{
-    coinbase: { appName: string; appLogoUrl?: string };
-    trezor: { email: string; appUrl: string };
-    keepKey: { name: string; imageUrl: string; basePath: string; url: string };
-    ledgerWalletProvider: LedgerWalletProviderConfig;
-    radix: {
-      dAppDefinitionAddress: string;
-      applicationName: string;
-      applicationVersion: string;
-      network: { networkId: number; networkName: string; dashboardBase: string };
-    };
-    tonConnect: { manifestUrl: string };
-  }>;
-};
+function addApiKeys(patch: WidgetSdkConfig, apiKeys: Partial<FormApiKeys> | undefined) {
+  const sdkApiKeys: NonNullable<WidgetSdkConfig["apiKeys"]> = {};
+  for (const key of STUDIO_API_KEYS) {
+    const value = apiKeys?.[key];
+    if (value) sdkApiKeys[key] = value;
+  }
+  if (Object.keys(sdkApiKeys).length > 0) patch.apiKeys = sdkApiKeys;
+}
+
+function addEndpoints(
+  patch: WidgetSdkConfig,
+  {
+    blockchairApiUrl,
+    rpcUrls,
+    utxoDataProviders,
+  }: Partial<Pick<ControlsStoreFieldValues, "blockchairApiUrl" | "rpcUrls" | "utxoDataProviders">>,
+) {
+  const url = validBlockchairApiUrl(blockchairApiUrl);
+  if (url) patch.blockchairApiUrl = url;
+  const rpcs = normalizeRpcUrls(rpcUrls);
+  if (Object.keys(rpcs).length > 0) patch.rpcUrls = rpcs;
+  const providers = blockbookProvidersFromUrls(utxoDataProviders);
+  if (Object.keys(providers).length > 0) patch.utxoDataProviders = providers;
+}
 
 /**
  * Convert the form's flat-string wallet config into a partial `SKConfig.set` payload.
@@ -36,7 +50,10 @@ type SdkConfigPatch = {
  */
 export function buildSdkConfigPatch({
   apiKeys,
+  blockchairApiUrl,
   integrations,
+  rpcUrls,
+  utxoDataProviders,
 }: {
   // Optional + every leaf is read with optional chaining: callers passing a
   // partially-hydrated form (e.g. legacy localStorage shapes) get an empty
@@ -44,17 +61,16 @@ export function buildSdkConfigPatch({
   // merges defaults so this is belt-and-suspenders, not the primary defence.
   apiKeys?: Partial<FormApiKeys>;
   integrations?: Partial<FormIntegrations>;
-}): SdkConfigPatch {
-  const patch: SdkConfigPatch = {};
+  blockchairApiUrl?: string;
+  rpcUrls?: ControlsStoreFieldValues["rpcUrls"];
+  utxoDataProviders?: ControlsStoreFieldValues["utxoDataProviders"];
+}): WidgetSdkConfig {
+  const patch: WidgetSdkConfig = {};
 
-  const sdkApiKeys: NonNullable<SdkConfigPatch["apiKeys"]> = {};
-  if (apiKeys?.walletConnectProjectId) sdkApiKeys.walletConnectProjectId = apiKeys.walletConnectProjectId;
-  if (apiKeys?.xaman) sdkApiKeys.xaman = apiKeys.xaman;
-  if (apiKeys?.passkeys) sdkApiKeys.passkeys = apiKeys.passkeys;
-  if (apiKeys?.keepKey) sdkApiKeys.keepKey = apiKeys.keepKey;
-  if (Object.keys(sdkApiKeys).length > 0) patch.apiKeys = sdkApiKeys;
+  addApiKeys(patch, apiKeys);
+  addEndpoints(patch, { blockchairApiUrl, rpcUrls, utxoDataProviders });
 
-  const sdkIntegrations: NonNullable<SdkConfigPatch["integrations"]> = {};
+  const sdkIntegrations: NonNullable<WidgetSdkConfig["integrations"]> = {};
 
   const cb = integrations?.coinbase;
   if (cb?.appName) {
@@ -102,7 +118,7 @@ export function buildSdkConfigPatch({
   return patch;
 }
 
-export function buildRuntimeSdkConfigPatch(form: Parameters<typeof buildSdkConfigPatch>[0]): SdkConfigPatch {
+export function buildRuntimeSdkConfigPatch(form: Parameters<typeof buildSdkConfigPatch>[0]): WidgetSdkConfig {
   const patch = buildSdkConfigPatch(form);
   const lwp = form.integrations?.ledgerWalletProvider;
   if (!lwp) return patch;
@@ -113,4 +129,12 @@ export function buildRuntimeSdkConfigPatch(form: Parameters<typeof buildSdkConfi
   };
 
   return patch;
+}
+
+export function buildSnippetSdkConfigPatch({
+  developMode,
+  ...form
+}: Parameters<typeof buildSdkConfigPatch>[0] & { developMode: boolean }): WidgetSdkConfig {
+  const patch = buildSdkConfigPatch(form);
+  return developMode ? patch : withoutCustomSdkConfig(patch);
 }

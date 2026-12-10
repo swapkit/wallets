@@ -14,6 +14,7 @@ describe("mergeOrderPages", () => {
     const { orders, watermark } = mergeOrderPages([
       {
         cursors: { [BTC]: null, [EVM]: null },
+        floors: { [BTC]: null, [EVM]: null },
         orders: [
           makeOrder({ createdAt: "2026-10-01T00:00:00.000Z", orderId: "old" }),
           fresh,
@@ -30,7 +31,8 @@ describe("mergeOrderPages", () => {
   test("hides rows older than a still-paging stream's unfetched range", () => {
     const { orders, watermark } = mergeOrderPages([
       {
-        cursors: { [BTC]: null, [EVM]: "2026-10-05T00:00:00.000Z" },
+        cursors: { [BTC]: null, [EVM]: "eyJ2IjoxfQ" },
+        floors: { [BTC]: null, [EVM]: "2026-10-05T00:00:00.000Z" },
         orders: [
           makeOrder({ createdAt: "2026-10-06T00:00:00.000Z", orderId: "evm-new" }),
           makeOrder({ createdAt: "2026-10-05T00:00:00.000Z", orderId: "evm-last" }),
@@ -42,13 +44,18 @@ describe("mergeOrderPages", () => {
     expect(orders.map(({ orderId }) => orderId)).toEqual(["evm-new", "evm-last"]);
   });
 
-  test("the watermark follows the last page's cursors", () => {
+  test("the watermark follows the last page's floors", () => {
     const { orders, watermark } = mergeOrderPages([
       {
-        cursors: { [EVM]: "2026-10-05T00:00:00.000Z" },
+        cursors: { [EVM]: "eyJ2IjoxfQ" },
+        floors: { [EVM]: "2026-10-05T00:00:00.000Z" },
         orders: [makeOrder({ createdAt: "2026-10-05T00:00:00.000Z", orderId: "a" })],
       },
-      { cursors: { [EVM]: null }, orders: [makeOrder({ createdAt: "2026-10-01T00:00:00.000Z", orderId: "b" })] },
+      {
+        cursors: { [EVM]: null },
+        floors: { [EVM]: null },
+        orders: [makeOrder({ createdAt: "2026-10-01T00:00:00.000Z", orderId: "b" })],
+      },
     ]);
     expect(watermark).toBeUndefined();
     expect(orders.map(({ orderId }) => orderId)).toEqual(["a", "b"]);

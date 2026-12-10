@@ -4,6 +4,7 @@ import { HistoryIcon, LogOutIcon, Wallet2Icon } from "lucide-react";
 import type { ReactNode } from "react";
 import { SwapKitLogoHorizontalWhite } from "../../assets/swapkit-logo-horizontal-white";
 import { showModal } from "../../hooks/use-modal";
+import { getDiscoveredWalletInfo } from "../../lib/discovered-wallet-info";
 import { truncateMiddle } from "../../lib/truncate";
 import { useSwapKit } from "../../swapkit-context";
 import { WalletConnectDialog } from "../dialogs/wallet-connect-dialog";
@@ -24,7 +25,8 @@ export function WidgetHeader({
   walletAddress?: string;
   onOpenWalletDrawer: () => void;
 }) {
-  const { isWalletConnected, walletType, eip6963WalletInfo, disconnectWallet } = useSwapKit();
+  const { isWalletConnected, walletType, eip6963WalletInfo, cardanoWalletInfo, disconnectWallet } = useSwapKit();
+  const discoveredInfo = getDiscoveredWalletInfo(walletType, { cardanoWalletInfo, eip6963WalletInfo });
 
   return (
     <div className="sk-ui-flex sk-ui-items-center sk-ui-justify-between">
@@ -62,7 +64,7 @@ export function WidgetHeader({
         ) : walletType ? (
           <div className="sk-ui-ml-2 sk-ui-flex sk-ui-items-center sk-ui-gap-px">
             <Button className="sk-ui-rounded-r-none" onClick={() => onOpenWalletDrawer()} size="xs" variant="secondary">
-              <WalletIcon eip6963Info={eip6963WalletInfo} wallet={walletType} />
+              <WalletIcon eip6963Info={discoveredInfo} wallet={walletType} />
 
               <div>{walletAddress ? truncateMiddle(walletAddress) : "..."}</div>
             </Button>

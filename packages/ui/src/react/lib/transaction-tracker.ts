@@ -13,6 +13,8 @@ const TRACKER_POLL_TICK_MS = 10_000;
 const TRACKER_MAX_REQUESTS_PER_TICK = 5;
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
+// The balance API caches each address for a minute, so a second reload catches what the first one missed.
+const BALANCE_RELOAD_RETRY_MS = MINUTE_MS;
 
 function mapTrackerStatus(status: string | undefined): TransactionStatus | null {
   if (status === "completed") return "completed";
@@ -48,6 +50,31 @@ async function probeAleoShieldedDelivery({
     console.warn("Failed to check whether the completed Aleo delivery was shielded");
     return undefined;
   }
+}
+
+function assetChain(asset: string | undefined) {
+  if (!asset) return [];
+  try {
+    return [AssetValue.from({ asset }).chain];
+  } catch {
+    return [];
+  }
+}
+
+async function reloadBalances(chains: Chain[]) {
+  const { swapKit, incrementWalletRefreshKey } = useSwapKitStore.getState();
+  const connectedChains = chains.filter((chain) => swapKit?.getWallet(chain));
+  if (!swapKit || connectedChains.length === 0) return;
+
+  await Promise.allSettled(connectedChains.map((chain) => swapKit.getWalletWithBalance(chain)));
+  incrementWalletRefreshKey();
+}
+
+function reloadSwapBalances(transaction: TransactionRecord) {
+  const chains = [...new Set([...assetChain(transaction.sellAsset), ...assetChain(transaction.buyAsset)])];
+
+  void reloadBalances(chains);
+  setTimeout(() => void reloadBalances(chains), BALANCE_RELOAD_RETRY_MS);
 }
 
 function getTrackerBackoffMs(transaction: TransactionRecord, checkCount: number, checkedAt: number) {
@@ -105,6 +132,8 @@ async function pollTrackedTransaction(transaction: TransactionRecord) {
       status,
       trackerStatus,
     });
+
+    if (status === "completed" && transaction.type === "swap") reloadSwapBalances(transaction);
   } catch {
     updateTransaction(transaction.id, {
       checkCount,

@@ -1,5 +1,143 @@
 # @swapkit/ui
 
+## 0.31.0
+
+### Minor Changes
+
+- #446 `f70c8f8` Thanks [@ice-chillios](https://github.com/ice-chillios)! - Pages that need wallet connection without the swap form can now open `WalletConnectDialog` and call `useSwapKit` without rendering `SwapKitWidget`. `@swapkit/ui/react` exports the providers the widget renders around them: `SwapKitQueryClientProvider`, `SwapKitTooltipProvider`, `SwapKitToaster` and the new `SwapKitThemeProvider`, which applies the same tokens as the widget's `theme` prop to dialogs, tooltips and toasts. It also exports `disableTelemetry()`, the host-page equivalent of the widget's `disableTelemetry` prop. The README shows the provider order, how to load the SDK once per page, and the limits.
+
+- #464 `b91c464` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Ledger and Trezor users can switch a chain's address standard and index from the wallet view without reconnecting
+
+- #445 `7b9ade4` Thanks [@ice-chillios](https://github.com/ice-chillios)! - A connected wallet stays connected when `loadSwapKit` runs again with the same config, for example from a remounted component or a second React StrictMode effect. When the config or the wallets change, the new client starts disconnected and any connection or derivation switch still in progress fails with a message to connect again. `useSwapKitStore` no longer has `clearKeystores` and `clearDerivationPaths`; use `resetConnection`.
+
+- #498 `f12246a` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Pearl is available for swaps: Keystore users can pick PRL, see their Pearl balance and swap from or to it. Sending Pearl from the wallet view is not offered yet.
+
+- #463 `72e9d83` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The send form now checks an XRP destination tag and a Stellar memo as you type and explains what is wrong before you continue, instead of the payment failing after you sign it.
+
+- #459 `da3e79d` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Solana sends offer the Normal, Fast and Fastest fee levels, so a payment can land sooner when the network is busy.
+
+- #460 `2bf3215` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Studio lets you point Zcash at your own Blockbook server, such as QuickNode's, instead of Blockchair.
+
+- #427 `7419fcd` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The wallet's More menu can sign a message with your address and verify a signed message, on Bitcoin, Litecoin, Dogecoin, Bitcoin Cash, Dash, Tron, Solana and EVM chains (signing only on EVM).
+
+### Patch Changes
+
+- #451 `78b861c` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The amount and limit price fields only accept numbers: letters, Arabic and Persian digits no longer show NaN or break the swap, and an extra decimal point is ignored instead of silently changing the amount
+
+- #501 `9370c98` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Bitcoin Cash can now read balances and send through a Blockbook server, like Bitcoin, Litecoin, Dogecoin, Dash and Zcash
+
+- #488 `39b158b` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Picking Bitget Wallet from a mobile browser now opens the installed Bitget app instead of its download page.
+
+- #450 `5b5422e` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Developer settings are only shown locally and in the dev and stage studios. Everywhere else, including the production studio, developer overrides saved earlier in the browser (develop mode, custom API URLs, local mode) no longer apply.
+
+- #457 `ff323de` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Ledger Wallet now shows as "Needs config" until a dApp identifier is set, and stays out of the wallet list until then, since it cannot connect without one.
+
+- #421 `0d84ba0` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Ask for a wallet signature when cancelling a limit order on any chain that signs a cancel message (Bitcoin, Litecoin, Tron, Solana and others), not only Bitcoin. A rejected or expired cancel signature now shows a clear message, and trying again asks for a new signature instead of resending the old one.
+
+- #493 `cac3480` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The From and To addresses in the limit order details can now be copied, like the order identifier.
+
+- #492 `6efa6d5` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The limit order details now show both the address that placed the order and the address that receives it, each with its chain, and mark the one that matches a connected wallet.
+
+- #486 `99081ea` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Widget error reports no longer include wallet addresses; the field that held one shows [ADDRESS] instead
+
+- #489 `781bdd6` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Connection failures caused by a wallet that injects an unexpected provider, like the Trust Wallet mobile browser, or by an installed wallet that lacks the requested networks, are reported again instead of being treated as a missing extension
+
+- #462 `db2069d` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Sends refused before signing now say why they were not sent: an amount below the network's minimum, an amount too large for one payment, or a Stellar recipient that cannot receive the token yet.
+
+- #494 `0e0a32d` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Max is available when sending a chain's native coin from Trezor, MetaMask, Brave, Coinbase extension, other browser wallets, Cardano wallets, TronLink and NEAR wallets, and works again with Passkeys
+
+- #453 `ae3d67c` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - An invalid or missing API key is reported once per page load as a warning with the page hostname, instead of an error on every request
+
+- #452 `cec4177` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Widget error reports include the hostname of the page that embeds the widget, without its path or query
+
+- #490 `3446842` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Widget error reports carry the widget version as `swapkit-widget@<version>` so Sentry can group them by release. The npm package no longer reads the host app's `VITE_SENTRY_DSN`, `VITE_SENTRY_RELEASE` or `MODE`; pass a DSN to the widget explicitly to send its errors elsewhere.
+
+- #431 `db7cacf` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Show clear messages when a pair has no routes or the balance is too low, and stop reporting them as errors
+
+- #454 `6ebbd67` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Wallet rejections, closed wallet popups and missing wallet extensions are no longer reported as errors, and the connect dialog explains what to do when a request is already open in the wallet
+
+- #483 `7069d78` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Errors from swap-dev.swapkit.dev are reported as development instead of production
+
+- #491 `3a97c89` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The web component accepts a `disable-telemetry` attribute to stop sending error reports, like the `disableTelemetry` prop in React
+
+## 0.30.0
+
+### Minor Changes
+
+- #389 `59180e3` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Filter the Activity drawer by type (limit, swap, approval) and by order status
+
+- #425 `603f1d5` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Aptos is available in the widget: users can connect it with Keystore or Petra, see their APT balance and send it.
+
+- #394 `959030d` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Bitget Wallet is now offered on mobile. Inside the Bitget app browser it connects directly, and from any other mobile browser picking Bitget reopens the page in the Bitget app.
+
+- #393 `df856df` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Cardano browser wallets (Lace, Eternl, Vespr, Yoroi, Typhon and others) now show up under "Detected" in the connect dialog when they are installed, and can connect, send and swap from Cardano. Integrators that pass their own wallet list enable them with the new `CIP30` wallet option.
+
+  `connectWallet` from `useSwapKit()` now takes its optional arguments as one object: replace `connectWallet(option, chains, provider, info)` with `connectWallet(option, chains, { eip6963Provider: provider, eip6963Info: info })`, and `connectWallet(option, chains, undefined, undefined, derivationPath, connectOptions)` with `connectWallet(option, chains, { derivationPath, connectOptions })`.
+
+- #401 `167f665` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Add experimental `config` fields, honoured only in develop mode, for custom RPCs per chain (tried before the default ones), a Blockchair API key and a custom Blockchair host. They are read once, when the widget loads. In the Widget Studio, turn on Developer Mode to set them under "API keys & RPCs" and press Apply to reload with them.
+
+- #406 `5632795` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Keystore wallets can switch the address path of one connected chain from the wallet drawer, through the chain's new More menu. You pick a standard, an index or a custom path, confirm with your keystore password and only that chain reconnects. The chain page shows the path under the address when it is not the default one. With wallet mode on, connecting a keystore asks for the password only; without it, custom paths for several chains stay available under "Custom addresses (Advanced)". Adds Quantus (QTC) with its two address standards, ML-DSA-87 and ML-DSA-65.
+
+- #413 `365f425` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Add Blockbook UTXO data providers to the experimental `config` field (`utxoDataProviders`) and to the Widget Studio's "API keys & RPCs" developer settings. Bitcoin, Litecoin, Dogecoin and Dash can each read balances, UTXOs and fees from your own Blockbook instance or proxy, while the other UTXO chains keep using Blockchair. The widget now honours the Blockchair and Blockfrost keys, the Blockchair host, custom RPCs and Blockbook providers without develop mode, so integrators can run on their own infrastructure in production; the Studio section stays behind Developer Mode. The section now shows API keys and custom endpoints in two simple cards, with Discard and Apply & reload.
+
+- #408 `7c697e4` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Add a Blockfrost API key for Cardano to the Widget Studio's "API keys & RPCs" developer settings and to the experimental `config` field (`apiKeys.blockfrost`, develop mode only). It is sent to your custom Cardano RPC, or to the public Blockfrost API when none is set.
+
+- #400 `f8db5b1` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Redesign the wallet drawer: balances grouped by chain with each chain's tokens listed underneath; tapping a token still picks it as the asset to sell. A new experimental "wallet" mode (honoured only in develop mode, like "limit") lets you open each chain to send any asset, receive with a QR code or start a swap.
+
+- #410 `9d9e5b0` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Add a "Max" quick amount to the send flow of the experimental wallet mode. Tokens send their whole balance; for a chain's native coin, Max is offered on keystore, passkey and Ledger wallets and sends everything minus the network fee, showing roughly what the recipient will get.
+
+- #409 `ca93e58` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Sending on Stellar from the experimental wallet mode now lets you choose the memo type (Text, ID, Hash or Return), so exchange deposits that need an ID memo work. The confirm dialog shows which type will be sent, and a memo that doesn't match its type now says the payment was not sent.
+
+- #411 `73e412d` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Sending XRP from the wallet drawer now has an optional destination tag field, so deposits to exchanges get credited.
+
+### Patch Changes
+
+- #405 `c9f0f8e` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Align the full-amount tooltip with the right edge of the sell amount
+
+- #433 `f1d074d` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Aptos and the Petra wallet are now experimental: they only show in develop mode or with `showExperimentalWallets`, on every wallet and in the token picker, until Aptos support is complete.
+
+- #417 `0a40da9` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The send confirmation shows the recipient on one line, shortened in the middle, with the full address on hover.
+
+- #418 `80f21eb` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The wallet drawer no longer shows a blue outline after switching a chain to another address; focus moves to the button on the result screen instead.
+
+- #390 `0732793` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Tron swaps signed with a Ledger now tell the user to enable "Allow data" in the Tron app settings when the device blocks the swap, instead of showing a generic error.
+
+- #392 `1d746f4` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Limit order price presets (Market, ±5%, ±10%) now stay selected when the quote refreshes, and are only cleared when the price is edited manually. Closing the order confirmation, rejecting the approval or signature in the wallet, or a failed attempt no longer resets the limit price and selected preset to the default. The limit price section also stays visible while the price is empty, and switching to Swap and back with an empty price brings back the default price.
+
+- #404 `e30a445` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Limit orders now clear any asset they can't trade when you switch over from Swap and say so in a message that stays on screen, instead of a toast that disappears. The chain filter in the Limit token picker only lists chains that have tokens for limit orders.
+
+- #396 `015d2c9` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The sell amount no longer gets cut off: after pressing Max it is shown shortened, and hovering it reveals the full amount. Amounts typed by hand keep all their decimals.
+
+- #443 `42a838b` Thanks [@ice-chillios](https://github.com/ice-chillios)! - No longer add modulepreload links to chunk files that do not exist in your app's build, so browsers stop requesting missing files after your bundler re-bundles the package
+
+- #424 `b884d44` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Quantus balances load again instead of showing 0, and sending QTC from the wallet works again.
+
+- #426 `43257d5` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Chain names now read naturally across the widget, for example "BNB Chain" instead of "BinanceSmartChain"
+
+- #397 `3f5748a` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Refresh the sell and buy chain balances when a swap completes
+
+- #415 `08765cf` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Simplify the screen to confirm switching a chain to another address: drop the extra note under the password field and the Cancel button, since the back arrow already returns.
+
+- #416 `80dde1f` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Remove the extra "View in explorer" button from the screen shown after a send; the transaction link above it already opens the explorer.
+
+- #437 `50acc25` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Report errors from the dev studio and from widgets in develop mode as development in Sentry
+
+- #432 `5aecd7c` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Tag error reports from the development widget build as development
+
+- #403 `f243e39` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Links in widget error reports are now reduced to their host. The widget also reports the host of any request that is rate limited (HTTP 429).
+
+- #429 `9124840` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Keep the token picker working when a search result has no name
+
+- #430 `17fc898` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Trust Wallet now works on mobile. Picking it from a mobile browser reopens the page in the Trust Wallet app, where it connects directly, and it no longer needs a WalletConnect Project ID to show up.
+
+- #436 `f894956` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Only the wallet you click shows a loading spinner when connecting, instead of every wallet of the same kind
+
+- #422 `737d055` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Wallet send shows "Free" instead of "Calculated when sending" when a Tron transfer is covered by the daily free bandwidth and for Hyperliquid transfers, and warns when the network fee of a token send could not be estimated.
+
+- #420 `aff6061` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - After pressing 25%, 50% or Max when sending from the wallet, the amount is shown shortened instead of with every decimal, like Max in the swap panel; hovering it shows the full amount, which is still what gets sent.
+
+- #414 `4f9fd53` Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - After a failed or cancelled send from the wallet, "Try again" now takes you back to the filled-in send form so you can check it and press Review yourself, instead of reopening the confirmation straight away.
+
 ## 0.29.0
 
 ### Minor Changes

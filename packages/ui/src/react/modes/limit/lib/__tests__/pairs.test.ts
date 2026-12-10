@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import type { LimitOrderTokensResponse } from "@swapkit/helpers";
+import { Chain, type LimitOrderTokensResponse } from "@swapkit/helpers";
 
-import { getLimitInputAllowlist, getLimitOutputAllowlist, isLimitPairSupported } from "../pairs";
+import {
+  getLimitAssetChains,
+  getLimitAssetSelection,
+  getLimitInputAllowlist,
+  getLimitOutputAllowlist,
+  isLimitPairSupported,
+} from "../pairs";
 
 const ETH = "ETH.ETH";
 const USDT = "ETH.USDT-0XDAC17F958D2EE523A2206206994597C13D831EC7";
@@ -47,5 +53,25 @@ describe("limit order pairs", () => {
 
   test("the input allowlist is the union of every group", () => {
     expect(getLimitInputAllowlist(tokens).map(({ identifier }) => identifier)).toEqual([ETH, USDC, BTC, USDT]);
+  });
+
+  test("clears only the sides limit orders cannot take", () => {
+    const ALEO = "ALEO.ALEO";
+    expect(getLimitAssetSelection({ buyAsset: ALEO, sellAsset: ETH, tokens })).toEqual({
+      buyAsset: "",
+      sellAsset: ETH,
+      unsupportedAssets: [ALEO],
+    });
+    expect(getLimitAssetSelection({ buyAsset: "SOL.SOL", sellAsset: ALEO, tokens })).toEqual({
+      buyAsset: "",
+      sellAsset: "",
+      unsupportedAssets: [ALEO, "SOL.SOL"],
+    });
+    expect(getLimitAssetSelection({ buyAsset: ALEO, sellAsset: ETH, tokens: null }).unsupportedAssets).toEqual([]);
+  });
+
+  test("lists only the chains that have limit order assets", () => {
+    expect(getLimitAssetChains(getLimitInputAllowlist(tokens))).toEqual([Chain.Ethereum, Chain.Bitcoin]);
+    expect(getLimitAssetChains([])).toEqual([]);
   });
 });

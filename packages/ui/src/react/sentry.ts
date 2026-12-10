@@ -1,3 +1,4 @@
+import { addFetchInstrumentationHandler, type HandlerDataFetch } from "@sentry/core";
 import {
   BrowserClient,
   breadcrumbsIntegration,
@@ -9,8 +10,11 @@ import {
   makeFetchTransport,
   Scope,
 } from "@sentry/react";
+import { SKConfig } from "@swapkit/helpers";
 
-import { isTelemetryEnvironment } from "./lib/node-env";
+import { isInvalidApiKey } from "./lib/api-errors";
+import { isExpectedWalletError } from "./lib/expected-wallet-errors";
+import { isDevHost, isTelemetryEnvironment } from "./lib/node-env";
 import { sanitizeEvent } from "./sanitize";
 
 export { sanitizeEvent };
@@ -25,6 +29,7 @@ const DEFAULT_WIDGET_DSN =
   "https://ede7a7b9b7dd3de03b64903fc5385421@o4511145607036928.ingest.us.sentry.io/4511150591180800";
 
 declare const __SWAPKIT_VERSION__: string;
+declare const __SWAPKIT_IS_DEV__: boolean | undefined;
 
 let widgetScope: Scope | null = null;
 let telemetryDisabled = false;
@@ -34,28 +39,31 @@ export function disableTelemetry() {
   widgetScope = null;
 }
 
+// Sentry rejects release names that contain a slash, so the package name is not used as is
+export function getWidgetRelease() {
+  return typeof __SWAPKIT_VERSION__ !== "undefined" ? `swapkit-widget@${__SWAPKIT_VERSION__}` : "swapkit-widget";
+}
+
 export function initSentry(options?: { dsn?: string; environment?: string; release?: string; sampleRate?: number }) {
   if (telemetryDisabled || widgetScope) return;
   if (!isTelemetryEnvironment()) return disableTelemetry();
 
+  // Never read import.meta.env here: in the npm package it resolves to the integrator's own variables
   const dsn =
-    options?.dsn ||
-    (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_SENTRY_DSN) ||
-    (typeof window !== "undefined" && (window as any).__SWAPKIT_SENTRY_DSN__) ||
-    DEFAULT_WIDGET_DSN;
+    options?.dsn || (typeof window !== "undefined" && (window as any).__SWAPKIT_SENTRY_DSN__) || DEFAULT_WIDGET_DSN;
 
   if (!dsn) return;
 
   const environment =
-    options?.environment || (typeof import.meta !== "undefined" && (import.meta as any).env?.MODE) || "production";
+    options?.environment ||
+    (typeof __SWAPKIT_IS_DEV__ !== "undefined" && __SWAPKIT_IS_DEV__ ? "development" : undefined) ||
+    "production";
 
-  const release =
-    options?.release ||
-    (typeof import.meta !== "undefined" && (import.meta as any).env?.VITE_SENTRY_RELEASE) ||
-    (typeof __SWAPKIT_VERSION__ !== "undefined" ? `@swapkit/ui@${__SWAPKIT_VERSION__}` : "@swapkit/ui");
+  const release = options?.release || getWidgetRelease();
 
   const client = new BrowserClient({
     beforeSend(event) {
+      if (SKConfig.get("envs").isDev || isDevHost()) event.environment = "development";
       return sanitizeEvent(event) as typeof event;
     },
     dsn,
@@ -78,8 +86,45 @@ export function initSentry(options?: { dsn?: string; environment?: string; relea
   client.init();
 
   scope.setTag("package", "@swapkit/ui");
+  const pageHost = globalThis.location?.hostname;
+  if (pageHost) scope.setTag("page_host", pageHost);
 
   widgetScope = scope;
+  addFetchInstrumentationHandler(reportRateLimit);
+}
+
+const rateLimitedHosts = new Set<string>();
+
+function reportRateLimit({ fetchData, response }: HandlerDataFetch) {
+  if (response?.status !== 429 || !widgetScope) return;
+  const { hostname, origin } = new URL(fetchData.url, globalThis.location?.href);
+  if (origin === globalThis.location?.origin || /(^|\.)swapkit\.dev$/.test(hostname)) return;
+  if (rateLimitedHosts.has(hostname)) return;
+  rateLimitedHosts.add(hostname);
+
+  const eventScope = new Scope();
+  eventScope.setClient(widgetScope.getClient());
+  eventScope.setTag("package", "@swapkit/ui");
+  eventScope.setTag("host", hostname);
+  eventScope.setFingerprint(["rate-limited", hostname]);
+  eventScope.captureMessage(`Rate limited (HTTP 429): ${hostname}`, "warning");
+}
+
+let invalidApiKeyReported = false;
+
+// Integrator setup problem, not a widget bug: one warning per page load instead of one error per request
+function reportInvalidApiKey(endpoint: string | undefined) {
+  if (invalidApiKeyReported || !widgetScope) return;
+  invalidApiKeyReported = true;
+
+  const pageHost = globalThis.location?.hostname ?? "unknown";
+  const eventScope = new Scope();
+  eventScope.setClient(widgetScope.getClient());
+  eventScope.setTag("package", "@swapkit/ui");
+  eventScope.setTag("page_host", pageHost);
+  if (endpoint) eventScope.setTag("endpoint", endpoint);
+  eventScope.setFingerprint(["invalid-api-key", pageHost]);
+  eventScope.captureMessage(`Invalid SwapKit API key: ${pageHost}`, "warning");
 }
 
 function getScope(): Scope | null {
@@ -117,6 +162,9 @@ export function captureWidgetError(
 
   const scope = getScope();
   if (!scope) return;
+
+  if (isExpectedWalletError(error)) return;
+  if (isInvalidApiKey(error)) return reportInvalidApiKey(context.tags?.endpoint);
 
   // Fork the scope so per-event tags/extra don't leak into subsequent events
   const eventScope = scope.clone();

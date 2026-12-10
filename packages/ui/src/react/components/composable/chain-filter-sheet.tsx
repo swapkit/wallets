@@ -1,10 +1,11 @@
 "use client";
 
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { type Chain, getChainConfig } from "@swapkit/helpers";
+import type { Chain } from "@swapkit/helpers";
 import { CheckIcon, ChevronLeftIcon, SearchIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { cn } from "../../../lib/utils";
+import { chainMatchesQuery, getChainName } from "../../lib/chain-catalog";
 import { ChainIcon } from "../simple/chain-icon";
 import { useThemeStyle } from "../theme-style-context";
 import { DialogOverlay } from "../ui/dialog";
@@ -39,14 +40,7 @@ export function ChainFilterSheet({
     if (!open) setQuery("");
   }, [open]);
 
-  const matches = useCallback(
-    (c: Chain) => {
-      if (!query) return true;
-      const q = query.toLowerCase();
-      return c.toLowerCase().includes(q) || (getChainConfig(c)?.name ?? c).toLowerCase().includes(q);
-    },
-    [query],
-  );
+  const matches = useCallback((c: Chain) => chainMatchesQuery(c, query), [query]);
 
   const visibleChains = useMemo(() => allChains.filter(matches), [allChains, matches]);
 
@@ -119,7 +113,6 @@ export function ChainFilterSheet({
             </div>
 
             {visibleChains.map((c) => {
-              const cfg = getChainConfig(c);
               const isActive = activeChain === c;
               return (
                 <div key={c}>
@@ -133,7 +126,7 @@ export function ChainFilterSheet({
                     role="option"
                     type="button">
                     <ChainIcon chain={c} className="sk-ui-size-7 sk-ui-shrink-0 sk-ui-rounded-full" />
-                    <span className="sk-ui-flex-1 sk-ui-font-medium">{cfg?.name ?? c}</span>
+                    <span className="sk-ui-flex-1 sk-ui-font-medium">{getChainName(c)}</span>
                     {isActive && <CheckIcon className="sk-ui-size-[18px] sk-ui-shrink-0 sk-ui-text-accent" />}
                   </button>
                 </div>

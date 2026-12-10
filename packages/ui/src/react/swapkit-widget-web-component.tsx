@@ -7,8 +7,8 @@ import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import type { SwapKitThemeTokens } from "./components/config";
 import { WidgetErrorBoundary } from "./components/sentry-error-boundary";
-import { initSentry } from "./sentry";
-import type { ChainConfig, WalletConfig, WidgetMode } from "./types";
+import { disableTelemetry, initSentry } from "./sentry";
+import type { ChainConfig, WalletConfig, WidgetMode, WidgetSdkConfig } from "./types";
 
 const SwapKitWidgetComponent = lazy(() => import("./swapkit-widget").then((m) => ({ default: m.SwapKitWidget })));
 
@@ -84,6 +84,7 @@ class SwapKitWidgetElement extends HTMLElement {
     "chains-include",
     "chains-exclude",
     "sentry-dsn",
+    "disable-telemetry",
     "config",
     "modes",
   ];
@@ -124,6 +125,7 @@ class SwapKitWidgetElement extends HTMLElement {
 
   private getConfig() {
     const developMode = this.getAttribute("develop-mode");
+    const telemetryOff = this.getAttribute("disable-telemetry");
     const allowDerivation = this.getAttribute("allow-derivation-selection");
     const showExperimentalWallets = this.getAttribute("show-experimental-wallets");
     const themeTokens = this.parseThemeTokens();
@@ -137,14 +139,15 @@ class SwapKitWidgetElement extends HTMLElement {
       colors: hasThemeTokens ? themeTokens : undefined,
       devApiUrl: this.getAttribute("dev-api-url"),
       developMode: developMode === "true" || developMode === "",
+      disableTelemetry: telemetryOff === "true" || telemetryOff === "",
       inputAsset: this.getAttribute("input-asset"),
       logoUrl: this.getAttribute("logo-url"),
       modes: this.parseModes(),
       outputAsset: this.getAttribute("output-asset"),
+      sdkConfig: this.parseSdkConfig(),
       sentryDsn: this.getAttribute("sentry-dsn"),
       showExperimentalWallets: showExperimentalWallets === "true" || showExperimentalWallets === "",
       showLogo: this.getAttribute("show-logo") !== "false",
-      walletConfig: this.parseWalletConfig(),
       wallets: this.parseWallets(),
       widgetId: this.getAttribute("widget-id"),
       widgetKey: this.getAttribute("widget-key"),
@@ -226,9 +229,7 @@ class SwapKitWidgetElement extends HTMLElement {
   // `config` is a JSON-encoded SKConfig patch — covers wallet/integration
   // credentials (apiKeys + integrations) that don't fit cleanly as flat
   // attributes. Snippet generator emits this when any wallet config is set.
-  private parseWalletConfig():
-    | { apiKeys?: Record<string, unknown>; integrations?: Record<string, unknown> }
-    | undefined {
+  private parseSdkConfig(): WidgetSdkConfig | undefined {
     const rawConfig = this.getAttribute("config");
     if (!rawConfig) return undefined;
     try {
@@ -245,20 +246,10 @@ class SwapKitWidgetElement extends HTMLElement {
 
     const config = this.getConfig();
 
-    if (config.sentryDsn) {
+    if (config.disableTelemetry) {
+      disableTelemetry();
+    } else if (config.sentryDsn) {
       initSentry({ dsn: config.sentryDsn });
-    }
-
-    // Apply wallet/integration credentials from the JSON `config` attribute
-    // first so any subsequent wallet connect (and the snippet generator's
-    // round-trip) sees the values. SKConfig.set is a partial merge, so this
-    // doesn't disturb the auth keys handled below.
-    if (config.walletConfig) {
-      try {
-        SKConfig.set(config.walletConfig as Parameters<typeof SKConfig.set>[0]);
-      } catch (error) {
-        console.warn("[SwapKit] Failed to apply `config` attribute payload:", error);
-      }
     }
 
     // Handle API key authentication (alternative to widget auth).
@@ -306,8 +297,10 @@ class SwapKitWidgetElement extends HTMLElement {
                 apiKey={config.apiKey ?? ""}
                 chains={config.chains}
                 colors={config.colors}
+                config={config.sdkConfig}
                 devApiUrl={config.devApiUrl ?? undefined}
                 developMode={config.developMode}
+                disableTelemetry={config.disableTelemetry}
                 inputAsset={config.inputAsset}
                 logoUrl={config.logoUrl}
                 modes={config.modes}

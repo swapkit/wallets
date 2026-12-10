@@ -1,7 +1,9 @@
-import { type LimitOrderTokensResponse, ProviderName } from "@swapkit/helpers";
+import { Chain, type LimitOrderTokensResponse, ProviderName } from "@swapkit/helpers";
 import { canonicalAssetIdentifier } from "../../../lib/asset-aliases";
 
 export type LimitAssetOption = { identifier: string };
+
+const KNOWN_CHAINS = new Set<string>(Object.values(Chain));
 
 function normalize(identifier: string) {
   return canonicalAssetIdentifier(identifier).toLowerCase();
@@ -37,6 +39,49 @@ export function isLimitPairSupported({
     ({ assets, provider }) =>
       (isCrossChain || provider !== ProviderName.HARBOR) && hasAsset(assets, sellAsset) && hasAsset(assets, buyAsset),
   );
+}
+
+export function getLimitPairSupport({
+  buyAsset,
+  sellAsset,
+  tokens,
+}: {
+  buyAsset: string;
+  sellAsset: string;
+  tokens: LimitOrderTokensResponse | null;
+}) {
+  if (!tokens || !sellAsset || !buyAsset) return null;
+  return isLimitPairSupported({ buyAsset, sellAsset, tokens });
+}
+
+export function isLimitAssetSupported({ asset, tokens }: { asset: string; tokens: LimitOrderTokensResponse }) {
+  return [...tokens.singleChain, ...tokens.crossChain].some(({ assets }) => hasAsset(assets, asset));
+}
+
+export function getLimitAssetSelection({
+  buyAsset,
+  sellAsset,
+  tokens,
+}: {
+  buyAsset: string;
+  sellAsset: string;
+  tokens: LimitOrderTokensResponse | null;
+}) {
+  const isKept = (asset: string) => !asset || !tokens || isLimitAssetSupported({ asset, tokens });
+  return {
+    buyAsset: isKept(buyAsset) ? buyAsset : "",
+    sellAsset: isKept(sellAsset) ? sellAsset : "",
+    unsupportedAssets: [sellAsset, buyAsset].filter((asset) => !isKept(asset)),
+  };
+}
+
+export function getLimitAssetChains(options: LimitAssetOption[]) {
+  const chains = new Set<Chain>();
+  for (const { identifier } of options) {
+    const chain = chainOf(identifier).toUpperCase();
+    if (KNOWN_CHAINS.has(chain)) chains.add(chain as Chain);
+  }
+  return [...chains];
 }
 
 export function getLimitInputAllowlist(tokens: LimitOrderTokensResponse) {

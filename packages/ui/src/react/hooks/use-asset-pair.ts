@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
+import { isPlainAmount } from "../lib/amount-input";
 import { getAssetChain } from "../lib/asset-chain";
 import { pickDefaultAssetPair } from "../lib/chain-catalog";
 import { useWidgetFormStore } from "../stores/widget-form-store";
@@ -102,7 +103,7 @@ export function useAssetPair({
   ]);
 
   return {
-    amount,
+    amount: isPlainAmount(amount) ? amount : "",
     inputAsset,
     inputAssetChain,
     outputAsset,

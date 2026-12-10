@@ -1,7 +1,8 @@
 "use client";
 
-import type { EIP6963ProviderInfo, WalletOption } from "@swapkit/helpers";
+import type { WalletOption } from "@swapkit/helpers";
 import { cn } from "../../../lib/utils";
+import type { DiscoveredWalletInfo } from "../../types";
 import { getWalletLogoUrl } from "../config";
 
 export function WalletIcon({
@@ -11,9 +12,8 @@ export function WalletIcon({
 }: {
   wallet: WalletOption;
   className?: string;
-  eip6963Info?: EIP6963ProviderInfo | null;
+  eip6963Info?: DiscoveredWalletInfo | null;
 }) {
-  // Use EIP-6963 wallet icon if available
   const iconUrl = eip6963Info?.icon || getWalletLogoUrl(wallet);
   const altText = eip6963Info?.name || wallet;
 

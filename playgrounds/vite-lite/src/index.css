@@ -144,6 +144,13 @@ body {
     transform: translateX(-50%) scale(0.97);
   }
 
+  /* Hide while a widget sheet or dialog is open: Radix locks body scroll with this attribute and
+     blocks pointer events outside the modal, so the toggle would cover its footer without being
+     tappable. */
+  body[data-scroll-locked] .studio-layout__settings-trigger {
+    display: none;
+  }
+
   .studio-layout__settings-trigger-label {
     line-height: 1;
     letter-spacing: 0.01em;

@@ -2,6 +2,8 @@
 
 import { SKConfig } from "@swapkit/helpers";
 import { useEffect, useState } from "react";
+import { applyWidgetSdkConfig } from "../lib/widget-sdk-config";
+import type { WidgetSdkConfig } from "../types";
 
 const DEFAULT_API_URL = SKConfig.getState().envs.apiUrl;
 const DEFAULT_DEV_API_URL = SKConfig.getState().envs.devApiUrl;
@@ -29,13 +31,12 @@ export type WidgetSKConfigInput = {
   apiBaseUrl?: string | null;
   developMode?: boolean;
   devApiUrl?: string | null;
-  config?: { apiKeys?: Record<string, unknown>; integrations?: Record<string, unknown> };
+  config?: WidgetSdkConfig;
 };
 
-function applyConfigPatch(config: WidgetSKConfigInput["config"]) {
-  if (!config) return;
+function applyConfigPatch(config: WidgetSKConfigInput["config"], atStartup: boolean) {
   try {
-    SKConfig.set(config as Parameters<typeof SKConfig.set>[0]);
+    applyWidgetSdkConfig(config, atStartup);
   } catch (error) {
     console.warn("[SwapKit] Failed to apply `config` prop payload:", error);
   }
@@ -84,9 +85,9 @@ function warnOnMissingAuth({ apiKey, widgetId, widgetKey }: WidgetSKConfigInput)
 
 type AppliedSnapshots = Partial<Record<"config" | "envs" | "auth", string>>;
 
-function applyChangedGroups(input: WidgetSKConfigInput, applied: AppliedSnapshots) {
+function applyChangedGroups(input: WidgetSKConfigInput, applied: AppliedSnapshots, atStartup = false) {
   const groups = [
-    ["config", JSON.stringify(input.config ?? null), () => applyConfigPatch(input.config)],
+    ["config", JSON.stringify(input.config ?? null), () => applyConfigPatch(input.config, atStartup)],
     ["envs", JSON.stringify([input.apiBaseUrl, input.developMode, input.devApiUrl]), () => applyEnvs(input)],
     ["auth", JSON.stringify([input.apiKey, input.widgetId, input.widgetKey]), () => applyAuth(input)],
   ] as const;
@@ -103,7 +104,7 @@ export function useApplyWidgetSKConfig(input: WidgetSKConfigInput) {
   const [applied] = useState<AppliedSnapshots>(() => {
     SKConfig.set({ v3SwapFlow: { enabled: true } });
     const snapshots: AppliedSnapshots = {};
-    applyChangedGroups(input, snapshots);
+    applyChangedGroups(input, snapshots, true);
     return snapshots;
   });
 

@@ -3,18 +3,16 @@ import { WalletOption } from "@swapkit/helpers";
 import { detectMissingWalletConfig, getDisallowedWallets } from "../wallet-config-requirements";
 
 describe("wallet config requirements", () => {
-  test("tracks shared required fields for wallets backed by the same config", () => {
-    const summaries = detectMissingWalletConfig({ apiKeys: { walletConnectProjectId: "" } }, [
-      WalletOption.WALLETCONNECT,
-      WalletOption.TRUSTWALLET_WEB,
-    ]);
+  test("only WalletConnect needs a WalletConnect Project ID, not Trust Wallet", () => {
+    const config = { apiKeys: { walletConnectProjectId: "" } };
+    const summaries = detectMissingWalletConfig(config, [WalletOption.WALLETCONNECT, WalletOption.TRUSTWALLET_WEB]);
 
-    expect(summaries.map((summary) => summary.wallet).sort()).toEqual(
-      [WalletOption.TRUSTWALLET_WEB, WalletOption.WALLETCONNECT].sort(),
-    );
-    expect(new Set(summaries.flatMap((summary) => summary.missingRequired.map((field) => field.path)))).toEqual(
-      new Set(["apiKeys.walletConnectProjectId"]),
-    );
+    expect(summaries.map((summary) => summary.wallet)).toEqual([WalletOption.WALLETCONNECT]);
+    expect(summaries[0]?.missingRequired.map((field) => field.path)).toEqual(["apiKeys.walletConnectProjectId"]);
+
+    const disallowed = getDisallowedWallets(config);
+    expect(disallowed.has(WalletOption.WALLETCONNECT)).toBe(true);
+    expect(disallowed.has(WalletOption.TRUSTWALLET_WEB)).toBe(false);
   });
 
   test("disallows wallets from the current config state", () => {
@@ -41,15 +39,20 @@ describe("wallet config requirements", () => {
     ).toBe(false);
   });
 
-  test("never disallows the Ledger Wallet Provider — its SDK runs on a shared default key", () => {
-    expect(getDisallowedWallets({}).has(WalletOption.LEDGER_WALLET_PROVIDER)).toBe(false);
+  test("requires a dApp identifier for the Ledger Wallet Provider, the API key stays optional", () => {
+    expect(getDisallowedWallets({}).has(WalletOption.LEDGER_WALLET_PROVIDER)).toBe(true);
+    expect(
+      getDisallowedWallets({ integrations: { ledgerWalletProvider: { apiKey: "", dAppIdentifier: "my-dapp" } } }).has(
+        WalletOption.LEDGER_WALLET_PROVIDER,
+      ),
+    ).toBe(false);
 
-    const summaries = detectMissingWalletConfig({ integrations: {} }, [WalletOption.LEDGER_WALLET_PROVIDER]);
-    expect(summaries).toHaveLength(1);
-    expect(summaries[0]?.missingRequired).toEqual([]);
-    expect(summaries[0]?.missingRecommended.map((field) => field.path)).toEqual([
-      "integrations.ledgerWalletProvider.apiKey",
+    const [summary] = detectMissingWalletConfig({ integrations: {} }, [WalletOption.LEDGER_WALLET_PROVIDER]);
+    expect(summary?.missingRequired.map((field) => field.path)).toEqual([
       "integrations.ledgerWalletProvider.dAppIdentifier",
+    ]);
+    expect(summary?.missingRecommended.map((field) => field.path)).toEqual([
+      "integrations.ledgerWalletProvider.apiKey",
     ]);
   });
 });

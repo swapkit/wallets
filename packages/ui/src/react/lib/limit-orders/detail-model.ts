@@ -1,6 +1,6 @@
 import { AssetValue, type Chain, getChainConfig, type LimitOrder, SwapKitNumber } from "@swapkit/helpers";
 import { formatCurrency } from "../../../lib/utils";
-import { getChainOfId } from "../asset-chain";
+import { getAssetChain, getChainOfId } from "../asset-chain";
 import { getChainName } from "../chain-catalog";
 import {
   getFillCount,
@@ -42,9 +42,17 @@ export type LimitOrderTimelineEntry = {
   type: TxEntry["type"];
 };
 
+export type LimitOrderAddressRow = {
+  chain: Chain | undefined;
+  chainName: string;
+  key: "maker" | "receiver";
+  label: string;
+  value: string;
+};
+
 export type LimitOrderDetailModel = {
   action: "cancel" | "placeNew" | "none";
-  address: { label: string; value: string } | null;
+  addresses: LimitOrderAddressRow[];
   buyAmount: string;
   buyTicker: string;
   expiry: { countdown: string | null; time: number } | null;
@@ -232,13 +240,16 @@ function getLimitPriceText(order: LimitOrder) {
   return `${price} ${getTicker(quoteAsset)} per ${getTicker(baseAsset)}`;
 }
 
-function getAddress(order: LimitOrder, isLive: boolean, hasRefund: boolean) {
-  if (hasRefund) return order.maker ? { label: "Returned to", value: order.maker } : null;
-  if (!order.receiver) return null;
-  if (isLive) return { label: "Receiving at", value: order.receiver };
-  if (isTerminalLimitOrderStatus(order.status) && hasFills(order))
-    return { label: "Received at", value: order.receiver };
-  return null;
+function getAddressRow(key: LimitOrderAddressRow["key"], label: string, asset: string, value: string) {
+  const chain = getAssetChain(asset);
+  return { chain, chainName: chain ? getChainName(chain) : "", key, label, value };
+}
+
+function getAddresses(order: LimitOrder) {
+  const rows: LimitOrderAddressRow[] = [];
+  if (order.maker) rows.push(getAddressRow("maker", "From", order.sellAsset, order.maker));
+  if (order.receiver) rows.push(getAddressRow("receiver", "To", order.buyAsset, order.receiver));
+  return rows;
 }
 
 function getExpiry(order: LimitOrder, isLive: boolean, now: number) {
@@ -277,7 +288,7 @@ export function getLimitOrderDetailModel(
 
   return {
     action: isLive ? "cancel" : isTerminal ? "placeNew" : "none",
-    address: getAddress(order, isLive, Boolean(refund)),
+    addresses: getAddresses(order),
     buyAmount: formatOrderAmount(order.buyAmount),
     buyTicker,
     expiry: getExpiry(order, isLive, now),

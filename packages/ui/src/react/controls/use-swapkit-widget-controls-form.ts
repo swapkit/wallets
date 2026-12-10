@@ -7,12 +7,14 @@ import type { SwapKitThemeTokens } from "../components/config";
 import { getThemeTokenCssVariables } from "../components/config";
 import { ALL_CONTROLLABLE_WALLETS } from "../components/ui/wallet-selection-field";
 import { normalizeApiUrl } from "../hooks/use-widget-sk-config";
+import { isDevToolingEnabled } from "../lib/node-env";
 import {
   detectMissingWalletConfig,
   getDisallowedWallets,
   type MissingConfigSummary,
 } from "../lib/wallet-config-requirements";
 import { DEFAULT_WIDGET_MODES } from "../lib/widget-modes";
+import { applyWidgetSdkConfig, isBlockbookChain, isKnownChain } from "../lib/widget-sdk-config";
 import type { ControlsStoreFieldValues } from "../types";
 import { buildRuntimeSdkConfigPatch, buildSdkConfigPatch } from "./build-sdk-config-patch";
 
@@ -75,7 +77,7 @@ function applyRuntimeSkConfig({
     SKConfig.setWidgetKey(widgetKey);
   }
 
-  SKConfig.set(buildRuntimeSdkConfigPatch({ apiKeys, integrations }));
+  applyWidgetSdkConfig(buildRuntimeSdkConfigPatch({ apiKeys, integrations }));
 }
 
 const defaultValues: ControlsStoreFieldValues = {
@@ -83,7 +85,8 @@ const defaultValues: ControlsStoreFieldValues = {
   apiBaseUrl: defaultApiUrl,
   apiKey: "",
 
-  apiKeys: { keepKey: "", passkeys: "", walletConnectProjectId: "", xaman: "" },
+  apiKeys: { blockchair: "", blockfrost: "", keepKey: "", passkeys: "", walletConnectProjectId: "", xaman: "" },
+  blockchairApiUrl: "",
   borderRadius: "0.5rem",
   colorAccent: "140 87% 79%", // --sk-ui-accent (brand/accent color)
   colorBgActive: "0 0% 100% / 0.12", // --sk-bg-active (pressed/active)
@@ -142,11 +145,13 @@ const defaultValues: ControlsStoreFieldValues = {
   // parse-at-point-of-use treats an empty object as "send nothing".
   quoteParams: "{}",
   requestParamsEnabled: false,
+  rpcUrls: {},
   showLogo: true,
   swapParams: "{}",
   useApiKeyAuth: false,
 
   useV3SwapFlow: true,
+  utxoDataProviders: {},
   widgetId: "",
   widgetKey: "",
 };
@@ -158,6 +163,28 @@ function sanitizeSelection<T extends string>(value: unknown, knownValues: readon
   return value.filter((item): item is T => known.has(item));
 }
 
+function sanitizeChainUrls<C extends string>(value: unknown, isChain: (chain: string) => chain is C) {
+  const urls: Partial<Record<C, string>> = {};
+  if (!value || typeof value !== "object") return urls;
+  for (const [chain, url] of Object.entries(value)) {
+    if (isChain(chain) && typeof url === "string") urls[chain] = url;
+  }
+  return urls;
+}
+
+// Where developer settings are hidden, overrides saved earlier must not keep applying
+function withoutDeveloperOverrides(values: Record<string, unknown>) {
+  if (isDevToolingEnabled()) return values;
+  const {
+    apiBaseUrl: _apiBaseUrl,
+    devApiUrl: _devApiUrl,
+    developMode: _developMode,
+    localMode: _localMode,
+    ...rest
+  } = values;
+  return rest;
+}
+
 // Eagerly apply persisted auth config to SKConfig before any component renders,
 // so the first API requests (e.g. price fetches) already carry the correct auth.
 function hydrateSkConfigFromLocalStorage() {
@@ -167,7 +194,7 @@ function hydrateSkConfigFromLocalStorage() {
     const raw = localStorage.getItem("formValues");
     if (!raw) return;
 
-    const parsed = JSON.parse(raw);
+    const parsed: Record<string, any> = withoutDeveloperOverrides(JSON.parse(raw));
 
     if (parsed.useApiKeyAuth && parsed.apiKey) {
       SKConfig.set({ apiKeys: { swapKit: parsed.apiKey } });
@@ -194,9 +221,16 @@ function hydrateSkConfigFromLocalStorage() {
 
     // Apply persisted SDK-level wallet config so the very first connect attempt
     // (no React render needed) sees credentials from the previous session.
-    if (parsed.apiKeys || parsed.integrations) {
+    if (
+      parsed.apiKeys ||
+      parsed.integrations ||
+      parsed.blockchairApiUrl ||
+      parsed.rpcUrls ||
+      parsed.utxoDataProviders
+    ) {
       const patch = buildSdkConfigPatch({
-        apiKeys: { keepKey: "", passkeys: "", walletConnectProjectId: "", xaman: "", ...parsed.apiKeys },
+        apiKeys: { ...defaultValues.apiKeys, ...parsed.apiKeys },
+        blockchairApiUrl: typeof parsed.blockchairApiUrl === "string" ? parsed.blockchairApiUrl : "",
         integrations: {
           coinbase: { appLogoUrl: "", appName: "", ...parsed.integrations?.coinbase },
           keepKey: { basePath: "", imageUrl: "", name: "", url: "", ...parsed.integrations?.keepKey },
@@ -213,8 +247,11 @@ function hydrateSkConfigFromLocalStorage() {
           tonConnect: { manifestUrl: "", ...parsed.integrations?.tonConnect },
           trezor: { appUrl: "", email: "", ...parsed.integrations?.trezor },
         },
+        rpcUrls: sanitizeChainUrls(parsed.rpcUrls, isKnownChain),
+        utxoDataProviders: sanitizeChainUrls(parsed.utxoDataProviders, isBlockbookChain),
       });
-      if (Object.keys(patch).length > 0) SKConfig.set(patch);
+      const developMode = typeof parsed.developMode === "boolean" ? parsed.developMode : defaultValues.developMode;
+      applyWidgetSdkConfig(patch, developMode);
     }
   } catch {
     // Invalid localStorage data — ignore, the useEffect will handle cleanup
@@ -223,7 +260,19 @@ function hydrateSkConfigFromLocalStorage() {
 
 hydrateSkConfigFromLocalStorage();
 
-const formControlInstance = createFormControl<ControlsStoreFieldValues>({ defaultValues });
+const formControlInstance = createFormControl<ControlsStoreFieldValues>({ defaultValues, mode: "onChange" });
+
+// Values loaded at startup, which are the ones the widget is running with until the next reload.
+let appliedFormValues: ControlsStoreFieldValues = defaultValues;
+
+export function getAppliedFormValues() {
+  return appliedFormValues;
+}
+
+export function saveFormValuesAndReload() {
+  localStorage.setItem("formValues", JSON.stringify(formControlInstance.getValues()));
+  window.location.reload();
+}
 
 export const useSwapKitWidgetControlsForm = () => {
   const [isHydrated, setIsHydrated] = useState(false);
@@ -271,6 +320,9 @@ export const useSwapKitWidgetControlsForm = () => {
     requestParamsEnabled,
     allowDerivationSelection,
     watchedModes,
+    blockchairApiUrl,
+    watchedRpcUrls,
+    watchedUtxoDataProviders,
   ] = form.watch([
     "apiBaseUrl",
     "widgetId",
@@ -311,18 +363,24 @@ export const useSwapKitWidgetControlsForm = () => {
     "requestParamsEnabled",
     "allowDerivationSelection",
     "modes",
+    "blockchairApiUrl",
+    "rpcUrls",
+    "utxoDataProviders",
   ]);
 
   // Never let local mode be undefined downstream: watch can return undefined for
   // a field absent from older persisted state, and consumers read localMode.enabled.
   const localMode = watchedLocalMode ?? defaultLocalMode;
   const modes = watchedModes ?? defaultValues.modes;
+  const rpcUrls = watchedRpcUrls ?? defaultValues.rpcUrls;
+  const utxoDataProviders = watchedUtxoDataProviders ?? defaultValues.utxoDataProviders;
 
   const stringifiedValues = JSON.stringify({
     allowDerivationSelection,
     apiBaseUrl,
     apiKey,
     apiKeys,
+    blockchairApiUrl,
     borderRadius,
     colorAccent,
     colorBgActive,
@@ -352,10 +410,12 @@ export const useSwapKitWidgetControlsForm = () => {
     outputAsset,
     quoteParams,
     requestParamsEnabled,
+    rpcUrls,
     showLogo,
     swapParams,
     useApiKeyAuth,
     useV3SwapFlow,
+    utxoDataProviders,
     widgetId,
     widgetKey,
   });
@@ -369,7 +429,7 @@ export const useSwapKitWidgetControlsForm = () => {
     }
 
     try {
-      const parsed = JSON.parse(persistedValues);
+      const parsed: Record<string, any> = withoutDeveloperOverrides(JSON.parse(persistedValues));
       // Deep-merge persisted values with defaults so the form's nested
       // objects (apiKeys, integrations.*) are always fully populated, even
       // for users with localStorage from before those keys existed.
@@ -397,9 +457,12 @@ export const useSwapKitWidgetControlsForm = () => {
           },
           localMode: { ...defaultValues.localMode, ...parsed.localMode },
           modes: Array.isArray(parsed.modes) ? parsed.modes : defaultValues.modes,
+          rpcUrls: sanitizeChainUrls(parsed.rpcUrls, isKnownChain),
+          utxoDataProviders: sanitizeChainUrls(parsed.utxoDataProviders, isBlockbookChain),
         },
         { keepDefaultValues: true },
       );
+      appliedFormValues = structuredClone(form.getValues());
     } catch {
       localStorage.removeItem("formValues");
     }

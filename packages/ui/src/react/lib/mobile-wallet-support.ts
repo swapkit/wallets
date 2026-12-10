@@ -21,7 +21,6 @@ const MOBILE_INCOMPATIBLE_WALLETS = new Set<WalletOption>([
   WalletOption.KEEPKEY_BEX,
 
   // Desktop browser extensions with no mobile presence.
-  WalletOption.BITGET,
   WalletOption.BRAVE,
   WalletOption.KEPLR,
   WalletOption.OKX,
@@ -44,4 +43,46 @@ export function isMobileUserAgent(): boolean {
  */
 export function isWalletMobileSupported(wallet: WalletOption): boolean {
   return !MOBILE_INCOMPATIBLE_WALLETS.has(wallet);
+}
+
+const APP_OPEN_TIMEOUT_MS = 2000;
+
+const WALLET_APP_LINKS: Partial<Record<WalletOption, { injectedKey: string; link: string; fallback?: string }>> = {
+  // bkcode.vip only hands Bitget's own domains to the app and sends everything else to its download page
+  [WalletOption.BITGET]: {
+    fallback: "https://bkcode.vip?action=dapp&url=",
+    injectedKey: "bitkeep",
+    link: "bitkeep://bkconnect?action=dapp&url=",
+  },
+  [WalletOption.TRUSTWALLET_WEB]: {
+    injectedKey: "trustwallet",
+    link: "https://link.trustwallet.com/open_url?coin_id=60&url=",
+  },
+};
+
+export type WalletAppLink = { link: string; fallback?: string };
+
+/**
+ * Link that reopens the current page inside the wallet's own app, for a wallet
+ * picked on a mobile browser where its provider is not injected. Returns
+ * `undefined` when the wallet can connect right here.
+ */
+export function getWalletAppLink(wallet: WalletOption): WalletAppLink | undefined {
+  const appLink = WALLET_APP_LINKS[wallet];
+  if (!appLink || typeof window === "undefined") return undefined;
+  if (!isMobileUserAgent() || appLink.injectedKey in window) return undefined;
+
+  const page = encodeURIComponent(window.location.href);
+  return { fallback: appLink.fallback && `${appLink.fallback}${page}`, link: `${appLink.link}${page}` };
+}
+
+/** Opens the wallet app, and the fallback page when the app did not take over in time (not installed). */
+export function openWalletApp({ fallback, link }: WalletAppLink) {
+  window.location.assign(link);
+  if (!fallback) return;
+
+  const timer = setTimeout(() => window.location.assign(fallback), APP_OPEN_TIMEOUT_MS);
+  const cancel = () => clearTimeout(timer);
+  window.addEventListener("pagehide", cancel, { once: true });
+  document.addEventListener("visibilitychange", cancel, { once: true });
 }

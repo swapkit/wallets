@@ -19,12 +19,16 @@ const buttonVariants = cva(
         lg: "sk-ui-h-12 sk-ui-font-medium sk-ui-text-base sk-ui-rounded-lg sk-ui-px-4",
         xl: "sk-ui-h-11 sk-ui-font-medium sk-ui-text-base sk-ui-rounded-xl sk-ui-px-8",
         icon: "sk-ui-size-10",
+        "icon-sm": "sk-ui-size-8 sk-ui-shrink-0 sk-ui-rounded-lg sk-ui-p-0",
+        block: "sk-ui-h-12 sk-ui-w-full sk-ui-gap-2 sk-ui-rounded-control sk-ui-px-4 sk-ui-py-2 sk-ui-text-base",
+        "block-sm": "sk-ui-h-10 sk-ui-w-full sk-ui-gap-2 sk-ui-rounded-control sk-ui-px-4 sk-ui-py-2",
         unstyled: "sk-ui-p-0 sk-ui-m-0 sk-ui-h-auto sk-ui-w-auto",
       },
       // biome-ignore assist/source/useSortedKeys: sort by role, not alphabetically
       variant: {
         default: "sk-ui-bg-secondary sk-ui-text-muted-foreground hover:sk-ui-bg-bg-hover active:sk-ui-bg-bg-active",
         ghost: "hover:sk-ui-bg-bg-hover sk-ui-bg-transparent hover:sk-ui-text-foreground sk-ui-text-muted-foreground",
+        "ghost-strong": "hover:sk-ui-bg-bg-hover sk-ui-bg-transparent sk-ui-text-foreground",
         link: "sk-ui-text-primary-foreground sk-ui-underline-offset-4 hover:sk-ui-underline sk-ui-p-0 sk-ui-h-auto sk-ui-w-auto sk-ui-display-inline",
         outline:
           "sk-ui-border sk-ui-border-input sk-ui-bg-background hover:sk-ui-bg-accent hover:sk-ui-text-accent-foreground",
