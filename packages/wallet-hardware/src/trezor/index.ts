@@ -101,12 +101,12 @@ async function initTrezorConnect() {
   const TrezorConnect = (await import("@trezor/connect-web")).default;
 
   const trezorConfig = SKConfig.get("integrations").trezor as Record<string, unknown> | undefined;
-  const appIcon = trezorConfig?.appIcon;
+  const appIcon = getTrezorManifestValue(trezorConfig?.appIcon, "");
   const manifest = {
     appName: getTrezorManifestValue(trezorConfig?.appName, DEFAULT_TREZOR_MANIFEST.appName),
     appUrl: getTrezorManifestValue(trezorConfig?.appUrl, getDefaultTrezorAppUrl()),
     email: getTrezorManifestValue(trezorConfig?.email, DEFAULT_TREZOR_MANIFEST.email),
-    ...(typeof appIcon === "string" && appIcon.trim() ? { appIcon } : {}),
+    ...(appIcon ? { appIcon } : {}),
   };
   const isLocalhost =
     typeof globalThis.location !== "undefined" && ["localhost", "127.0.0.1"].includes(globalThis.location.hostname);
