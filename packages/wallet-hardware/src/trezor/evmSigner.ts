@@ -102,7 +102,7 @@ export async function getEVMSigner({ chain, derivationPath, provider }: TrezorEV
       if (!result.success) {
         throw new SwapKitError({
           errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain: this.chain, error: result.payload.error },
+          info: { chain: this.chain, error: result.error.message },
         });
       }
 
@@ -158,17 +158,19 @@ export async function getEVMSigner({ chain, derivationPath, provider }: TrezorEV
         ...additionalFields,
       };
 
-      const { success, payload } = await TrezorConnect.ethereumSignTransaction({
+      const result = await TrezorConnect.ethereumSignTransaction({
         path: derivationPathToString(this.derivationPath),
         transaction: formattedTx,
       });
 
-      if (!success) {
+      if (!result.success) {
         throw new SwapKitError({
           errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { ...payload, chain: this.chain, derivationPath: this.derivationPath },
+          info: { ...result.error, chain: this.chain, derivationPath: this.derivationPath },
         });
       }
+
+      const { payload } = result;
 
       const serializedTx = payload.serializedTx
         ? payload.serializedTx.startsWith("0x")

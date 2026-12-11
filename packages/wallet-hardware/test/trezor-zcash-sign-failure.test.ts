@@ -12,7 +12,7 @@ import {
 } from "@swapkit/utxo-signer";
 
 const signTransaction = mock(() =>
-  Promise.resolve({ payload: { code: "Failure_DataError", message: "Not enough funds" }, success: false }),
+  Promise.resolve({ error: { code: "Failure_DataError", message: "Not enough funds" }, success: false }),
 );
 
 mock.module("@trezor/connect-web", () => ({

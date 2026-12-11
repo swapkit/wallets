@@ -18,10 +18,17 @@ import { type CardanoOutputFields, readCardanoBody } from "../helpers/cardano";
 type CardanoAddressParams = { address: string; path: string; stakingPath: string };
 export type TrezorConnectModule = typeof import("@trezor/connect-web");
 
-function getConnectParams({ CARDANO, PROTO }: TrezorConnectModule) {
+// Connect 10 only exports the protobuf enums as types, so their wire values live here
+const CARDANO_ADDRESS_TYPE_BASE = 0;
+const CARDANO_DERIVATION_TYPE_ICARUS = 1;
+const CARDANO_OUTPUT_FORMAT = { babbage: 1, legacy: 0 } as const;
+const CARDANO_SIGNING_MODE_ORDINARY = 0;
+const CARDANO_WITNESS_TYPE_SHELLEY = 1;
+
+function getConnectParams({ CARDANO }: TrezorConnectModule) {
   return {
     // Trezor Suite default, same as the SwapKit keystore
-    derivationType: PROTO.CardanoDerivationType.ICARUS,
+    derivationType: CARDANO_DERIVATION_TYPE_ICARUS,
     mainnet: { networkId: CARDANO.NETWORK_IDS.mainnet, protocolMagic: CARDANO.PROTOCOL_MAGICS.mainnet },
   };
 }
@@ -40,18 +47,11 @@ function signFailed(error: string) {
 async function toTrezorOutput(
   { address, amount, format, tokenGroups }: CardanoOutputFields,
   own: CardanoAddressParams,
-  proto: TrezorConnectModule["PROTO"],
 ): Promise<CardanoOutput> {
   const outputAddress = await getCardanoAddressFromBytes(address);
   const destination =
     outputAddress === own.address
-      ? {
-          addressParameters: {
-            addressType: proto.CardanoAddressType.BASE,
-            path: own.path,
-            stakingPath: own.stakingPath,
-          },
-        }
+      ? { addressParameters: { addressType: CARDANO_ADDRESS_TYPE_BASE, path: own.path, stakingPath: own.stakingPath } }
       : { address: outputAddress };
   const tokenBundle: CardanoAssetGroup[] | undefined = tokenGroups?.map(({ policyId, tokens }) => ({
     policyId: hex.encode(policyId),
@@ -61,10 +61,7 @@ async function toTrezorOutput(
   return {
     ...destination,
     amount,
-    format:
-      format === "legacy"
-        ? proto.CardanoTxOutputSerializationFormat.ARRAY_LEGACY
-        : proto.CardanoTxOutputSerializationFormat.MAP_BABBAGE,
+    format: format === "legacy" ? CARDANO_OUTPUT_FORMAT.legacy : CARDANO_OUTPUT_FORMAT.babbage,
     ...(tokenBundle === undefined ? {} : { tokenBundle }),
   };
 }
@@ -76,7 +73,6 @@ export async function toTrezorCardanoTransaction(
 ): Promise<CardanoSignTransaction> {
   const { body } = await decodeCardanoTransaction(txHex);
   const { derivationType, mainnet } = getConnectParams(connect);
-  const { PROTO: proto } = connect;
   const { auxiliaryDataHash, fee, inputs, outputs, tagCborSets, ttl, validityIntervalStart } = readCardanoBody(
     body,
     "Trezor",
@@ -89,8 +85,8 @@ export async function toTrezorCardanoTransaction(
     ...mainnet,
     derivationType,
     fee,
-    outputs: await Promise.all(outputs.map((output) => toTrezorOutput(output, own, proto))),
-    signingMode: proto.CardanoTxSigningMode.ORDINARY_TRANSACTION,
+    outputs: await Promise.all(outputs.map((output) => toTrezorOutput(output, own))),
+    signingMode: CARDANO_SIGNING_MODE_ORDINARY,
     ...(auxiliaryDataHash ? { auxiliaryData: { hash: hex.encode(auxiliaryDataHash) } } : {}),
     ...(ttl === undefined ? {} : { ttl }),
     ...(validityIntervalStart === undefined ? {} : { validityIntervalStart }),
@@ -101,14 +97,13 @@ export async function addTrezorWitnesses(
   txHex: string,
   { hash, witnesses }: Pick<CardanoSignedTxData, "hash" | "witnesses">,
   publicKey: string,
-  { PROTO: proto }: TrezorConnectModule,
 ) {
   const { bodyHash } = await decodeCardanoTransaction(txHex);
 
   if (hash.toLowerCase() !== bodyHash) throw signFailed("Trezor signed a different transaction body");
 
   const vkeyWitnesses = witnesses.map(({ pubKey, signature, type }) => {
-    if (type !== proto.CardanoTxWitnessType.SHELLEY_WITNESS || pubKey.toLowerCase() !== publicKey) {
+    if (type !== CARDANO_WITNESS_TYPE_SHELLEY || pubKey.toLowerCase() !== publicKey) {
       throw signFailed("Trezor returned a witness for an unexpected key");
     }
     return { publicKey: hex.decode(pubKey), signature: hex.decode(signature) };
@@ -144,7 +139,7 @@ export async function getCardanoSigner({
   if (!keysResult.success) {
     throw new SwapKitError({
       errorKey: "wallet_trezor_failed_to_get_address",
-      info: { chain: Chain.Cardano, derivationPath, error: keysResult.payload.error },
+      info: { chain: Chain.Cardano, derivationPath, error: keysResult.error.message },
     });
   }
 
@@ -161,9 +156,9 @@ export async function getCardanoSigner({
     const params = await toTrezorCardanoTransaction(txHex, { address, path, stakingPath }, connect);
     const result = await TrezorConnect.cardanoSignTransaction(params);
 
-    if (!result.success) throw signFailed(result.payload.error);
+    if (!result.success) throw signFailed(result.error.message);
 
-    return addTrezorWitnesses(txHex, result.payload, publicKey.toString("hex"), connect);
+    return addTrezorWitnesses(txHex, result.payload, publicKey.toString("hex"));
   }
 
   return { getAddress: () => address, publicKey, publicKeyHash, signTransaction };

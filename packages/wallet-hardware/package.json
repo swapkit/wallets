@@ -32,7 +32,7 @@
     "@ton-community/ton-ledger": "~7.3.0",
     "@ton/core": "~0.63.1",
     "@ton/ton": "~16.2.4",
-    "@trezor/connect-web": "~9.7.3",
+    "@trezor/connect-web": "~10.0.1",
     "bitcoinjs-lib": "~6.1.7",
     "ethers": "6.16.0",
     "ripple-binary-codec": "2.7.0",
@@ -69,7 +69,7 @@
     "@ton-community/ton-ledger": "7.3.0",
     "@ton/core": "0.63.1",
     "@ton/ton": "16.2.4",
-    "@trezor/connect-web": "9.7.3",
+    "@trezor/connect-web": "10.0.1",
     "bitcoinjs-lib": "6.1.7",
     "ethers": "6.16.0",
     "near-api-js": "7.5.3",
@@ -104,24 +104,13 @@
       "types": "./dist/types/trezor/index.d.ts"
     }
   },
-  "files": [
-    "dist/",
-    "src/"
-  ],
+  "files": ["dist/", "src/"],
   "homepage": "https://github.com/swapkit/wallets",
   "license": "SEE LICENSE IN LICENSE",
   "name": "@swapkit/wallet-hardware",
-  "peerDependencies": {
-    "near-api-js": "^7.5.3"
-  },
-  "peerDependenciesMeta": {
-    "near-api-js": {
-      "optional": true
-    }
-  },
-  "publishConfig": {
-    "access": "public"
-  },
+  "peerDependencies": { "near-api-js": "^7.5.3" },
+  "peerDependenciesMeta": { "near-api-js": { "optional": true } },
+  "publishConfig": { "access": "public" },
   "repository": {
     "directory": "packages/wallet-hardware",
     "type": "git",
