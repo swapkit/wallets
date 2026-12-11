@@ -24,7 +24,7 @@ export const getAddressByChain = (
   chain: EVMChain | Exclude<CosmosChain, typeof Chain.Noble> | typeof Chain.Near | typeof Chain.Tron,
   accounts: string[],
 ) => {
-  const account = accounts.find((account) => account.startsWith(chainToChainId(chain))) || "";
+  const account = accounts.find((account) => account.startsWith(`${chainToChainId(chain)}:`)) || "";
   const address = account?.split(":")?.[2];
 
   return address || "";

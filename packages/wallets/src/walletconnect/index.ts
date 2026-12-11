@@ -32,17 +32,17 @@ export interface Walletconnect {
 }
 
 const SIGNING_SUPPORT: ChainSigningSupport = {
-  [Chain.Arbitrum]: { direct: true },
-  [Chain.Aurora]: { direct: true },
-  [Chain.Avalanche]: { direct: true },
-  [Chain.Base]: { direct: true },
-  [Chain.Berachain]: { direct: true },
-  [Chain.BinanceSmartChain]: { direct: true },
-  [Chain.Ethereum]: { direct: true },
-  [Chain.Monad]: { direct: true },
-  [Chain.Optimism]: { direct: true },
-  [Chain.Polygon]: { direct: true },
-  [Chain.XLayer]: { direct: true },
+  [Chain.Arbitrum]: { direct: true, typedData: true },
+  [Chain.Aurora]: { direct: true, typedData: true },
+  [Chain.Avalanche]: { direct: true, typedData: true },
+  [Chain.Base]: { direct: true, typedData: true },
+  [Chain.Berachain]: { direct: true, typedData: true },
+  [Chain.BinanceSmartChain]: { direct: true, typedData: true },
+  [Chain.Ethereum]: { direct: true, typedData: true },
+  [Chain.Monad]: { direct: true, typedData: true },
+  [Chain.Optimism]: { direct: true, typedData: true },
+  [Chain.Polygon]: { direct: true, typedData: true },
+  [Chain.XLayer]: { direct: true, typedData: true },
   [Chain.Cosmos]: { direct: true },
   [Chain.Kujira]: { direct: true },
   [Chain.Maya]: { direct: true },
@@ -51,7 +51,21 @@ const SIGNING_SUPPORT: ChainSigningSupport = {
   [Chain.Tron]: { direct: true },
 };
 
-export function getSessionDirectSigningSupport(chain: Chain, session: SessionTypes.Struct | undefined): boolean {
+const REQUIRED_SESSION_METHODS: Record<"direct" | "typedData", Partial<Record<string, string[]>>> = {
+  direct: {
+    cosmos: [DEFAULT_COSMOS_METHODS.COSMOS_SIGN_AMINO, DEFAULT_COSMOS_METHODS.COSMOS_GET_ACCOUNTS],
+    eip155: [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION],
+    near: [DEFAULT_NEAR_METHODS.NEAR_SIGN_AND_SEND_TRANSACTION],
+    tron: [DEFAULT_TRON_METHODS.TRON_SIGN_TRANSACTION],
+  },
+  typedData: { eip155: [DEFAULT_EIP155_METHODS.ETH_SIGN_TYPED_DATA_V4] },
+};
+
+export function getSessionSigningSupport(
+  chain: Chain,
+  session: SessionTypes.Struct | undefined,
+  kind: "direct" | "typedData" = "direct",
+): boolean {
   if (!session) return false;
 
   const chainId = chainToChainId(chain);
@@ -64,23 +78,13 @@ export function getSessionDirectSigningSupport(chain: Chain, session: SessionTyp
   if (!accounts.some((account) => account.startsWith(`${chainId}:`))) return false;
 
   const methods = new Set([...(namespaceGrant?.methods ?? []), ...(chainGrant?.methods ?? [])]);
-  const requiredMethods = (() => {
-    switch (namespace) {
-      case "eip155":
-        return [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION];
-      case "cosmos":
-        return [DEFAULT_COSMOS_METHODS.COSMOS_SIGN_AMINO, DEFAULT_COSMOS_METHODS.COSMOS_GET_ACCOUNTS];
-      case "near":
-        return [DEFAULT_NEAR_METHODS.NEAR_SIGN_AND_SEND_TRANSACTION];
-      case "tron":
-        return [DEFAULT_TRON_METHODS.TRON_SIGN_TRANSACTION];
-      default:
-        return [];
-    }
-  })();
+  const requiredMethods = REQUIRED_SESSION_METHODS[kind][namespace] ?? [];
 
   return requiredMethods.length > 0 && requiredMethods.every((method) => methods.has(method));
 }
+
+export const getSessionDirectSigningSupport = (chain: Chain, session: SessionTypes.Struct | undefined) =>
+  getSessionSigningSupport(chain, session);
 
 export const walletconnectWallet = createWallet({
   connect: ({ addChain, supportedChains, walletType }) =>
@@ -113,8 +117,10 @@ export const walletconnectWallet = createWallet({
             disconnect: walletconnect.disconnect,
             signing: {
               ...SIGNING_SUPPORT[chain],
-              direct:
-                SIGNING_SUPPORT[chain]?.direct === true && getSessionDirectSigningSupport(chain, walletconnect.session),
+              direct: SIGNING_SUPPORT[chain]?.direct === true && getSessionSigningSupport(chain, walletconnect.session),
+              typedData:
+                SIGNING_SUPPORT[chain]?.typedData === true &&
+                getSessionSigningSupport(chain, walletconnect.session, "typedData"),
             },
             walletType: WalletOption.WALLETCONNECT,
           });
