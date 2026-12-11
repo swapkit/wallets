@@ -21,8 +21,10 @@ import {
   getUTXOAccountIndexFromPath,
   getUTXOAccountPath,
   getUtxoApi,
+  isSingleKeyBIP137Address,
   type UTXOToolboxes,
   type UTXOType,
+  verifyBitcoinSignedMessage,
 } from "@swapkit/toolboxes/utxo";
 import type { BTCNetwork, PCZT, Transaction, ZcashPSBT, ZcashTransaction } from "@swapkit/utxo-signer";
 import { createWallet, getWalletSupportedChains, type HardwareExtendedPublicKeyInfo } from "@swapkit/wallet-core";
@@ -120,7 +122,7 @@ async function initTrezorConnect() {
 
   await TrezorConnect.init({ coreMode, debug: trezorConfig?.debug as boolean | undefined, manifest });
 
-  return { coreMode, isLocalhost, TrezorConnect };
+  return TrezorConnect;
 }
 
 export function normalizeTrezorExtendedPublicKey(xpub: string, chain: UTXOChain) {
@@ -906,6 +908,38 @@ async function getTrezorWallet<T extends Chain>({
       const address = providedAddress ?? (await getAddress());
       const baseToolbox = getUtxoToolbox(chain, toolboxParams);
 
+      const signMessage = isSingleKeyBIP137Address(address, utxoChain)
+        ? async (message: string) => {
+            const TrezorConnect = (await import("@trezor/connect-web")).default;
+            const result = await TrezorConnect.signMessage({
+              coin,
+              ...TREZOR_KEEP_SESSION_PARAMS,
+              message,
+              path: derivationPathToString(derivationPath),
+            });
+
+            if (!result.success) {
+              throw new SwapKitError({
+                errorKey: "toolbox_utxo_message_signing_failed",
+                info: { chain, error: result.error.message || "Unknown error" },
+              });
+            }
+
+            const { payload } = result;
+
+            const signer = chain === Chain.BitcoinCash ? stripPrefix(payload.address) : payload.address;
+            const { signature } = payload;
+            if (signer !== address || !verifyBitcoinSignedMessage({ address, chain: utxoChain, message, signature })) {
+              throw new SwapKitError({
+                errorKey: "toolbox_utxo_message_signing_failed",
+                info: { address, chain, error: "Signature does not match the connected address", signer },
+              });
+            }
+
+            return signature;
+          }
+        : undefined;
+
       const signTransaction = async (tx: Transaction, inputs: UTXOType[], memo = "") => {
         await assertTransactionCarriesMemo(tx, memo, chain);
 
@@ -1449,6 +1483,8 @@ async function getTrezorWallet<T extends Chain>({
         getExtendedPublicKey,
         getExtendedPublicKeyInfo,
         signAndBroadcastTransaction,
+        signing: { message: !!signMessage },
+        signMessage,
         signTransaction: walletSignTransaction,
         signTransactionWithMultipleInputs,
         transfer: walletTransfer,
@@ -1470,7 +1506,7 @@ export async function getTrezorExtendedPublicKey(
     throw new SwapKitError({ errorKey: "wallet_chain_not_supported", info: { chain, wallet: WalletOption.TREZOR } });
   }
 
-  const { TrezorConnect } = await initTrezorConnect();
+  const TrezorConnect = await initTrezorConnect();
   const utxoChain = chain as UTXOChain;
   const resolvedDerivationPath = derivationPath ?? (NetworkDerivationPath[chain] as DerivationPathArray);
   const coin = chain.toLowerCase() as CoinSymbol;
@@ -1544,16 +1580,16 @@ export const trezorWallet = createWallet({
     [Chain.Base]: { direct: true, typedData: true },
     [Chain.Berachain]: { direct: true, typedData: true },
     [Chain.BinanceSmartChain]: { direct: true, typedData: true },
-    [Chain.Bitcoin]: { direct: true },
-    [Chain.BitcoinCash]: { direct: true },
+    [Chain.Bitcoin]: { direct: true, message: true },
+    [Chain.BitcoinCash]: { direct: true, message: true },
     [Chain.Cardano]: { direct: true },
-    [Chain.Dash]: { direct: true },
+    [Chain.Dash]: { direct: true, message: true },
     [Chain.Ethereum]: { direct: true, typedData: true },
     [Chain.Gnosis]: { direct: true, typedData: true },
-    [Chain.Dogecoin]: { direct: true },
+    [Chain.Dogecoin]: { direct: true, message: true },
     [Chain.Hype]: { direct: true },
     [Chain.Hyperevm]: { direct: true, typedData: true },
-    [Chain.Litecoin]: { direct: true },
+    [Chain.Litecoin]: { direct: true, message: true },
     [Chain.Monad]: { direct: true, typedData: true },
     [Chain.Optimism]: { direct: true, typedData: true },
     [Chain.Polygon]: { direct: true, typedData: true },
