@@ -1,5 +1,13 @@
 # @swapkit/ui
 
+## 0.31.1
+
+### Patch Changes
+
+- [#270](https://github.com/swapkit/wallets/pull/270) [`e8514b5`](https://github.com/swapkit/wallets/commit/e8514b5f80322814fa7ea24ba1fd21523f4c93c3) Thanks [@robottheory](https://github.com/robottheory)! - Tag Sentry errors from the npm build with the package version, as the CDN widget build already does.
+
+- [#267](https://github.com/swapkit/wallets/pull/267) [`e3bbd34`](https://github.com/swapkit/wallets/commit/e3bbd34b22573aabacac20cfd32369fe868e6568) Thanks [@robottheory](https://github.com/robottheory)! - `@swapkit/ui` is now released from the swapkit/wallets monorepo instead of swapkit/ui. The widget itself doesn't change.
+
 ## 0.31.0
 
 ### Minor Changes
