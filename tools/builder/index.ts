@@ -1,4 +1,5 @@
 import type { BuildArtifact, BuildConfig, BuildOutput } from "bun";
+import { buildDefines } from "./defines";
 import { writeThirdPartyNotices } from "./thirdPartyNotices";
 
 const isDebug = process.env.DEBUG === "true";
@@ -17,11 +18,13 @@ export async function buildPackage({
     exports,
     name: pkgName,
     peerDependencies = {},
+    version,
   } = (await Bun.file("package.json").json()) as {
     dependencies?: Record<string, string>;
     exports: Record<string, { bun: string }>;
     name: string;
     peerDependencies?: Record<string, string>;
+    version?: string;
   };
 
   const parsedEntrypoints = Object.entries(exports).map(([, { bun }]) => bun);
@@ -40,7 +43,7 @@ export async function buildPackage({
     : [];
 
   const buildOptions: BuildConfig = {
-    define: { "process.env.NODE_ENV": JSON.stringify(isDebug ? "development" : "production") },
+    define: buildDefines({ isDebug, version }),
     entrypoints,
     external: [...packageExternals, ...external],
     metafile: Boolean(bundlePackages),
