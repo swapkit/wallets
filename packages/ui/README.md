@@ -99,11 +99,11 @@ Status colours (`success`, `warning`, `error`, `info`) take a single value each:
 | `wallets` | `WalletConfig` | Restrict wallet options with an explicit list, `all`, `none`, include, or exclude. |
 | `chains` | `ChainConfig` | Restrict supported chains with an explicit list, `all`, include, or exclude. |
 | `theme` | `SwapKitThemeTokens` | Theme tokens for colors, radius, and font family. |
-| `config` | `object` | SDK wallet/provider credentials such as WalletConnect, Xaman, Radix, Trezor, Coinbase, Passkeys, and the Ledger Wallet Provider. |
+| `config` | `WidgetSdkConfig` | SDK wallet/provider credentials such as WalletConnect, Xaman, Radix, Trezor, Coinbase, Passkeys, and the Ledger Wallet Provider, plus the experimental Blockchair key and host and custom RPCs. |
 | `developMode` | `boolean` | Enables development behavior. Omit in production. |
 | `devApiUrl` | `string` | API URL used with `developMode`. |
 | `showExperimentalWallets` | `boolean` | Shows wallets and chains that are still experimental, without dev mode. Omit in production. |
-| `disableTelemetry` | `boolean` | Disables widget telemetry in React embeds. |
+| `disableTelemetry` | `boolean` | Disables widget telemetry (Sentry). Use `disable-telemetry` on the web component. |
 | `syncUrl` | `boolean` | Sync selected assets and amount to URL query params. |
 | `allowDerivationSelection` | `boolean` | Opt into derivation controls in the connect flows. Off by default. Keystore connects gain a wallet index per chain, named BIP standards on Bitcoin, Litecoin, Ethereum, BSC, and Avalanche, and a custom path on those chains plus Solana; Ledger and Trezor connects gain a standard picker on Bitcoin, Litecoin, Ethereum, BSC and Avalanche. |
 
@@ -132,6 +132,8 @@ The web component accepts kebab-case equivalents for browser embeds:
 ```
 
 Theme and config attributes are observed, so updating attributes at runtime re-renders the widget.
+
+Add `disable-telemetry` to stop the widget from sending error reports to SwapKit. Telemetry stays off for the rest of the page load even if the attribute is removed later.
 
 ## Slippage tolerance
 
@@ -168,6 +170,22 @@ Example React config:
   }}
 />
 ```
+
+### Blockchair and custom RPCs
+
+**Experimental.** `config` also takes a Blockchair API key (`apiKeys.blockchair`, used for UTXO balances, fees and broadcasts), a custom Blockchair host (`blockchairApiUrl`), a Blockfrost API key for Cardano (`apiKeys.blockfrost`, sent as `project_id` to your Cardano RPC or to the public Blockfrost endpoint), custom RPCs per chain (`rpcUrls`: one URL or a list) and Blockbook data providers for Bitcoin, Litecoin, Dogecoin and Dash (`utxoDataProviders`). Your RPCs are tried first, with the SDK's default RPCs kept as fallback. A chain with a Blockbook provider stops using Blockchair.
+
+These fields work with or without develop mode, and are read once, when the widget loads: changing them afterwards takes effect on the next page load. In Widget Studio, turn on Developer Mode to show the "API keys & RPCs" section, and press Apply there to reload with your changes.
+
+```html
+<swapkit-widget
+  widget-id="YOUR_WIDGET_ID"
+  widget-key="YOUR_WIDGET_KEY"
+  config='{"apiKeys":{"blockchair":"..."},"rpcUrls":{"ETH":"https://eth.example.com"},"utxoDataProviders":{"BTC":{"type":"blockbook","url":"https://btc.example.com"}}}'
+></swapkit-widget>
+```
+
+Everything in `config` is visible to anyone using your widget. Use a domain-restricted key, or point `blockchairApiUrl` and your RPCs at a proxy that adds the secret server-side.
 
 ### Ledger
 
@@ -211,6 +229,98 @@ The SDK needs WebHID or Web Bluetooth in the document. Desktop Firefox and
 Safari have neither, and a cross-origin iframe only gets them when the embedder
 grants `allow="hid; bluetooth"` — the widget explains this in the connect error
 when the SDK cannot start.
+
+## Wallet connection without the widget
+
+A page that needs wallet connection but no swap form can open `WalletConnectDialog` and call `useSwapKit` without rendering `SwapKitWidget`. Both rely on providers that the widget normally renders, so wrap the page in the same providers, in the same order:
+
+```tsx
+import { SKConfig } from "@swapkit/helpers";
+import {
+  ALL_WALLET_OPTIONS,
+  ModalSpawner,
+  showModal,
+  SwapKitConfigProvider,
+  SwapKitQueryClientProvider,
+  SwapKitThemeProvider,
+  SwapKitToaster,
+  SwapKitTooltipProvider,
+  useSwapKit,
+  WalletConnectDialog,
+} from "@swapkit/ui/react";
+import "@swapkit/ui/swapkit.css";
+import { type ReactNode, useEffect } from "react";
+
+SKConfig.setWidgetId("YOUR_WIDGET_ID");
+SKConfig.setWidgetKey("YOUR_WIDGET_KEY");
+
+const theme = { accent: "155 86% 62%", background: "220 18% 8%" };
+
+function SwapKitLoader() {
+  const { loadSwapKit } = useSwapKit();
+
+  useEffect(() => {
+    loadSwapKit({ walletOptions: ALL_WALLET_OPTIONS }).catch((error: unknown) => {
+      console.error("[SwapKit] Failed to load the SDK:", error);
+    });
+  }, [loadSwapKit]);
+
+  return null;
+}
+
+export function SwapKitProviders({ children }: { children: ReactNode }) {
+  return (
+    <SwapKitQueryClientProvider>
+      <SwapKitConfigProvider wallets="all">
+        <SwapKitThemeProvider theme={theme}>
+          <SwapKitTooltipProvider delayDuration={500}>
+            {children}
+            <SwapKitToaster position="bottom-right" />
+            <ModalSpawner />
+            <SwapKitLoader />
+          </SwapKitTooltipProvider>
+        </SwapKitThemeProvider>
+      </SwapKitConfigProvider>
+    </SwapKitQueryClientProvider>
+  );
+}
+
+export function ConnectWalletButton() {
+  const { isWalletConnected } = useSwapKit();
+
+  return (
+    <button disabled={isWalletConnected} onClick={() => void showModal(<WalletConnectDialog />)} type="button">
+      {isWalletConnected ? "Wallet connected" : "Connect wallet"}
+    </button>
+  );
+}
+
+export function App() {
+  return (
+    <SwapKitProviders>
+      <ConnectWalletButton />
+    </SwapKitProviders>
+  );
+}
+```
+
+| Provider | What it does |
+| --- | --- |
+| `SwapKitQueryClientProvider` | Holds the widget's query client and API config. Without it, `useSwapKit` and the dialog throw `useSwapKitQueryClient must be used inside <SwapKitWidget>`. |
+| `SwapKitConfigProvider` | Takes the widget's `wallets`, `chains`, `showExperimentalWallets` and `allowDerivationSelection` props and filters the dialog's wallet list with them. Outside it, the dialog lists every wallet, including ones that are experimental or missing their credentials. |
+| `SwapKitThemeProvider` | Takes the same tokens as the widget's `theme` prop and applies them to dialogs, tooltips and toasts. |
+| `SwapKitTooltipProvider` | Provides the dialog's tooltips. Without it, opening the dialog throws. |
+| `SwapKitToaster` | Shows the toasts that the dialog and `useSwapKit` send, such as connection errors. |
+| `ModalSpawner` | Renders the dialogs opened with `showModal`. |
+
+`SwapKitWidget` sets `SKConfig` from its auth and `config` props and calls `loadSwapKit` when it mounts. On a host page, do both yourself: set credentials with `SKConfig` from `@swapkit/helpers`, using the version `@swapkit/ui` depends on so the page has a single copy, then call `loadSwapKit` with the wallets to offer. A repeated call with the same config, such as a remount or a second StrictMode effect, returns the client already loaded, with its connected wallet, and calls made at the same time share one load. A call with a different config builds a new client and disconnects the wallet, so `useSwapKit` reports no wallet until one is connected again. The widget's URL sync adapter, error boundary and mode switcher are not needed for the dialog.
+
+Telemetry runs as it does in the widget: in production builds on non-local hosts, the first wallet connection attempt, failed API request or other reported error starts SwapKit's Sentry client. To opt out, as the widget's `disableTelemetry` prop does, call `disableTelemetry()` from `@swapkit/ui/react` before rendering the providers, for example next to the `SKConfig` calls. It turns telemetry off for the whole page until the page reloads.
+
+Limits:
+
+- One widget runtime per page. The connected wallet, the dialog queue and `SKConfig` are shared across the page, so render this provider tree or `SwapKitWidget`, not both. The widget mounts its own `ModalSpawner` and toaster, and every dialog and toast would appear twice.
+- Without `SwapKitThemeProvider`, dialogs, tooltips and toasts use the default theme from `swapkit.css`. The provider does not style the host page's own elements.
 
 ## Widget Studio controls
 

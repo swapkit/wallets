@@ -42,7 +42,7 @@ const SheetOverlay = ({
 SheetOverlay.displayName = SheetPrimitive.Overlay.displayName;
 
 const sheetVariants = cva(
-  "swapkit-ui-preflight sk-ui-fixed sk-ui-z-50 sk-ui-gap-4 sk-ui-bg-background sk-ui-p-4 sk-ui-shadow-none sm:sk-ui-p-6 sk-ui-transition sk-ui-ease-in-out data-[state=open]:sk-ui-animate-in data-[state=closed]:sk-ui-animate-out data-[state=closed]:sk-ui-duration-300 data-[state=open]:sk-ui-duration-500 sk-ui-border-border",
+  "swapkit-ui-preflight sk-ui-fixed sk-ui-z-50 sk-ui-gap-4 sk-ui-bg-background sk-ui-p-4 sk-ui-shadow-none sm:sk-ui-p-6 sk-ui-transition sk-ui-ease-in-out data-[state=open]:sk-ui-animate-in data-[state=closed]:sk-ui-animate-out data-[state=closed]:sk-ui-duration-300 data-[state=open]:sk-ui-duration-500 sk-ui-border-border focus:sk-ui-outline-none",
   {
     defaultVariants: { side: "right" },
     variants: {
@@ -60,12 +60,15 @@ const sheetVariants = cva(
 
 interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
-    VariantProps<typeof sheetVariants> {}
+    VariantProps<typeof sheetVariants> {
+  hideClose?: boolean;
+}
 
 const SheetContent = ({
   side = "right",
   className,
   children,
+  hideClose,
   ref,
   style,
   ...props
@@ -81,10 +84,12 @@ const SheetContent = ({
         style={{ ...themeStyle, ...style }}
         {...props}>
         {children}
-        <SheetPrimitive.Close className="sk-ui-absolute sk-ui-top-4 sk-ui-right-4 sk-ui-rounded-sm sk-ui-opacity-70 sk-ui-ring-offset-background sk-ui-transition-opacity hover:sk-ui-opacity-100 focus:sk-ui-outline-none focus:sk-ui-ring-2 focus:sk-ui-ring-ring focus:sk-ui-ring-offset-2 disabled:sk-ui-pointer-events-none data-[state=open]:sk-ui-bg-secondary">
-          <X className="sk-ui-h-4 sk-ui-w-4" />
-          <span className="sk-ui-sr-only">Close</span>
-        </SheetPrimitive.Close>
+        {!hideClose && (
+          <SheetPrimitive.Close className="sk-ui-absolute sk-ui-top-4 sk-ui-right-4 sk-ui-rounded-sm sk-ui-opacity-70 sk-ui-ring-offset-background sk-ui-transition-opacity hover:sk-ui-opacity-100 focus:sk-ui-outline-none focus:sk-ui-ring-2 focus:sk-ui-ring-ring focus:sk-ui-ring-offset-2 disabled:sk-ui-pointer-events-none data-[state=open]:sk-ui-bg-secondary">
+            <X className="sk-ui-h-4 sk-ui-w-4" />
+            <span className="sk-ui-sr-only">Close</span>
+          </SheetPrimitive.Close>
+        )}
       </SheetPrimitive.Content>
     </SheetPortal>
   );

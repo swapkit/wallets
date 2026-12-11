@@ -1,6 +1,12 @@
 import type { ChainId } from "@swapkit/helpers";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import {
+  type ActivityType,
+  DEFAULT_ACTIVITY_STATUSES,
+  DEFAULT_ACTIVITY_TYPES,
+} from "../lib/limit-orders/activity-filters";
+import type { FilterableLimitOrderStatus } from "../lib/limit-orders/status";
 
 const MAX_TRANSACTIONS = 50;
 const STORAGE_KEY = "swapkit-transaction-history";
@@ -32,6 +38,10 @@ export type TransactionRecord = {
 
 type TransactionHistoryStore = {
   transactions: TransactionRecord[];
+  activityTypes: ActivityType[];
+  activityStatuses: FilterableLimitOrderStatus[];
+  setActivityTypes: (types: ActivityType[]) => void;
+  setActivityStatuses: (statuses: FilterableLimitOrderStatus[]) => void;
   addTransaction: (tx: Omit<TransactionRecord, "id" | "timestamp">) => void;
   updateStatus: (id: string, status: TransactionStatus) => void;
   updateTransaction: (id: string, update: Partial<Omit<TransactionRecord, "id">>) => void;
@@ -42,6 +52,8 @@ type TransactionHistoryStore = {
 export const useTransactionHistoryStore = create<TransactionHistoryStore>()(
   persist(
     (set, get) => ({
+      activityStatuses: [...DEFAULT_ACTIVITY_STATUSES],
+      activityTypes: [...DEFAULT_ACTIVITY_TYPES],
       addTransaction: (tx) => {
         const newTransaction: TransactionRecord = { ...tx, id: `${tx.hash}-${tx.chainId}`, timestamp: Date.now() };
 
@@ -63,6 +75,8 @@ export const useTransactionHistoryStore = create<TransactionHistoryStore>()(
       getTransactions: () => {
         return get().transactions;
       },
+      setActivityStatuses: (activityStatuses) => set({ activityStatuses }),
+      setActivityTypes: (activityTypes) => set({ activityTypes }),
       transactions: [],
 
       updateStatus: (id, status) => {
@@ -81,9 +95,13 @@ export function useTransactionHistory() {
   const store = useTransactionHistoryStore();
 
   return {
+    activityStatuses: store.activityStatuses,
+    activityTypes: store.activityTypes,
     addTransaction: store.addTransaction,
     clearHistory: store.clearHistory,
     getTransactions: store.getTransactions,
+    setActivityStatuses: store.setActivityStatuses,
+    setActivityTypes: store.setActivityTypes,
     transactions: store.transactions,
     updateStatus: store.updateStatus,
     updateTransaction: store.updateTransaction,

@@ -24,6 +24,7 @@ export const UTXO_CHAINS: ReadonlyArray<Chain> = [
   Chain.Litecoin,
   Chain.Dash,
   Chain.Zcash,
+  Chain.Pearl,
 ];
 
 /** Keplr needs at least one of these enabled to function. */
@@ -68,10 +69,21 @@ export const CHAIN_CATALOG: ReadonlyArray<ChainCatalogEntry> = [
   { chain: Chain.Hyperevm, color: "#97fce4", name: "HyperEVM" },
   { chain: Chain.Hype, color: "#50d2c1", name: "Hyperliquid" },
   { chain: Chain.Arc, color: "#2775ca", name: "Arc" },
+  { chain: Chain.Quantus, color: "#5b5fc7", name: "Quantus" },
+  { chain: Chain.Aptos, color: "#06f7f7", name: "Aptos" },
+  { chain: Chain.Pearl, color: "#b9c4d0", name: "Pearl" },
 ];
 
 export function getChainName(chain: Chain) {
-  return CHAIN_CATALOG.find((entry) => entry.chain === chain)?.name ?? chain;
+  return CHAIN_CATALOG.find((entry) => entry.chain === chain)?.name ?? getChainConfig(chain)?.name ?? chain;
+}
+
+export function chainMatchesQuery(chain: Chain, query: string) {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  return [chain, getChainName(chain), getChainConfig(chain)?.name ?? ""].some((label) =>
+    label.toLowerCase().includes(q),
+  );
 }
 
 export const ALL_CONTROLLABLE_CHAINS: ReadonlyArray<Chain> = CHAIN_CATALOG.map((c) => c.chain);
@@ -93,6 +105,7 @@ export const CHAIN_PRESETS: ReadonlyArray<{ id: ChainPresetId; label: string; ch
  */
 export const WALLET_REQUIRED_CHAINS: ReadonlyMap<WalletOption, ReadonlyArray<Chain>> = new Map([
   [WalletOption.XAMAN, [Chain.Ripple]],
+  [WalletOption.PETRA, [Chain.Aptos]],
   [WalletOption.RADIX_WALLET, [Chain.Radix]],
   [WalletOption.TRONLINK, [Chain.Tron]],
   [WalletOption.KEPLR, COSMOS_CHAINS],

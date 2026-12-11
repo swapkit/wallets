@@ -1,6 +1,6 @@
 "use client";
 
-import { Chain, getChainConfig } from "@swapkit/helpers";
+import { Chain } from "@swapkit/helpers";
 import { ChevronDownIcon, ListFilterIcon, Loader2Icon, SearchIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createStore, type StoreApi, useStore } from "zustand";
@@ -10,6 +10,7 @@ import { useMediaQuery } from "../../hooks/use-media-query";
 import { showModal, useModal } from "../../hooks/use-modal";
 import { useSwapTo } from "../../hooks/use-swap-to";
 import { useTokenPrices } from "../../hooks/use-token-prices";
+import { getChainName } from "../../lib/chain-catalog";
 import { useWalletsConfig } from "../../swapkit-config-context";
 import { ChainIcon } from "../simple/chain-icon";
 import { Button } from "../ui/button";
@@ -17,13 +18,14 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { ChainFilterPopover } from "./chain-filter-popover";
 import { ChainFilterSheet } from "./chain-filter-sheet";
-import { SwapAssetItem } from "./swap-asset-item";
+import { SwapAssetItem, SwapAssetPlaceholder } from "./swap-asset-item";
 
 // Quick-filter pills shown under the search bar. First-class chains most users swap to/from.
 const POPULAR_CHAIN_PILLS = [Chain.Bitcoin, Chain.Ethereum, Chain.Solana, Chain.Tron, Chain.Base] as const;
 
 export type AssetPickerFilter = {
   assets: { identifier: string }[] | null;
+  chains?: Chain[];
   emptyState?: { body: string; title: string };
 };
 
@@ -94,7 +96,7 @@ export const SwapAssetSelect = memo(function SwapAssetSelect({
       onClick={handleSelectAssetClick}
       type="button"
       variant="unstyled">
-      <SwapAssetItem asset={selectedAsset} />
+      {selectedAsset ? <SwapAssetItem asset={selectedAsset} /> : <SwapAssetPlaceholder />}
     </Button>
   );
 });
@@ -118,8 +120,17 @@ export function SwapAssetSelectTokenDialog({
   });
   const { pricesByTokenId } = useTokenPrices();
   const { effectiveChains, isChainAllowed } = useWalletsConfig();
+  const filterChains = assetFilter?.chains;
 
-  const popularChainPills = useMemo(() => POPULAR_CHAIN_PILLS.filter(isChainAllowed), [isChainAllowed]);
+  const pickerChains = useMemo(
+    () => (filterChains ? effectiveChains.filter((chain) => filterChains.includes(chain)) : effectiveChains),
+    [effectiveChains, filterChains],
+  );
+  const popularChainPills = useMemo(
+    () =>
+      POPULAR_CHAIN_PILLS.filter((chain) => isChainAllowed(chain) && (!filterChains || filterChains.includes(chain))),
+    [isChainAllowed, filterChains],
+  );
 
   const [selectedNetworks, setSelectedNetworks] = useState<Chain[]>([]);
   const [chainFilterOpen, setChainFilterOpen] = useState(false);
@@ -201,7 +212,7 @@ export function SwapAssetSelectTokenDialog({
             </Button>
             {isMobileChainFilter ? (
               <ChainFilterSheet
-                allChains={effectiveChains}
+                allChains={pickerChains}
                 onChange={setSelectedNetworks}
                 onOpenChange={setChainFilterOpen}
                 open={chainFilterOpen}
@@ -210,7 +221,7 @@ export function SwapAssetSelectTokenDialog({
             ) : (
               chainFilterOpen && (
                 <ChainFilterPopover
-                  allChains={effectiveChains}
+                  allChains={pickerChains}
                   onChange={setSelectedNetworks}
                   onClose={() => setChainFilterOpen(false)}
                   selected={selectedNetworks}
@@ -224,7 +235,6 @@ export function SwapAssetSelectTokenDialog({
         {/* Popular chain pills — quick toggles */}
         <div className="sk-ui-flex sk-ui-flex-wrap sk-ui-gap-1.5">
           {popularChainPills.map((chain) => {
-            const cfg = getChainConfig(chain);
             const isOn = selectedNetworks.includes(chain);
             return (
               <button
@@ -243,7 +253,7 @@ export function SwapAssetSelectTokenDialog({
                 }}
                 type="button">
                 <ChainIcon chain={chain} className="sk-ui-block sk-ui-size-3 sk-ui-shrink-0" />
-                {cfg?.name ?? chain}
+                {getChainName(chain)}
               </button>
             );
           })}

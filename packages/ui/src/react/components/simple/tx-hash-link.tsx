@@ -4,7 +4,7 @@ import { type Chain, getExplorerTxUrl } from "@swapkit/helpers";
 import { ExternalLinkIcon } from "lucide-react";
 import { truncateMiddle } from "../../lib/truncate";
 
-function getSafeExplorerTxUrl(chain: Chain | undefined, txHash: string) {
+export function getSafeExplorerTxUrl(chain: Chain | undefined, txHash: string) {
   if (!chain) return undefined;
   try {
     return getExplorerTxUrl({ chain, txHash }) || undefined;
@@ -13,8 +13,15 @@ function getSafeExplorerTxUrl(chain: Chain | undefined, txHash: string) {
   }
 }
 
-export function TxHashLink({ chain, txHash }: { chain: Chain | undefined; txHash: string }) {
-  const explorerUrl = getSafeExplorerTxUrl(chain, txHash);
+export function TxHashLink({
+  chain,
+  txHash,
+  explorerUrl = getSafeExplorerTxUrl(chain, txHash),
+}: {
+  chain: Chain | undefined;
+  txHash: string;
+  explorerUrl?: string;
+}) {
   const label = truncateMiddle(txHash);
 
   if (!explorerUrl) {

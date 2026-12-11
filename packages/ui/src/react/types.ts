@@ -4,11 +4,16 @@ import type {
   ChainWallet,
   EIP6963ProviderInfo,
   LocalModeConfig,
+  SKConfigState,
+  UTXOChain,
   WalletOption,
 } from "@swapkit/helpers";
 import type { KeystoreDerivationPathMapOrIndex } from "@swapkit/wallet-keystore";
 import type { GetExtendedPublicKey } from "@swapkit/wallets";
+import type { CardanoWalletInfo } from "@swapkit/wallets/cardano";
 import type { SwapKitClient } from "../swapkit-types";
+import type { LedgerWalletProviderConfig } from "./lib/ledger-wallet-provider";
+import type { BlockbookChain, STUDIO_API_KEYS } from "./lib/widget-sdk-config";
 
 export type KeystoreDerivation = KeystoreDerivationPathMapOrIndex;
 
@@ -18,18 +23,24 @@ export type KeystoreFile = {
   chains: Chain[];
 };
 
+/** What the widget shows for a wallet found in the page instead of picked from its own list */
+export type DiscoveredWalletInfo = Pick<EIP6963ProviderInfo, "icon" | "name">;
+
 export interface SwapKitState {
   swapKit: SwapKitClient | null;
   walletType: WalletOption | null;
   isWalletConnected: boolean;
   isConnectingWallet: boolean;
   eip6963WalletInfo: EIP6963ProviderInfo | null;
+  cardanoWalletInfo: CardanoWalletInfo | null;
 
   setSwapKit: (swapKit: SwapKitClient | null) => void;
+  /** A wallet info left out keeps its stored value; pass null to clear it */
   setWalletState: (state: {
     connected: boolean;
     type: WalletOption | null;
     eip6963Info?: EIP6963ProviderInfo | null;
+    cardanoWalletInfo?: CardanoWalletInfo | null;
   }) => void;
   setIsConnectingWallet: (isConnectingWallet: boolean) => void;
 }
@@ -105,7 +116,10 @@ export type ControlsStoreFieldValues = {
   // SDK-level wallet/integration credentials. Shape mirrors @swapkit/helpers'
   // SKConfigState 1:1 so the apply-effect is a straight `SKConfig.set({ apiKeys, integrations })`.
   // Persisted alongside the rest of the form via the same `formValues` localStorage entry.
-  apiKeys: { walletConnectProjectId: string; xaman: string; passkeys: string; keepKey: string };
+  apiKeys: Record<(typeof STUDIO_API_KEYS)[number], string>;
+  blockchairApiUrl: string;
+  rpcUrls: Partial<Record<Chain, string>>;
+  utxoDataProviders: Partial<Record<BlockbookChain, string>>;
   integrations: {
     coinbase: { appName: string; appLogoUrl: string };
     trezor: { email: string; appUrl: string };
@@ -152,7 +166,7 @@ export type WalletDescriptor = {
   /** Unique identifier - WalletOption enum value OR "eip6963:{uuid}" */
   id: string;
   /** Discriminator for wallet type */
-  type: "static" | "eip6963";
+  type: "static" | "eip6963" | "cip30";
   /** Display name shown in UI */
   displayName: string;
   /** Icon URL or data URI */
@@ -167,6 +181,8 @@ export type WalletDescriptor = {
   eip6963Provider?: any;
   /** Original EIP-6963 info (only present when type === 'eip6963') */
   eip6963Info?: EIP6963ProviderInfo;
+  /** Cardano wallet found in the page (only present when type === 'cip30') */
+  cardanoWallet?: CardanoWalletInfo;
 };
 
 /**
@@ -188,4 +204,18 @@ export type WalletConfig = WalletOption[] | "all" | "none" | { include: WalletOp
  */
 export type ChainConfig = Chain[] | "all" | { include: Chain[] } | { exclude: Chain[] };
 
-export type WidgetMode = "swap" | "limit";
+export type WidgetRpcUrls = { [C in keyof NonNullable<SKConfigState["rpcUrls"]>]?: string | string[] };
+
+export type BlockbookProviderConfig = { type: "blockbook"; url: string };
+
+export type WidgetUtxoDataProviders = Partial<Record<UTXOChain, BlockbookProviderConfig>>;
+
+export type WidgetSdkConfig = Pick<SKConfigState, "apiKeys" | "blockchairApiUrl"> & {
+  integrations?: SKConfigState["integrations"] & { ledgerWalletProvider?: LedgerWalletProviderConfig };
+  rpcUrls?: WidgetRpcUrls;
+  utxoDataProviders?: WidgetUtxoDataProviders;
+};
+
+export type WidgetPanelMode = "swap" | "limit";
+export type WidgetFeatureMode = "wallet";
+export type WidgetMode = WidgetPanelMode | WidgetFeatureMode;

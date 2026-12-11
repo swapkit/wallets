@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import "./setup-dom";
 
-import { WalletOption } from "@swapkit/helpers";
+import { SKConfig, WalletOption } from "@swapkit/helpers";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { SwapKitConfigProvider, useWalletsConfig } from "../swapkit-config-context";
@@ -28,6 +28,9 @@ function readWalletsConfig(showExperimentalWallets?: boolean) {
 
 describe("SwapKitConfigProvider experimental wallets", () => {
   test("hides experimental wallets unless the integrator opts in", () => {
+    SKConfig.set({ integrations: { ledgerWalletProvider: { dAppIdentifier: "test-dapp" } } } as Parameters<
+      typeof SKConfig.set
+    >[0]);
     expect(readWalletsConfig().isWalletAllowed(WalletOption.LEDGER_WALLET_PROVIDER)).toBe(false);
 
     const optedIn = readWalletsConfig(true);

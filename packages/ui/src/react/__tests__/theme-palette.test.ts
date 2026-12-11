@@ -23,6 +23,7 @@ const WHITE_BLACK_ALLOWED: Record<string, string> = {
   "components/ui/radius-field.tsx": "Studio only, always dark",
   "components/ui/snippet-generator.tsx": "Studio only, always dark",
   "components/ui/toggle-field.tsx": "Studio only, always dark",
+  "modes/wallet/components/receive-view.tsx": "QR code needs a white background to scan",
 };
 const STUDIO_DIR = "controls/";
 

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
 import "../../__tests__/setup-dom";
 
-import { SKConfig } from "@swapkit/helpers";
+import { Chain, getChainConfig, SKConfig, swapKitConfigStore } from "@swapkit/helpers";
 import type React from "react";
 import { act, StrictMode, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -37,7 +37,7 @@ function Widget(props: WidgetSKConfigInput) {
 }
 
 function render(element: React.ReactElement) {
-  act(() => root.render(element));
+  void act(() => root.render(element));
 }
 
 beforeEach(() => {
@@ -51,7 +51,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  act(() => root.unmount());
+  void act(() => root.unmount());
   container.remove();
 });
 
@@ -98,5 +98,34 @@ describe("useApplyWidgetSKConfig", () => {
     render(<Widget />);
 
     expect(readSeen()).toMatchObject({ apiKey: "", widgetId: "" });
+  });
+
+  describe("Blockchair settings and RPCs", () => {
+    const ethDefaults = getChainConfig(Chain.Ethereum).rpcUrls;
+    const config = {
+      apiKeys: { blockchair: "bc-1", walletConnectProjectId: "wc-1" },
+      blockchairApiUrl: "https://proxy.example",
+      rpcUrls: { [Chain.Ethereum]: "https://a.example" },
+    };
+
+    afterEach(() => {
+      SKConfig.set({
+        apiKeys: { blockchair: "", walletConnectProjectId: "" },
+        rpcUrls: { [Chain.Ethereum]: ethDefaults },
+      });
+      swapKitConfigStore.setState({ blockchairApiUrl: "" });
+    });
+
+    test("are applied once at mount without develop mode, while wallet keys keep following the config", () => {
+      render(<Widget config={config} />);
+      expect(SKConfig.get("apiKeys").blockchair).toBe("bc-1");
+      expect(SKConfig.get("blockchairApiUrl")).toBe("https://proxy.example");
+      expect(SKConfig.get("rpcUrls")[Chain.Ethereum]).toEqual(["https://a.example", ...ethDefaults]);
+
+      render(<Widget config={{ apiKeys: { blockchair: "bc-2", walletConnectProjectId: "wc-2" }, rpcUrls: {} }} />);
+      expect(SKConfig.get("apiKeys").blockchair).toBe("bc-1");
+      expect(SKConfig.get("rpcUrls")[Chain.Ethereum]).toEqual(["https://a.example", ...ethDefaults]);
+      expect(SKConfig.get("apiKeys").walletConnectProjectId).toBe("wc-2");
+    });
   });
 });

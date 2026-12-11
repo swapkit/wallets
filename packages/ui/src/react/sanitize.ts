@@ -24,7 +24,44 @@ function isSeedPhraseCandidate(matched: string) {
   return matched.split(/\s+/).every((word) => word.length >= 3 && word.length <= BIP39_MAX_WORD_LENGTH);
 }
 
+const URL_PATTERN = /(?:https?|wss?):\/\/\S*/gi;
+
+function reduceUrl(raw: string) {
+  try {
+    const url = new URL(raw);
+    const dropped = url.username || url.password || url.pathname.replace(/\/+$/, "") || url.search || url.hash;
+    return dropped ? `${url.origin}/[REDACTED]` : url.origin;
+  } catch {
+    return "[REDACTED]";
+  }
+}
+
+const ADDRESS_KEYS = ["address", "sender", "recipient", "from", "to", "owner", "account", "destination"];
+const ADDRESS_KEY_SET = new Set(ADDRESS_KEYS);
+const ADDRESS_KEY_PATTERN = ADDRESS_KEYS.join("|");
+const JSON_ADDRESS_PATTERN = new RegExp(`("(?:${ADDRESS_KEY_PATTERN})"\\s*:\\s*)"[^"]*"`, "gi");
+const ETHERS_ADDRESS_PATTERN = new RegExp(`(argument="(?:${ADDRESS_KEY_PATTERN})", value=)"[^"]*"`, "gi");
+const TEXT_ADDRESS_PATTERN = new RegExp(`\\b((?:${ADDRESS_KEY_PATTERN}):?\\s+)[A-Za-z0-9:]{25,}`, "gi");
+const ADDRESS_MARKER = "[ADDRESS]";
+
+function isAddressKey(key: string) {
+  const normalized = key.toLowerCase().replace(/[_-]/g, "");
+  return normalized.includes("address") || ADDRESS_KEY_SET.has(normalized);
+}
+
+// Wallet addresses identify users, so only the field that held one is kept
+function scrubAddresses(value: string) {
+  return value
+    .replace(JSON_ADDRESS_PATTERN, `$1"${ADDRESS_MARKER}"`)
+    .replace(ETHERS_ADDRESS_PATTERN, `$1"${ADDRESS_MARKER}"`)
+    .replace(TEXT_ADDRESS_PATTERN, `$1${ADDRESS_MARKER}`);
+}
+
 function scrubString(value: string) {
+  return scrubAddresses(scrubSecrets(value)).replace(URL_PATTERN, reduceUrl);
+}
+
+function scrubSecrets(value: string) {
   if (HEX_64_PATTERN.test(value)) {
     return value.replace(/(?:0x)?[a-fA-F0-9]{64}/g, "[REDACTED]");
   }
@@ -53,7 +90,9 @@ function scrubRecord(record: Record<string, unknown>, stripSensitiveKeys: boolea
       continue;
     }
 
-    if (typeof value === "string") {
+    if (typeof value === "string" && isAddressKey(key)) {
+      result[key] = ADDRESS_MARKER;
+    } else if (typeof value === "string") {
       result[key] = SAFE_HEX_FIELDS.has(key) ? value : scrubString(value);
     } else if (Array.isArray(value)) {
       result[key] = scrubArray(value, stripSensitiveKeys);
@@ -69,7 +108,7 @@ function scrubRecord(record: Record<string, unknown>, stripSensitiveKeys: boolea
 
 export function sanitizeEvent<
   T extends {
-    breadcrumbs?: Array<{ data?: Record<string, unknown> }>;
+    breadcrumbs?: Array<{ data?: Record<string, unknown>; message?: string }>;
     contexts?: Record<string, Record<string, unknown> | undefined>;
     exception?: { values?: Array<{ value?: string }> };
     extra?: Record<string, unknown>;
@@ -107,6 +146,7 @@ export function sanitizeEvent<
 
   if (event.breadcrumbs) {
     for (const breadcrumb of event.breadcrumbs) {
+      breadcrumb.message &&= scrubString(breadcrumb.message);
       if (breadcrumb.data && typeof breadcrumb.data === "object") {
         breadcrumb.data = scrubRecord(breadcrumb.data as Record<string, unknown>, true);
       }

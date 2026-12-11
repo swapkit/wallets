@@ -26,6 +26,8 @@ import { showModal } from "../../hooks/use-modal";
 import { useSwapQuote } from "../../hooks/use-swap-quote";
 import { useSwapTo } from "../../hooks/use-swap-to";
 import { useTokenPrices, useTokenPricesQuery } from "../../hooks/use-token-prices";
+import { toPlainAmount } from "../../lib/amount-input";
+import { getErrorKey } from "../../lib/api-errors";
 import { getAssetChain } from "../../lib/asset-chain";
 import { exceedsBalance, findBalance } from "../../lib/balance";
 import { EVM_CHAINS } from "../../lib/chain-catalog";
@@ -111,7 +113,8 @@ export function SwapPanel({
     [inputAsset, inputAssetBalance, isWalletConnected],
   );
   // Max stays active only while the field still holds the full balance.
-  const isSweep = isMaxAmount && !!maxAmountOption?.enableSweep && amount === maxAmountOption.amount;
+  const isMaxActive = isMaxAmount && amount === maxAmountOption?.amount;
+  const isSweep = isMaxActive && !!maxAmountOption?.enableSweep;
 
   const { fetchSwapQuote, isFetchingQuote, selectedRoute, setSelectedRouteIndex, routes, reset } = useSwapQuote({
     amount,
@@ -407,6 +410,13 @@ export function SwapPanel({
         return;
       }
 
+      if (getErrorKey(error) === "insufficientBalance") {
+        toast.error("Your balance isn't enough for this swap and its network fees.", {
+          toasterId: SWAPKIT_WIDGET_TOASTER_ID,
+        });
+        return;
+      }
+
       console.error("Swap process failed:", error);
       if (!isErrorCaptured(error)) {
         captureWidgetError(error, {
@@ -523,7 +533,7 @@ export function SwapPanel({
         onFlip={() => {
           setInputAsset(outputAsset);
           setOutputAsset(inputAsset);
-          handleAmountChange(selectedRoute?.expectedBuyAmount?.toString() ?? "");
+          handleAmountChange(toPlainAmount(selectedRoute?.expectedBuyAmount));
           reset();
         }}
         top={
@@ -531,6 +541,7 @@ export function SwapPanel({
             amount={amount}
             balance={inputAssetBalance}
             formattedAmountUSD={selectedRoute?.formattedInputAssetPriceUSD}
+            isMaxAmount={isMaxActive}
             isSwapping={isSwapping}
             label="Pay"
             onMaxClick={maxAmountOption ? handleMaxClick : undefined}

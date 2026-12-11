@@ -16,6 +16,7 @@ import {
   WalletOption,
 } from "@swapkit/helpers";
 import type { GetExtendedPublicKey, SKWallets } from "@swapkit/wallets";
+import type { CardanoWalletInfo } from "@swapkit/wallets/cardano";
 import { useCallback, useMemo } from "react";
 import type { LoadedWallet, LoadedWallets, LoadedWalletsCache, SwapKitClient } from "../swapkit-types";
 import { createSwapKitStore } from "./create-swapkit-store";
@@ -23,11 +24,16 @@ import { useTokenPriceActions } from "./hooks/use-token-prices";
 import { isAssetIdentifierAlias } from "./lib/asset-aliases";
 import { buildConnectedWallets, type ConnectedWallet, connectedWalletsKey } from "./lib/connected-wallets";
 import { keystoreDerivationState, walletDerivationState } from "./lib/derivation-presets";
+import {
+  chainsLeavingKeystore,
+  type KeystoreDerivationSwitch,
+  keystoreChainSwitch,
+} from "./lib/keystore-derivation-switch";
 import { connectWithLedgerWalletProvider } from "./lib/ledger-wallet-provider";
 import { getTonConnectUiOptions } from "./lib/tonconnect-ui";
 import { MINIMAL_TOKENS } from "./minimal-tokens";
 import { addSentryBreadcrumb, captureWidgetError, setSentryContext } from "./sentry";
-import type { BalanceDetails, KeystoreDerivation, KeystoreFile } from "./types";
+import type { BalanceDetails, KeystoreDerivation, KeystoreFile, SwapKitState } from "./types";
 
 // Pre-ordered by real-world importance (most used chains first)
 export const API_SUPPORTED_CHAINS = [
@@ -66,6 +72,9 @@ export const API_SUPPORTED_CHAINS = [
   Chain.Starknet,
   Chain.Stellar,
   Chain.Aleo,
+  Chain.Quantus,
+  Chain.Aptos,
+  Chain.Pearl,
 ] as const;
 
 export const GAS_ASSET_IDS = API_SUPPORTED_CHAINS.slice(0, 10).flatMap((chain) => {
@@ -184,10 +193,13 @@ export function loadFullTokenLists() {
   return fullTokensLoadingPromise;
 }
 
+type SwapKitClientLoad = { key: string; client: Promise<SwapKitClient> };
+
 type SwapKitGlobals = {
   __swapkit_store__?: ReturnType<typeof createSwapKitStore>;
   __swapkit_wallets_cache__?: LoadedWalletsCache;
   __swapkit_config__?: typeof SKConfig;
+  __swapkit_client__?: SwapKitClientLoad;
 };
 
 const swapKitGlobals = globalThis as unknown as SwapKitGlobals;
@@ -198,6 +210,67 @@ swapKitGlobals.__swapkit_config__ = swapKitGlobals.__swapkit_config__ || SKConfi
 
 export const useSwapKitStore = swapKitGlobals.__swapkit_store__;
 const loadedWalletsCache = swapKitGlobals.__swapkit_wallets_cache__;
+
+let functionCount = 0;
+const functionTokens = new WeakMap<object, number>();
+
+// `JSON.stringify` drops functions, so each one stands in as a token that stays the same for the same function.
+function functionToken(fn: object) {
+  const known = functionTokens.get(fn);
+  if (known !== undefined) return known;
+  functionCount += 1;
+  functionTokens.set(fn, functionCount);
+  return functionCount;
+}
+
+// A client holds the wallets connected through it, so the same config and wallet modules keep it.
+// `SKConfig.set` appends `chains` and `wallets`, so a repeated config only adds duplicates to them.
+// A function in the config, such as a UTXO data provider's method, is part of it: another function is another config.
+function clientKey() {
+  const { chains, wallets, ...skConfig } = SKConfig.getState();
+  return JSON.stringify(
+    [skConfig, [...new Set(chains)], [...new Set(wallets)], Object.keys(loadedWalletsCache).sort()],
+    (_, value) => (typeof value === "function" ? `function#${functionToken(value)}` : value),
+  );
+}
+
+async function createClient() {
+  const walletsMap = new Map<string, unknown>();
+  for (const wallet of Object.values(loadedWalletsCache)) {
+    if (!wallet || typeof wallet !== "object") continue;
+    for (const [key, value] of Object.entries(wallet)) {
+      walletsMap.set(key, value);
+    }
+  }
+  const wallets = Object.fromEntries(walletsMap) as LoadedWallets;
+
+  const [{ SwapKit }, { loadDefaultPlugins }] = await Promise.all([
+    import("@swapkit/core"),
+    import("@swapkit/plugins"),
+  ]);
+  const plugins = await loadDefaultPlugins();
+
+  return SwapKit<typeof plugins, LoadedWallets>({ plugins, wallets });
+}
+
+// A config change can replace the client while a connection waits on the user or the network
+function isCurrentClient(swapKit: SwapKitClient | null) {
+  return useSwapKitStore.getState().swapKit === swapKit;
+}
+
+function assertClientIsCurrent(swapKit: SwapKitClient) {
+  if (isCurrentClient(swapKit)) return;
+  throw new Error("SwapKit SDK reloaded while connecting — please connect again");
+}
+
+// A replaced client's connection can still end, but the connection state is its replacement's by then
+function setConnecting(swapKit: SwapKitClient | null, isConnecting: boolean) {
+  if (isCurrentClient(swapKit)) useSwapKitStore.getState().setIsConnectingWallet(isConnecting);
+}
+
+function setWalletStateOf(swapKit: SwapKitClient | null, state: Parameters<SwapKitState["setWalletState"]>[0]) {
+  if (isCurrentClient(swapKit)) useSwapKitStore.getState().setWalletState(state);
+}
 
 /**
  * Extract chains that support direct signing from a loaded wallet module.
@@ -277,10 +350,12 @@ export function scheduleBackgroundTokenLoad() {
 
 type UseSwapKitReturn = {
   swapKit: SwapKitClient | null;
+  /** Keeps the current client while `SKConfig` and the loaded wallets are unchanged; a new client starts disconnected */
   loadSwapKit: (params: { walletOptions: WalletOption[]; config?: SKConfigState }) => Promise<SwapKitClient>;
   balancesByChain: Map<Chain, BalanceDetails[]>;
   connectedWallets: Map<Chain, ConnectedWallet>;
   eip6963WalletInfo: EIP6963ProviderInfo | null;
+  cardanoWalletInfo: CardanoWalletInfo | null;
   isWalletConnected: boolean;
   isConnectingWallet: boolean;
   isRefreshingBalances: boolean;
@@ -288,19 +363,32 @@ type UseSwapKitReturn = {
   derivationPaths: Partial<Record<Chain, string>>;
   forcedScriptTypes: Partial<Record<Chain, UTXOScriptType>>;
   checkIfChainConnected: (chain: Chain) => boolean;
+  canSwitchKeystoreDerivation: (chain: Chain) => boolean;
+  switchKeystoreDerivation: (params: KeystoreDerivationSwitch & { password: string }) => Promise<{ address: string }>;
+  switchDeviceDerivation: (params: {
+    chain: Chain;
+    derivationPath: DerivationPathArray;
+  }) => Promise<{ address: string }>;
   connectKeystore: (keystoreFile: KeystoreFile, password: string, derivation?: KeystoreDerivation) => Promise<void>;
-  connectWallet: (
-    option: WalletOption,
-    chains: Chain[],
-    eip6963Provider?: Eip1193Provider,
-    eip6963Info?: EIP6963ProviderInfo,
-    derivationPath?: DerivationPathArray,
-    connectOptions?: HardwareConnectOptions,
-  ) => Promise<void>;
+  connectWallet: (option: WalletOption, chains: Chain[], options?: ConnectWalletOptions) => Promise<void>;
   disconnectWallet: () => void;
   getWalletExtendedPublicKey: (option: WalletOption) => GetExtendedPublicKey | undefined;
   refreshBalances: () => Promise<void>;
 };
+
+export type ConnectWalletOptions = {
+  eip6963Provider?: Eip1193Provider;
+  eip6963Info?: EIP6963ProviderInfo;
+  derivationPath?: DerivationPathArray;
+  connectOptions?: HardwareConnectOptions;
+  cardanoWallet?: CardanoWalletInfo;
+};
+
+function connectCardanoWallet(swapKit: SwapKitClient, chains: Chain[], wallet?: CardanoWalletInfo) {
+  if (!swapKit.connectCardano) throw new Error("Cardano wallets are not available");
+  if (!wallet) throw new Error("Pick a Cardano wallet to connect");
+  return swapKit.connectCardano(chains, wallet.key);
+}
 
 export const useSwapKit = (): UseSwapKitReturn => {
   const {
@@ -311,9 +399,9 @@ export const useSwapKit = (): UseSwapKitReturn => {
     walletRefreshKey,
     isRefreshingBalances,
     eip6963WalletInfo,
+    cardanoWalletInfo,
     setSwapKit,
     setWalletState,
-    setIsConnectingWallet,
     setInitialized,
     setIsRefreshingBalances,
     setBalanceRefreshError,
@@ -323,7 +411,10 @@ export const useSwapKit = (): UseSwapKitReturn => {
     forcedScriptTypes,
     setDerivationPaths,
     setForcedScriptTypes,
-    clearDerivationPaths,
+    keystores,
+    assignKeystore,
+    releaseKeystoreChains,
+    resetConnection,
   } = useSwapKitStore((state) => state);
   const { fetchTokenPrices, clearTokenPrices } = useTokenPriceActions();
 
@@ -346,27 +437,29 @@ export const useSwapKit = (): UseSwapKitReturn => {
         }),
       );
 
-      const walletsMap = new Map<string, unknown>();
-      for (const wallet of Object.values(loadedWalletsCache)) {
-        if (!wallet || typeof wallet !== "object") continue;
-        for (const [key, value] of Object.entries(wallet)) {
-          walletsMap.set(key, value);
-        }
+      const key = clientKey();
+      const loaded = swapKitGlobals.__swapkit_client__;
+      if (loaded?.key === key) {
+        const client = await loaded.client.catch(() => null);
+        if (client && client === useSwapKitStore.getState().swapKit) return client;
       }
-      const allWallets = Object.fromEntries(walletsMap) as LoadedWallets;
 
-      const [{ SwapKit }, { loadDefaultPlugins }] = await Promise.all([
-        import("@swapkit/core"),
-        import("@swapkit/plugins"),
-      ]);
-      const plugins = await loadDefaultPlugins();
+      const load: SwapKitClientLoad = {
+        client: createClient().then((swapKitClient) => {
+          // A load that started later owns the client by now, and a wallet may be connected to it
+          const latest = swapKitGlobals.__swapkit_client__;
+          if (latest && latest !== load) return latest.client;
 
-      const swapKitClient = SwapKit<typeof plugins, LoadedWallets>({ plugins, wallets: allWallets });
+          setSwapKit(swapKitClient);
+          setInitialized(true);
 
-      setSwapKit(swapKitClient);
-      setInitialized(true);
+          return swapKitClient;
+        }),
+        key,
+      };
+      swapKitGlobals.__swapkit_client__ = load;
 
-      return swapKitClient;
+      return load.client;
     },
     [setSwapKit, setInitialized, setWalletChains],
   );
@@ -375,10 +468,7 @@ export const useSwapKit = (): UseSwapKitReturn => {
     async (
       option: WalletOption,
       chains: Chain[],
-      eip6963Provider?: Eip1193Provider,
-      eip6963Info?: EIP6963ProviderInfo,
-      derivationPath?: DerivationPathArray,
-      connectOptions?: HardwareConnectOptions,
+      { eip6963Provider, eip6963Info, derivationPath, connectOptions, cardanoWallet }: ConnectWalletOptions = {},
     ) => {
       // Defence-in-depth against double-tap connect: read live store state (the
       // captured `isConnectingWallet` from useSwapKitStore() can be stale by the
@@ -386,8 +476,8 @@ export const useSwapKit = (): UseSwapKitReturn => {
       // eth_requestAccounts" if a request is in flight; bail before reaching it.
       if (useSwapKitStore.getState().isConnectingWallet) return;
 
-      setIsConnectingWallet(true);
-      setWalletState({ connected: false, eip6963Info: eip6963Info, type: option });
+      setConnecting(swapKit, true);
+      setWalletStateOf(swapKit, { connected: false, type: option });
 
       addSentryBreadcrumb("Connecting wallet", "wallet", { chains, provider: option });
 
@@ -407,12 +497,20 @@ export const useSwapKit = (): UseSwapKitReturn => {
             await swapKit.connectEVMWallet?.(chains as EVMChain[], option, eip6963Provider);
             break;
 
+          case WalletOption.CIP30:
+            await connectCardanoWallet(swapKit, chains, cardanoWallet);
+            break;
+
           case WalletOption.TRUSTWALLET_WEB:
             await swapKit.connectTrustWallet?.(chains);
             break;
 
           case WalletOption.PHANTOM:
             await swapKit.connectPhantom?.(chains);
+            break;
+
+          case WalletOption.PETRA:
+            await swapKit.connectPetra?.(chains);
             break;
 
           case WalletOption.KEPLR:
@@ -506,19 +604,28 @@ export const useSwapKit = (): UseSwapKitReturn => {
             throw new Error(`Unsupported wallet option: ${option}`);
         }
 
+        assertClientIsCurrent(swapKit);
         const isConnected = chains.some((chain) => !!swapKit.getAddress(chain));
 
         if (!isConnected) throw new Error("Failed to connect wallet");
 
         // Update state immediately so UI reflects connected chains before balances load
-        setWalletState({ connected: isConnected, eip6963Info: eip6963Info, type: option });
+        setWalletState({
+          cardanoWalletInfo: cardanoWallet,
+          connected: isConnected,
+          eip6963Info: eip6963Info,
+          type: option,
+        });
         incrementWalletRefreshKey();
 
         setSentryContext({ connectedChains: chains.map(String), walletType: option });
+        const takenChains = chainsLeavingKeystore(chains, (chain) => swapKit.getWallet(chain)?.walletType);
+        releaseKeystoreChains(takenChains);
 
         await fetchTokenPrices(await walletTokenIds(swapKit, chains));
+        assertClientIsCurrent(swapKit);
 
-        const connected = walletDerivationState(chains, derivationPath);
+        const connected = walletDerivationState(takenChains, derivationPath);
 
         setDerivationPaths(connected.derivationPaths);
         setForcedScriptTypes(connected.forcedScriptTypes);
@@ -531,22 +638,22 @@ export const useSwapKit = (): UseSwapKitReturn => {
           extra: { chains, walletOption: option },
           tags: { action: "connect", chain: chains?.[0] ?? "unknown", provider: option },
         });
-        setWalletState({ connected: false, eip6963Info: null, type: null });
+        setWalletStateOf(swapKit, { connected: false, type: null });
         throw new Error(`Failed to connect ${option}: ${error instanceof Error ? error.message : "Unknown error"}`, {
           cause: error,
         });
       } finally {
-        setIsConnectingWallet(false);
+        setConnecting(swapKit, false);
       }
     },
     [
       swapKit,
       setWalletState,
-      setIsConnectingWallet,
       fetchTokenPrices,
       incrementWalletRefreshKey,
       setDerivationPaths,
       setForcedScriptTypes,
+      releaseKeystoreChains,
     ],
   );
 
@@ -563,13 +670,10 @@ export const useSwapKit = (): UseSwapKitReturn => {
 
     clearWalletsCache();
     clearTokenPrices();
-    clearDerivationPaths();
-
-    setWalletState({ connected: false, eip6963Info: null, type: null });
-    incrementWalletRefreshKey();
+    resetConnection();
 
     setSentryContext({ connectedChains: undefined, walletType: undefined });
-  }, [swapKit, setWalletState, incrementWalletRefreshKey, clearWalletsCache, clearTokenPrices, clearDerivationPaths]);
+  }, [swapKit, resetConnection, clearWalletsCache, clearTokenPrices]);
 
   const refreshBalances = useCallback(async () => {
     if (!swapKit || !isWalletConnected) return;
@@ -614,7 +718,7 @@ export const useSwapKit = (): UseSwapKitReturn => {
       if (!keystoreFile?.keystore) return;
 
       try {
-        setIsConnectingWallet(true);
+        setConnecting(swapKit, true);
 
         if (!swapKit) {
           throw new Error("SwapKit SDK is not ready yet — please try again in a moment");
@@ -626,6 +730,9 @@ export const useSwapKit = (): UseSwapKitReturn => {
         if (!phrase) throw new Error("Failed to decrypt keystore");
 
         await swapKit.connectKeystore?.(keystoreFile.chains, phrase, derivation);
+        assertClientIsCurrent(swapKit);
+
+        assignKeystore(keystoreFile.chains, keystoreFile.keystore);
 
         const connected = keystoreDerivationState(keystoreFile.chains, derivation);
 
@@ -633,6 +740,7 @@ export const useSwapKit = (): UseSwapKitReturn => {
         setForcedScriptTypes(connected.forcedScriptTypes);
 
         await fetchTokenPrices(await walletTokenIds(swapKit, keystoreFile.chains));
+        assertClientIsCurrent(swapKit);
 
         setWalletState({ connected: true, type: WalletOption.KEYSTORE });
         incrementWalletRefreshKey();
@@ -640,18 +748,106 @@ export const useSwapKit = (): UseSwapKitReturn => {
         captureWidgetError(error, { category: "wallet", tags: { action: "decrypt", provider: "keystore" } });
         throw error;
       } finally {
-        setIsConnectingWallet(false);
+        setConnecting(swapKit, false);
       }
     },
     [
       swapKit,
       setWalletState,
-      setIsConnectingWallet,
       fetchTokenPrices,
       incrementWalletRefreshKey,
       setDerivationPaths,
       setForcedScriptTypes,
+      assignKeystore,
     ],
+  );
+
+  const showSwitchedAddress = useCallback(
+    async (chain: Chain) => {
+      if (!swapKit) throw new Error("SwapKit SDK is not ready yet — please try again in a moment");
+
+      const address = swapKit.getAddress(chain);
+      if (!address) throw new Error(`Failed to derive a ${chain} address`);
+
+      // The SDK merges the replaced wallet, so the previous address's balance would linger if the refresh failed.
+      const wallet = swapKit.getWallet(chain);
+      if (wallet) wallet.balance = [AssetValue.from({ chain })];
+      incrementWalletRefreshKey();
+
+      try {
+        await fetchTokenPrices(await walletTokenIds(swapKit, [chain]));
+      } catch (error) {
+        captureWidgetError(error, { category: "wallet", tags: { action: "refresh_balances", chain } });
+      }
+      assertClientIsCurrent(swapKit);
+
+      incrementWalletRefreshKey();
+
+      return { address };
+    },
+    [swapKit, fetchTokenPrices, incrementWalletRefreshKey],
+  );
+
+  const switchKeystoreDerivation = useCallback(
+    async ({ password, ...target }: KeystoreDerivationSwitch & { password: string }) => {
+      const { chain } = target;
+      const keystore = useSwapKitStore.getState().keystores[chain];
+
+      try {
+        if (!swapKit) throw new Error("SwapKit SDK is not ready yet — please try again in a moment");
+        if (!keystore) throw new Error(`${chain} is not connected with a keystore`);
+
+        const { decryptFromKeystore } = await import("@swapkit/wallet-keystore");
+        const { derivation, state } = keystoreChainSwitch(target);
+
+        await swapKit.connectKeystore?.([chain], await decryptFromKeystore(keystore, password), derivation);
+        assertClientIsCurrent(swapKit);
+
+        setDerivationPaths(state.derivationPaths);
+        setForcedScriptTypes(state.forcedScriptTypes);
+
+        return await showSwitchedAddress(chain);
+      } catch (error) {
+        captureWidgetError(error, {
+          category: "wallet",
+          tags: { action: "switch_derivation", chain, provider: "keystore" },
+        });
+        throw error;
+      }
+    },
+    [swapKit, showSwitchedAddress, setDerivationPaths, setForcedScriptTypes],
+  );
+
+  const switchDeviceDerivation = useCallback(
+    async ({ chain, derivationPath }: { chain: Chain; derivationPath: DerivationPathArray }) => {
+      const device = swapKit?.getWallet(chain)?.walletType;
+
+      try {
+        if (!swapKit) throw new Error("SwapKit SDK is not ready yet — please try again in a moment");
+
+        if (device === WalletOption.LEDGER && swapKit.connectLedger) {
+          await swapKit.connectLedger([chain], derivationPath);
+        } else if (device === WalletOption.TREZOR && swapKit.connectTrezor) {
+          await swapKit.connectTrezor([chain], derivationPath);
+        } else {
+          throw new Error(`${chain} is not connected with a Ledger or Trezor`);
+        }
+        assertClientIsCurrent(swapKit);
+
+        const state = walletDerivationState([chain], derivationPath);
+        setDerivationPaths(state.derivationPaths);
+        setForcedScriptTypes(state.forcedScriptTypes);
+
+        return await showSwitchedAddress(chain);
+      } catch (error) {
+        captureWidgetError(error, {
+          category: "wallet",
+          tags: { action: "switch_derivation", chain, provider: device ?? "unknown" },
+        });
+        throw error;
+      }
+    },
+    [swapKit, showSwitchedAddress, setDerivationPaths, setForcedScriptTypes],
   );
 
   const allWalletsRecord = (swapKit?.getAllWallets?.() || {}) as Record<Chain, ChainWallet<Chain>>;
@@ -662,6 +858,11 @@ export const useSwapKit = (): UseSwapKitReturn => {
   const connectedWallets = useMemo(() => buildConnectedWallets(allWalletsRecord), [connectedWalletsMemoKey]);
 
   const checkIfChainConnected = useCallback((chain: Chain) => connectedWallets.has(chain), [connectedWallets]);
+
+  const canSwitchKeystoreDerivation = useCallback(
+    (chain: Chain) => !!keystores[chain] && connectedWallets.get(chain)?.walletType === WalletOption.KEYSTORE,
+    [keystores, connectedWallets],
+  );
 
   const stableWalletsMemoKey = Object.entries(allWalletsRecord)
     .map(([chain, wallet]) => `${chain}:${wallet?.balance?.map((bal: AssetValue) => bal.toString()).join("_")}`)
@@ -697,6 +898,7 @@ export const useSwapKit = (): UseSwapKitReturn => {
       connectedWallets,
       derivationPaths,
       forcedScriptTypes,
+      cardanoWalletInfo,
       eip6963WalletInfo,
       isWalletConnected,
       isConnectingWallet,
@@ -704,11 +906,14 @@ export const useSwapKit = (): UseSwapKitReturn => {
       walletType,
 
       checkIfChainConnected,
+      canSwitchKeystoreDerivation,
       connectKeystore,
       connectWallet,
       disconnectWallet,
       getWalletExtendedPublicKey,
       refreshBalances,
+      switchDeviceDerivation,
+      switchKeystoreDerivation,
     }),
     [
       swapKit,
@@ -716,18 +921,22 @@ export const useSwapKit = (): UseSwapKitReturn => {
       connectedWallets,
       derivationPaths,
       forcedScriptTypes,
+      cardanoWalletInfo,
       eip6963WalletInfo,
       isWalletConnected,
       isConnectingWallet,
       isRefreshingBalances,
       walletType,
       checkIfChainConnected,
+      canSwitchKeystoreDerivation,
       connectKeystore,
       connectWallet,
       disconnectWallet,
       getWalletExtendedPublicKey,
       loadSwapKit,
       refreshBalances,
+      switchDeviceDerivation,
+      switchKeystoreDerivation,
     ],
   );
 };

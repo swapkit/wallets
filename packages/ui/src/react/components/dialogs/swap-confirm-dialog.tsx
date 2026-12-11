@@ -5,11 +5,11 @@ import { formatTokenAmount } from "../../../lib/utils";
 import { useModal } from "../../hooks/use-modal";
 import type { useSwapQuote } from "../../hooks/use-swap-quote";
 import { truncateMiddle } from "../../lib/truncate";
-import { SwapAmountInput } from "../composable/swap-amount-input";
-import { SwapAssetItem } from "../composable/swap-asset-item";
+import { SummaryList } from "../simple/summary-list";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../ui/accordion";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
+import { ConfirmAssetRow } from "./confirm-dialog-parts";
 
 const CONFIRM_AMOUNT_MAX_SIGNIFICANT_DIGITS = 10;
 
@@ -68,16 +68,12 @@ export const SwapConfirmDialog = ({
         </DialogHeader>
 
         <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-2">
-          <div className="sk-ui-flex sk-ui-items-center sk-ui-justify-between sk-ui-gap-2">
-            <SwapAssetItem asset={swapRoute?.route?.sellAsset} className="sk-ui-max-w-1/2" />
-
-            <SwapAmountInput
-              amount={formatConfirmAmount(sweepAmounts?.sellAmount ?? swapRoute.amount)}
-              className="[&_input]:!sk-ui-opacity-100 [&_input]:!sk-ui-cursor-text sk-ui-max-w-1/2"
-              disabled
-              formattedAmountUSD={sweepAmounts ? sweepAmounts.sellAmountUSD : swapRoute.formattedInputAssetPriceUSD}
-            />
-          </div>
+          <ConfirmAssetRow
+            amount={formatConfirmAmount(sweepAmounts?.sellAmount ?? swapRoute.amount)}
+            amountUSD={sweepAmounts ? sweepAmounts.sellAmountUSD : swapRoute.formattedInputAssetPriceUSD}
+            asset={swapRoute?.route?.sellAsset}
+            className="sk-ui-max-w-1/2"
+          />
 
           <div className="sk-ui-flex sk-ui-items-center sk-ui-gap-2">
             <div className="sk-ui-h-px sk-ui-w-full sk-ui-bg-border" />
@@ -87,16 +83,11 @@ export const SwapConfirmDialog = ({
             <div className="sk-ui-h-px sk-ui-w-full sk-ui-bg-border" />
           </div>
 
-          <div className="sk-ui-flex sk-ui-items-center sk-ui-justify-between sk-ui-gap-2">
-            <SwapAssetItem asset={swapRoute?.route?.buyAsset} />
-
-            <SwapAmountInput
-              amount={formatConfirmAmount(sweepAmounts?.expectedBuyAmount ?? swapRoute?.expectedBuyAmount)}
-              className="[&_input]:!sk-ui-opacity-100 [&_input]:!sk-ui-cursor-text"
-              disabled
-              formattedAmountUSD={sweepAmounts ? sweepAmounts.buyAmountUSD : swapRoute?.formattedOutputAssetPriceUSD}
-            />
-          </div>
+          <ConfirmAssetRow
+            amount={formatConfirmAmount(sweepAmounts?.expectedBuyAmount ?? swapRoute?.expectedBuyAmount)}
+            amountUSD={sweepAmounts ? sweepAmounts.buyAmountUSD : swapRoute?.formattedOutputAssetPriceUSD}
+            asset={swapRoute?.route?.buyAsset}
+          />
         </div>
 
         {sweepAmounts && (
@@ -121,34 +112,14 @@ export const SwapConfirmDialog = ({
               </AccordionTrigger>
 
               <AccordionContent className="sk-ui-mt-3 sk-ui-pb-0">
-                <ul className="sk-ui-flex sk-ui-flex-col sk-ui-gap-3 sk-ui-border-b sk-ui-pb-3">
-                  {totalFeesListItems.map((item) => (
-                    <li
-                      className="sk-ui-flex sk-ui-items-start sk-ui-justify-between sk-ui-gap-1"
-                      key={`total-fee-list-item-${item.title}`}>
-                      <span className="sk-ui-text-muted-foreground">{item.title}</span>
-
-                      <span className="sk-ui-max-w-[60%] sk-ui-break-all sk-ui-text-right sk-ui-font-medium">
-                        {item.value}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
+                <SummaryList
+                  className="sk-ui-border-b sk-ui-pb-3"
+                  items={totalFeesListItems}
+                  valueClassName="sk-ui-break-all"
+                />
               </AccordionContent>
 
-              <ul className="sk-ui-mt-3 sk-ui-flex sk-ui-flex-col sk-ui-gap-3">
-                {swapSummaryListItems.map((item) => (
-                  <li
-                    className="sk-ui-flex sk-ui-items-start sk-ui-justify-between sk-ui-gap-1"
-                    key={`swap-list-item-${item.title}`}>
-                    <span className="sk-ui-text-muted-foreground">{item.title}</span>
-
-                    <span className="sk-ui-max-w-[60%] sk-ui-break-all sk-ui-text-right sk-ui-font-medium">
-                      {item.value}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              <SummaryList className="sk-ui-mt-3" items={swapSummaryListItems} valueClassName="sk-ui-break-all" />
             </AccordionItem>
           </Accordion>
         </div>

@@ -122,7 +122,7 @@ export default defineConfig({
             release: {
               name:
                 process.env.SENTRY_RELEASE ||
-                `@swapkit/ui@${JSON.parse(readFileSync(resolve(__dirname, "package.json"), "utf-8")).version}`,
+                `swapkit-widget@${JSON.parse(readFileSync(resolve(__dirname, "package.json"), "utf-8")).version}`,
             },
             sourcemaps: { assets: "./dist/widget/**", filesToDeleteAfterUpload: "./dist/widget/**/*.map" },
           }),

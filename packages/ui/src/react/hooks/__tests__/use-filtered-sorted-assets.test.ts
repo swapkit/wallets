@@ -411,5 +411,30 @@ describe("filterAndSortAssets", () => {
 
       expect(result.map((asset) => asset.toString())).toEqual([SWAPTO_ONLY_IDENTIFIER]);
     });
+
+    test("keeps searching when the api returns a token without a name", () => {
+      const tokenSearchAssets = resolveTokenSearchAssets([
+        {
+          chainId: "eip155:1",
+          decimals: 18,
+          identifier: SWAPTO_ONLY_IDENTIFIER,
+          name: undefined as unknown as string,
+          symbol: "UNI-0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984",
+          ticker: "UNI",
+        },
+      ]);
+
+      const result = filterAndSortAssets({
+        assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
+        balanceLookup: new Map(),
+        options: { filterBySwapTo: false },
+        searchQuery: "zzz",
+        selectedNetworks: [Chain.Ethereum],
+        swapToAssets: [],
+        tokenSearchAssets,
+      });
+
+      expect(result).toEqual([]);
+    });
   });
 });

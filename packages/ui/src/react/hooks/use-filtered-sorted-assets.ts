@@ -215,6 +215,7 @@ export function useFilteredSortedAssets(options?: {
       }
     }
 
+    // An empty allowed list means "no filter" downstream, so drop disallowed chains from every source here.
     return filterAndSortAssets({
       assetsByChain,
       assetsByNormalizedIdentifier,
@@ -225,7 +226,7 @@ export function useFilteredSortedAssets(options?: {
       selectedNetworks: allowedNetworks,
       swapToAssets,
       tokenSearchAssets,
-    });
+    }).filter((asset) => isChainAllowed(asset.chain));
   }, [
     debouncedSearchQuery,
     selectedNetworks,

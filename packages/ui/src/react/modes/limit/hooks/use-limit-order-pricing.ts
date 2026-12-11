@@ -21,7 +21,7 @@ import {
   toDisplayPrice,
   toWirePrice,
 } from "../../../lib/limit-orders/price";
-import { getLimitPriceScope, useLimitOrderStore } from "../limit-order-store";
+import { getLimitPriceScope, type LimitStoredPrice, useLimitOrderStore } from "../limit-order-store";
 import {
   LIMIT_QUOTE_ERROR_KEYS,
   type LimitQuoteError,
@@ -67,7 +67,7 @@ function getPriceInput({
   direction: LimitDirection;
   heldRoute: LimitOrderQuoteRoute | null;
   scope: string;
-  storedPrice: { scope: string; value: string } | null;
+  storedPrice: LimitStoredPrice | null;
 }) {
   const stored = storedPrice?.scope === scope ? storedPrice.value : null;
   if (!heldRoute || stored) return stored;
@@ -203,8 +203,11 @@ export function useLimitOrderPricing({
   const defaultPriceRef = useRef<string | null>(null);
   const pairKey = `${sellAsset}:${buyAsset}`.toLowerCase();
   const lastRoute = lastRouteRef.current?.pair === pairKey ? lastRouteRef.current.route : null;
-  const seedWirePrice = getSeedWirePrice({ buyPriceUsd, fallback: lastRoute?.spotPrice ?? null, sellPriceUsd });
-  const requestDisplayPrice = priceInput ?? toDisplayPrice({ direction, wirePrice: seedWirePrice });
+  const isPriceEmpty = priceInput === "";
+  // An empty price must not chase the last route's spot, or every quote would trigger the next one.
+  const seedFallback = isPriceEmpty ? null : (lastRoute?.spotPrice ?? null);
+  const seedWirePrice = getSeedWirePrice({ buyPriceUsd, fallback: seedFallback, sellPriceUsd });
+  const requestDisplayPrice = priceInput || toDisplayPrice({ direction, wirePrice: seedWirePrice });
 
   const params = getRequestParams({
     baseAmount,
@@ -228,7 +231,7 @@ export function useLimitOrderPricing({
     result,
     sellAsset,
   });
-  const hasOrderRoute = isRouteCurrent && priceInput !== null;
+  const hasOrderRoute = isRouteCurrent && !!priceInput;
   const isQuotable = hasQuotableInput({ baseAmount, baseAsset, isPairSupported, quoteAsset });
   const displayRoute = getDisplayRoute({ currentError, hasRequest: !!heldRoute || isQuotable, lastRoute, route });
 
@@ -240,6 +243,13 @@ export function useLimitOrderPricing({
     if (!heldRoute && !isQuotable && storedPrice) useLimitOrderStore.setState({ price: null });
   }, [heldRoute, isQuotable, storedPrice]);
 
+  useEffect(
+    () => () => {
+      if (useLimitOrderStore.getState().price?.value === "") useLimitOrderStore.setState({ price: null });
+    },
+    [],
+  );
+
   useEffect(() => {
     if (heldRoute || !params || priceInput !== null || !route) return;
     const defaultPrice = percentToLimitPrice({
@@ -248,10 +258,13 @@ export function useLimitOrderPricing({
       percent: String(LIMIT_DEFAULT_PRESET[direction]),
     });
     defaultPriceRef.current = defaultPrice;
-    if (defaultPrice) setStoredPrice(scope, defaultPrice);
+    if (defaultPrice) setStoredPrice(scope, defaultPrice, LIMIT_DEFAULT_PRESET[direction]);
   }, [heldRoute, params, priceInput, route, direction, scope, setStoredPrice]);
 
-  const setPrice = useCallback((value: string) => setStoredPrice(scope, value), [scope, setStoredPrice]);
+  const setPrice = useCallback(
+    (value: string, preset?: number) => setStoredPrice(scope, value, preset),
+    [scope, setStoredPrice],
+  );
 
   const setPercent = useCallback(
     (percent: string) => {
@@ -291,6 +304,7 @@ export function useLimitOrderPricing({
             effectiveFillPrice: displayRoute.effectiveFillPrice,
           })
         : null,
+    preset: storedPrice?.scope === scope ? storedPrice.preset : null,
     priceInput,
     quoteAmount: currentError ? null : hasOrderRoute ? routeQuoteAmount : localQuoteAmount,
     refetch,
