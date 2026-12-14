@@ -51,12 +51,27 @@ jobs:
       - run: bun test --path-ignore-patterns= --preload ./packages/ui/src/react/__tests__/setup-dom.ts ./packages/ui
 
   studio-nginx:
-    # Routing test for playgrounds/vite-lite/nginx.conf against the same nginx
-    # image the studio Dockerfile uses.
+    # Tests the studio image (the job name predates the browser test and is a
+    # required check on release branches, so it stays).
+    # 1. Routing test for playgrounds/vite-lite/nginx.conf against the same
+    #    nginx image the studio Dockerfile uses.
+    # 2. Builds the real studio image and loads /studio/ and /widget.html in
+    #    headless Chromium. 0.31.1 passed every build step and still threw on
+    #    load; only a browser catches that.
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - run: playgrounds/vite-lite/nginx.test.sh
+      - name: Build the studio image
+        run: docker build -f playgrounds/vite-lite/Dockerfile -t studio-smoke .
+      - name: Browser smoke test
+        run: playgrounds/vite-lite/smoke/smoke.sh studio-smoke "$RUNNER_TEMP/smoke-out"
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-smoke
+          path: ${{ runner.temp }}/smoke-out
+          if-no-files-found: ignore

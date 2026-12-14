@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Runs the browser smoke test (smoke.mjs) against a built studio image.
+# The studio and a pinned Playwright image run side by side on a private
+# Docker network; nothing is published on the host.
+# Usage: playgrounds/vite-lite/smoke/smoke.sh <studio-image> [out-dir]   (needs docker)
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+image=${1:?usage: smoke.sh <studio-image> [out-dir]}
+out=${2:-$PWD/smoke-out}
+
+# One Playwright version for the npm package and the browser image: the exact
+# devDependency in the studio's package.json.
+version=$(sed -nE 's/^ *"playwright-core": *"([^"]*)".*/\1/p' "$here/../package.json")
+if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "playwright-core must be an exact version in playgrounds/vite-lite/package.json (got '$version')" >&2
+  exit 2
+fi
+
+run=studio-smoke-$$
+cleanup() {
+  docker rm -f "$run" >/dev/null 2>&1 || true
+  docker network rm "$run" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+mkdir -p "$out"
+docker network create "$run" >/dev/null
+docker run -d --name "$run" --network "$run" --network-alias studio "$image" >/dev/null
+
+status=0
+docker run --rm --init --ipc=host --network "$run" \
+  -v "$here/smoke.mjs:/smoke/smoke.mjs:ro" -v "$out:/out" \
+  "mcr.microsoft.com/playwright:v$version-noble" \
+  bash -c "set -e
+    mkdir -p /tmp/smoke && cp /smoke/smoke.mjs /tmp/smoke/
+    npm install --silent --no-save --no-audit --no-fund --prefix /tmp/smoke playwright-core@$version
+    node /tmp/smoke/smoke.mjs http://studio:8080 /out" || status=$?
+
+if ((status != 0)); then
+  echo "--- studio container log ---"
+  docker logs "$run" 2>&1 | tail -50
+fi
+exit "$status"
