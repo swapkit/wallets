@@ -1,4 +1,4 @@
-import { describe, expect, it, mock } from "bun:test";
+import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { base64, hex } from "@scure/base";
 import { Chain, SKConfig, SwapKitError } from "@swapkit/helpers";
 
@@ -12,17 +12,22 @@ import {
 
 const connectCalls: Record<string, unknown>[] = [];
 const openedUris: string[] = [];
+let signClientInits = 0;
 
 mock.module("@walletconnect/sign-client", () => ({
   SignClient: {
-    init: () =>
-      Promise.resolve({
+    init: ({ metadata }: { metadata: unknown }) => {
+      signClientInits += 1;
+      const client = {
         connect: (params: Record<string, unknown>) => {
-          connectCalls.push(params);
+          connectCalls.push({ ...params, metadata: client.metadata });
           return Promise.resolve({ approval: () => Promise.reject(new Error("Proposal expired")), uri: "wc:fresh" });
         },
         find: () => [],
-      }),
+        metadata,
+      };
+      return Promise.resolve(client);
+    },
   },
 }));
 
@@ -51,16 +56,35 @@ describe("WalletConnect direct signing support", () => {
 });
 
 describe("WalletConnect connect", () => {
+  const connect = (options?: { metadata: { description: string; icons: string[]; name: string; url: string } }) =>
+    walletconnectWallet.connectWalletconnect.connectWallet({ addChain: () => {} })([Chain.Ethereum], options);
+
+  beforeEach(() => {
+    connectCalls.length = 0;
+    openedUris.length = 0;
+    signClientInits = 0;
+  });
+
   it("proposes over a fresh pairing and shows its QR code", async () => {
     SKConfig.set({ apiKeys: { walletConnectProjectId: "fresh-pairing-project" } });
 
-    await expect(
-      walletconnectWallet.connectWalletconnect.connectWallet({ addChain: () => {} })([Chain.Ethereum]),
-    ).rejects.toThrow(SwapKitError);
+    await expect(connect()).rejects.toThrow(SwapKitError);
 
     expect(connectCalls).toHaveLength(1);
     expect(connectCalls[0]).not.toHaveProperty("pairingTopic");
     expect(openedUris).toEqual(["wc:fresh"]);
+  });
+
+  it("reuses one client per project and proposes with each call's metadata", async () => {
+    SKConfig.set({ apiKeys: { walletConnectProjectId: "metadata-project" } });
+    const appA = { description: "", icons: [], name: "App A", url: "https://a.example" };
+    const appB = { description: "", icons: [], name: "App B", url: "https://b.example" };
+
+    await expect(connect({ metadata: appA })).rejects.toThrow(SwapKitError);
+    await expect(connect({ metadata: appB })).rejects.toThrow(SwapKitError);
+
+    expect(signClientInits).toBe(1);
+    expect(connectCalls.map(({ metadata }) => metadata)).toEqual([appA, appB]);
   });
 });
 

@@ -85,6 +85,7 @@ export function getSessionDirectSigningSupport(chain: Chain, session: SessionTyp
 
 export const walletconnectWallet = createWallet({
   connect: ({ addChain, supportedChains, walletType }) =>
+    // Core options only apply when the shared client for this project and storage prefix is first created.
     async function connectWalletconnect(chains: Chain[], walletconnectOptions?: SignClientTypes.Options) {
       const filteredChains = filterSupportedChains({ chains, supportedChains, walletType });
       const { walletConnectProjectId } = SKConfig.get("apiKeys");
@@ -483,16 +484,20 @@ async function getWalletconnect(
   });
 
   try {
-    const client = await getSharedSignClient(walletConnectProjectId, async () => {
+    const metadata = walletconnectOptions?.metadata || getDefaultAppMetadata();
+    const clientKey = `${walletConnectProjectId}:${walletconnectOptions?.core?.customStoragePrefix ?? ""}`;
+    const client = await getSharedSignClient(clientKey, async () => {
       const { SignClient } = await import("@walletconnect/sign-client");
       return SignClient.init({
         logger: DEFAULT_LOGGER,
-        metadata: walletconnectOptions?.metadata || getDefaultAppMetadata(),
+        metadata,
         projectId: walletConnectProjectId,
         relayUrl: DEFAULT_RELAY_URL,
         ...walletconnectOptions?.core,
       });
     });
+    // SignClient types metadata as readonly, but each proposal reads it, so the shared client takes this call's.
+    Object.assign(client, { metadata });
 
     const existingSession = getPreferredSession(client.find({ requiredNamespaces }));
     if (existingSession) {
