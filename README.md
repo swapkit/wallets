@@ -46,3 +46,22 @@ every user-facing change ships a `.changeset/*.md` entry, and `@swapkit/*`
 dependency bumps additionally need the generated changeset from
 `bun generate:dep-changeset` (CI enforces it). Merges to `develop` roll up
 into a "Version Packages" PR; merging that publishes to npm.
+
+## Deploying the widget
+
+The widget (`@swapkit/ui`) deploys from three branches:
+
+| Branch | Deploys to | How changes get there |
+|---|---|---|
+| `develop` | dev (`cdn-dev.swapkit.dev`) | Any merged PR |
+| `staging` | stage (`cdn-stage.swapkit.dev`) | A PR from `develop`; CI must pass, no approval needed |
+| `main` | prod (`cdn.swapkit.dev`) | A PR from `staging`; CI and one approval, then a dev lead approves the deploy in Cloud Build (`sk-ui-prod`) |
+
+Only changes to the widget's build inputs start a deploy. Promote in order,
+`develop` → `staging` → `main`, so every prod release has run on stage first.
+Release branches accept rebase merges only.
+
+The branch rules are managed with Terraform in `swapkit/devops`
+(`infrastructure/widget/github`), and the build and deploy pipelines live next
+to them in `infrastructure/widget/triggers`. Change the rules there, not in
+the GitHub settings: the next Terraform apply reverts changes made in the UI.
