@@ -85,7 +85,6 @@ export function getSessionDirectSigningSupport(chain: Chain, session: SessionTyp
 
 export const walletconnectWallet = createWallet({
   connect: ({ addChain, supportedChains, walletType }) =>
-    // Core options only apply when the shared client for this project and storage prefix is first created.
     async function connectWalletconnect(chains: Chain[], walletconnectOptions?: SignClientTypes.Options) {
       const filteredChains = filterSupportedChains({ chains, supportedChains, walletType });
       const { walletConnectProjectId } = SKConfig.get("apiKeys");
@@ -442,7 +441,6 @@ async function getToolbox<T extends (typeof WC_SUPPORTED_CHAINS)[number]>({
   }
 }
 
-// WalletConnect shares one core per page, so a second SignClient would race the first for wallet responses.
 const SIGN_CLIENTS_KEY = Symbol.for("swapkit.walletconnect.signClients");
 
 function getSignClientCache() {
@@ -496,7 +494,6 @@ async function getWalletconnect(
         ...walletconnectOptions?.core,
       });
     });
-    // SignClient types metadata as readonly, but each proposal reads it, so the shared client takes this call's.
     Object.assign(client, { metadata });
 
     const existingSession = getPreferredSession(client.find({ requiredNamespaces }));
@@ -512,7 +509,6 @@ async function getWalletconnect(
       ...walletconnectOptions?.core,
     });
 
-    // Always a fresh pairing: a reused one sends the proposal without a QR code and hangs if the wallet dropped it.
     const { approval, uri } = await client.connect({ optionalNamespaces, requiredNamespaces });
     if (uri) modal.openModal({ uri });
 
