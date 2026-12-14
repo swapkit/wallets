@@ -53,7 +53,6 @@ type TrezorExtendedPublicKeyInfo = {
 const TREZOR_CORE_MODES = new Set<TrezorCoreMode>(["auto", "suite-desktop", "suite-web"]);
 const DEFAULT_TREZOR_CORE_MODE: TrezorCoreMode = "auto";
 const DEFAULT_TREZOR_MANIFEST = { appName: "SwapKit", appUrl: "https://swapkit.dev", email: "support@swapkit.dev" };
-const TREZOR_KEEP_SESSION_PARAMS = { keepSession: true } as const;
 const BITCOIN_CASH_SIGHASH_ALL = 0x41;
 const trezorXpubCache = new Map<string, TrezorExtendedPublicKeyInfo>();
 let trezorSessionDispose: Promise<void> | undefined;
@@ -883,12 +882,7 @@ async function getTrezorWallet<T extends Chain>({
       const getAddress = async (path: DerivationPathArray = derivationPath) => {
         const TrezorConnect = (await import("@trezor/connect-web")).default;
         const pathString = derivationPathToString(path);
-        const result = await TrezorConnect.getAddress({
-          coin,
-          ...TREZOR_KEEP_SESSION_PARAMS,
-          path: pathString,
-          showOnTrezor: false,
-        });
+        const result = await TrezorConnect.getAddress({ coin, path: pathString, showOnTrezor: false });
 
         if (!result.success) {
           throw new SwapKitError({
@@ -914,7 +908,6 @@ async function getTrezorWallet<T extends Chain>({
             const TrezorConnect = (await import("@trezor/connect-web")).default;
             const result = await TrezorConnect.signMessage({
               coin,
-              ...TREZOR_KEEP_SESSION_PARAMS,
               message,
               path: derivationPathToString(derivationPath),
             });
@@ -1078,7 +1071,6 @@ async function getTrezorWallet<T extends Chain>({
 
         const result = await TrezorConnect.signTransaction({
           coin,
-          ...TREZOR_KEEP_SESSION_PARAMS,
           inputs: trezorInputs,
           locktime: tx.lockTime,
           outputs,
@@ -1376,12 +1368,7 @@ async function getTrezorWallet<T extends Chain>({
         const resolvedAccountPath = getUTXOAccountPath({ accountIndex, chain: utxoChain, derivationPath });
         const fullPath = `${derivationPathToString(resolvedAccountPath)}/${Number(change)}/${index}`;
 
-        const addressResult = await TrezorConnect.getAddress({
-          coin,
-          ...TREZOR_KEEP_SESSION_PARAMS,
-          path: fullPath,
-          showOnTrezor: false,
-        });
+        const addressResult = await TrezorConnect.getAddress({ coin, path: fullPath, showOnTrezor: false });
 
         if (!addressResult.success) {
           return undefined;
@@ -1397,7 +1384,6 @@ async function getTrezorWallet<T extends Chain>({
 
         const pubKeyResult = await TrezorConnect.getPublicKey({
           coin,
-          ...TREZOR_KEEP_SESSION_PARAMS,
           path: fullPath,
           scriptType: resolvedScriptType.input,
           showOnTrezor: false,
@@ -1438,7 +1424,7 @@ async function getTrezorWallet<T extends Chain>({
           showOnTrezor: false,
         }));
 
-        const bundleResult = await TrezorConnect.getAddress({ ...TREZOR_KEEP_SESSION_PARAMS, bundle: paths });
+        const bundleResult = await TrezorConnect.getAddress({ bundle: paths });
 
         if (!bundleResult.success || !Array.isArray(bundleResult.payload)) {
           return [];
