@@ -21,6 +21,7 @@
     "@types/react-dom": "19.2.3",
     "caniuse-lite": "1.0.30001809",
     "happy-dom": "20.9.0",
+    "playwright": "1.63.0",
     "typescript": "6.0.3",
     "zod": "4.4.3"
   },
@@ -34,6 +35,7 @@
     "build:ci": "bun run build && bun run build:dts",
     "build:clean": "bun run --filter './packages/*' build:clean",
     "build:dts": "bun run ./tools/builder/dts.ts",
+    "check:widget-bundle": "bun run ./tools/check-widget-bundle.ts",
     "changeset": "bunx changeset",
     "enrich:changelogs": "bun run ./tools/enrich-dep-changelogs.ts && bun run ./tools/enrich-internal-changelogs.ts",
     "enrich:dep-changelogs": "bun run ./tools/enrich-dep-changelogs.ts",

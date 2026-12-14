@@ -50,6 +50,32 @@ jobs:
       - run: bun test
       - run: bun test --path-ignore-patterns= --preload ./packages/ui/src/react/__tests__/setup-dom.ts ./packages/ui
 
+  widget-bundle:
+    # Builds the CDN widget and loads it in a browser: catches bundles that crash on load, which no unit test runs.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          # Keep in sync with "packageManager" in package.json.
+          bun-version: 1.4.5
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - run: bun --cwd=packages/ui run build:widget
+        env:
+          NODE_OPTIONS: --max-old-space-size=8192
+      - run: bun check:widget-bundle
+
   studio-nginx:
     # Routing test for playgrounds/vite-lite/nginx.conf against the same nginx
     # image the studio Dockerfile uses.
