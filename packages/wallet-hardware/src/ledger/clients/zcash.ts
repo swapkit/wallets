@@ -22,8 +22,10 @@ import { executeLedgerDeviceAction, type LedgerDeviceActionStateHandler } from "
 import { runLedgerJsOperation } from "../helpers/ledgerJsDmkBridge";
 import { ZcashLedger as LegacyZcashLedger } from "./utxo";
 
-// @swapkit/utxo-signer exports no NU6.2 activation height.
+// @swapkit/utxo-signer exports no NU6.2 activation height and no NU8 branch id or height.
 const NU6_2_ACTIVATION_HEIGHT = 3_364_600;
+const NU8_CONSENSUS_BRANCH_ID = 0x42e13092;
+const NU8_ACTIVATION_HEIGHT = 3_685_000;
 
 interface ZcashLedgerParams {
   derivationPath?: DerivationPathArray | string;
@@ -193,10 +195,12 @@ async function activationHeight(consensusBranchId: number) {
       return ZCASH_IRONWOOD_ACTIVATION_HEIGHT;
     case ZcashConsensusBranchId.NU7:
       return ZCASH_NU7_ACTIVATION_HEIGHT;
+    case NU8_CONSENSUS_BRANCH_ID:
+      return NU8_ACTIVATION_HEIGHT;
     default:
       throw new SwapKitError("wallet_ledger_invalid_params", {
         consensusBranchId,
-        reason: "Ledger Zcash DSK signing supports NU6.2, Ironwood and NU7 target branches",
+        reason: "Ledger Zcash DSK signing supports NU6.2, Ironwood, NU7 and NU8 target branches",
       });
   }
 }
