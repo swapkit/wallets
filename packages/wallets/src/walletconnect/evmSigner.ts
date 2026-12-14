@@ -84,13 +84,54 @@ class WalletconnectSigner extends AbstractSigner {
     // return txHash.startsWith('0x') ? txHash : `0x${txHash}`;
   };
 
-  signTypedData = (
-    _domain: TypedDataDomain,
-    _types: Record<string, TypedDataField[]>,
-    _value: Record<string, unknown>,
+  signTypedData = async (
+    domain: TypedDataDomain,
+    types: Record<string, TypedDataField[]>,
+    value: Record<string, unknown>,
     _explicitPrimaryType?: string,
   ) => {
-    throw new SwapKitError("wallet_walletconnect_method_not_supported", { method: "signTypedData" });
+    const session = this.walletconnect?.session;
+    if (!session) {
+      throw new SwapKitError("wallet_walletconnect_connection_not_established");
+    }
+
+    const address = await this.getAddress();
+    if (!address) {
+      throw new SwapKitError("wallet_walletconnect_connection_not_established");
+    }
+
+    const { TypedDataEncoder, verifyTypedData } = await import("ethers");
+    const method = DEFAULT_EIP155_METHODS.ETH_SIGN_TYPED_DATA_V4;
+    const { EIP712Domain: _, ...structTypes } = types;
+    const payload = TypedDataEncoder.getPayload(domain, structTypes, value);
+
+    const signature = await this.walletconnect.client.request({
+      chainId: chainToChainId(this.chain),
+      request: { method, params: [address, JSON.stringify(payload)] },
+      topic: session.topic,
+    });
+
+    const recoversToAddress = (sig: unknown): sig is string => {
+      try {
+        return (
+          typeof sig === "string" &&
+          verifyTypedData(domain, structTypes, value, sig).toLowerCase() === address.toLowerCase()
+        );
+      } catch {
+        return false;
+      }
+    };
+
+    if (!recoversToAddress(signature)) {
+      throw new SwapKitError("wallet_walletconnect_invalid_method", {
+        chain: this.chain,
+        method,
+        reason:
+          "The signature does not come from the connected address. Smart contract wallets such as Safe are not supported.",
+      });
+    }
+
+    return signature;
   };
 
   sendTransaction = async ({ from, to, value, data }: TransactionRequest) => {
