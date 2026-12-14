@@ -38,7 +38,7 @@ export function DrawerScreen({
         </SheetClose>
       </div>
 
-      <div className="sk-ui--mx-1 sk-ui-flex sk-ui-min-h-0 sk-ui-flex-1 sk-ui-flex-col sk-ui-gap-6 sk-ui-overflow-y-auto sk-ui-px-1 sk-ui-pb-1">
+      <div className="sk-ui--mx-1 sk-ui-flex sk-ui-min-h-0 sk-ui-flex-1 sk-ui-flex-col sk-ui-gap-6 sk-ui-overflow-y-auto sk-ui-px-1 sk-ui-pb-1 [&::-webkit-scrollbar]:sk-ui-hidden [scrollbar-width:none]">
         {children}
       </div>
 
