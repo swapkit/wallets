@@ -44,7 +44,12 @@ export async function getEVMSigner({ chain, derivationPath, provider }: TrezorEV
         if (!result.success) {
           throw new SwapKitError({
             errorKey: "wallet_trezor_failed_to_get_address",
-            info: { ...result, chain: this.chain, derivationPath: this.derivationPath },
+            info: {
+              chain: this.chain,
+              code: result.error.code,
+              derivationPath: this.derivationPath,
+              error: result.error.message,
+            },
           });
         }
 
@@ -65,7 +70,13 @@ export async function getEVMSigner({ chain, derivationPath, provider }: TrezorEV
       if (!result.success) {
         throw new SwapKitError({
           errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { ...result, chain: this.chain, derivationPath: this.derivationPath, message },
+          info: {
+            chain: this.chain,
+            code: result.error.code,
+            derivationPath: this.derivationPath,
+            error: result.error.message,
+            message,
+          },
         });
       }
 
