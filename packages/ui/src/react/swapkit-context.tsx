@@ -23,7 +23,7 @@ import { createSwapKitStore } from "./create-swapkit-store";
 import { useTokenPriceActions } from "./hooks/use-token-prices";
 import { isAssetIdentifierAlias } from "./lib/asset-aliases";
 import { buildConnectedWallets, type ConnectedWallet, connectedWalletsKey } from "./lib/connected-wallets";
-import { keystoreDerivationState, walletDerivationState } from "./lib/derivation-presets";
+import { keystoreDerivationState, parseDerivationPath, walletDerivationState } from "./lib/derivation-presets";
 import {
   chainsLeavingKeystore,
   type KeystoreDerivationSwitch,
@@ -365,6 +365,7 @@ type UseSwapKitReturn = {
   checkIfChainConnected: (chain: Chain) => boolean;
   canSwitchKeystoreDerivation: (chain: Chain) => boolean;
   switchKeystoreDerivation: (params: KeystoreDerivationSwitch & { password: string }) => Promise<{ address: string }>;
+  switchKeystoreNearAccount: (params: { password: string; accountId?: string }) => Promise<{ address: string }>;
   switchDeviceDerivation: (params: {
     chain: Chain;
     derivationPath: DerivationPathArray;
@@ -818,6 +819,39 @@ export const useSwapKit = (): UseSwapKitReturn => {
     [swapKit, showSwitchedAddress, setDerivationPaths, setForcedScriptTypes],
   );
 
+  // A named account (alice.near) keeps NEAR's current key; without accountId the implicit account comes back.
+  const switchKeystoreNearAccount = useCallback(
+    async ({ password, accountId }: { password: string; accountId?: string }) => {
+      const keystore = useSwapKitStore.getState().keystores[Chain.Near];
+
+      try {
+        if (!swapKit) throw new Error("SwapKit SDK is not ready yet — please try again in a moment");
+        if (!keystore) throw new Error("NEAR is not connected with a keystore");
+
+        const { decryptFromKeystore } = await import("@swapkit/wallet-keystore");
+        const currentPath = derivationPaths[Chain.Near];
+        const derivationPath = currentPath ? parseDerivationPath(currentPath, Chain.Near) : null;
+        const derivation = derivationPath ? { [Chain.Near]: derivationPath } : 0;
+
+        await swapKit.connectKeystore?.(
+          [Chain.Near],
+          await decryptFromKeystore(keystore, password),
+          derivation,
+          accountId ? { nearAccountId: accountId } : undefined,
+        );
+
+        return await showSwitchedAddress(Chain.Near);
+      } catch (error) {
+        captureWidgetError(error, {
+          category: "wallet",
+          tags: { action: "switch_near_account", chain: Chain.Near, provider: "keystore" },
+        });
+        throw error;
+      }
+    },
+    [swapKit, derivationPaths, showSwitchedAddress],
+  );
+
   const switchDeviceDerivation = useCallback(
     async ({ chain, derivationPath }: { chain: Chain; derivationPath: DerivationPathArray }) => {
       const device = swapKit?.getWallet(chain)?.walletType;
@@ -914,6 +948,7 @@ export const useSwapKit = (): UseSwapKitReturn => {
       refreshBalances,
       switchDeviceDerivation,
       switchKeystoreDerivation,
+      switchKeystoreNearAccount,
     }),
     [
       swapKit,
@@ -937,6 +972,7 @@ export const useSwapKit = (): UseSwapKitReturn => {
       refreshBalances,
       switchDeviceDerivation,
       switchKeystoreDerivation,
+      switchKeystoreNearAccount,
     ],
   );
 };
