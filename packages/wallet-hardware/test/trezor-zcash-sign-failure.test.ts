@@ -76,7 +76,7 @@ describe("a Trezor refusing to sign a Zcash transaction", () => {
       chain: Chain.Zcash,
       code: "Failure_DataError",
       derivationPath,
-      message: "Not enough funds",
+      error: "Not enough funds",
       request: {
         branchId: ZcashConsensusBranchId.NU6,
         expiry: 0,

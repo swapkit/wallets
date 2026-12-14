@@ -10,7 +10,7 @@ import { Check, Copy } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import type { Control, FieldValues, Path } from "react-hook-form";
 import { useWatch } from "react-hook-form";
-import { buildSdkConfigPatch } from "../../controls/build-sdk-config-patch";
+import { buildSnippetSdkConfigPatch } from "../../controls/build-sdk-config-patch";
 import { DEFAULT_WIDGET_MODES } from "../../lib/widget-modes";
 import type { ControlsStoreFieldValues, WidgetMode } from "../../types";
 import { Button } from "./button";
@@ -120,7 +120,7 @@ function getNonDefaultModes(modes: WidgetMode[] | undefined) {
   return modes;
 }
 
-function buildSnippet(config: {
+type SnippetConfig = {
   widgetId: string;
   widgetKey: string;
   apiKey: string;
@@ -139,10 +139,13 @@ function buildSnippet(config: {
   themeTokens: Record<string, string | undefined>;
   apiKeys: ControlsStoreFieldValues["apiKeys"];
   integrations: ControlsStoreFieldValues["integrations"];
-}): string {
-  const attributes: string[] = [];
+  blockchairApiUrl: string;
+  rpcUrls: ControlsStoreFieldValues["rpcUrls"];
+  utxoDataProviders: ControlsStoreFieldValues["utxoDataProviders"];
+};
 
-  // Authentication — either api-key or widget-id + widget-key (HMAC mode requires both).
+// Authentication — either api-key or widget-id + widget-key (HMAC mode requires both).
+function addHtmlAuthAndDevAttributes(attributes: string[], config: SnippetConfig) {
   if (config.useApiKeyAuth && config.apiKey) {
     addHtmlAttribute(attributes, "api-key", config.apiKey);
   } else if (config.widgetId && config.widgetKey) {
@@ -154,7 +157,6 @@ function buildSnippet(config: {
     addHtmlAttribute(attributes, "api-base-url", config.apiBaseUrl);
   }
 
-  // Developer mode settings
   if (config.allowDerivationSelection) {
     attributes.push("  allow-derivation-selection");
   }
@@ -165,6 +167,35 @@ function buildSnippet(config: {
       addHtmlAttribute(attributes, "dev-api-url", config.devApiUrl);
     }
   }
+}
+
+function addJsxAuthAndDevProps(props: string[], config: SnippetConfig) {
+  if (config.useApiKeyAuth && config.apiKey) {
+    addJsxStringProp(props, "apiKey", config.apiKey);
+  } else if (config.widgetId && config.widgetKey) {
+    addJsxStringProp(props, "widgetId", config.widgetId);
+    addJsxStringProp(props, "widgetKey", config.widgetKey);
+  }
+
+  if (config.apiBaseUrl && config.apiBaseUrl !== "https://api.swapkit.dev") {
+    addJsxStringProp(props, "apiBaseUrl", config.apiBaseUrl);
+  }
+
+  if (config.allowDerivationSelection) {
+    props.push("  allowDerivationSelection");
+  }
+
+  if (config.developMode) {
+    props.push("  developMode");
+    if (config.devApiUrl) {
+      addJsxStringProp(props, "devApiUrl", config.devApiUrl);
+    }
+  }
+}
+
+function buildSnippet(config: SnippetConfig): string {
+  const attributes: string[] = [];
+  addHtmlAuthAndDevAttributes(attributes, config);
 
   // Wallet configuration (only if not "all")
   const wallets = config.enabledWalletOptions;
@@ -212,7 +243,7 @@ function buildSnippet(config: {
   // Wallet/integration credentials don't fit cleanly as flat attributes — emit
   // them as a JSON `config` payload that the web component parses + applies via
   // SKConfig.set. Only included when at least one wallet field is non-empty.
-  const sdkPatch = buildSdkConfigPatch({ apiKeys: config.apiKeys, integrations: config.integrations });
+  const sdkPatch = buildSnippetSdkConfigPatch(config);
   if (Object.keys(sdkPatch).length > 0) {
     // HTML attribute values can't contain unescaped double quotes; use single
     // quotes for the attribute and escape any singles in the JSON.
@@ -234,49 +265,9 @@ function buildSnippet(config: {
 // React variant — mirrors buildSnippet but emits JSX. The React widget now
 // supports every WC attribute as a typed prop (developMode, devApiUrl, config),
 // so no SKConfig.set() shim at module scope is needed.
-function buildReactSnippet(config: {
-  widgetId: string;
-  widgetKey: string;
-  apiKey: string;
-  useApiKeyAuth: boolean;
-  apiBaseUrl: string;
-  developMode: boolean;
-  devApiUrl: string;
-  allowDerivationSelection: boolean;
-  enabledWalletOptions: WalletOption[] | "all";
-  enabledChains: Chain[] | "all";
-  inputAsset: string;
-  outputAsset: string;
-  logoUrl: string;
-  modes: WidgetMode[];
-  showLogo: boolean;
-  themeTokens: Record<string, string | undefined>;
-  apiKeys: ControlsStoreFieldValues["apiKeys"];
-  integrations: ControlsStoreFieldValues["integrations"];
-}): string {
+function buildReactSnippet(config: SnippetConfig): string {
   const props: string[] = [];
-
-  if (config.useApiKeyAuth && config.apiKey) {
-    addJsxStringProp(props, "apiKey", config.apiKey);
-  } else if (config.widgetId && config.widgetKey) {
-    addJsxStringProp(props, "widgetId", config.widgetId);
-    addJsxStringProp(props, "widgetKey", config.widgetKey);
-  }
-
-  if (config.apiBaseUrl && config.apiBaseUrl !== "https://api.swapkit.dev") {
-    addJsxStringProp(props, "apiBaseUrl", config.apiBaseUrl);
-  }
-
-  if (config.allowDerivationSelection) {
-    props.push("  allowDerivationSelection");
-  }
-
-  if (config.developMode) {
-    props.push("  developMode");
-    if (config.devApiUrl) {
-      addJsxStringProp(props, "devApiUrl", config.devApiUrl);
-    }
-  }
+  addJsxAuthAndDevProps(props, config);
 
   // Wallets — empty array maps to the special "none" sentinel (same as the WC
   // emits `wallets="none"`); a non-empty list becomes a JSX array literal.
@@ -332,7 +323,7 @@ function buildReactSnippet(config: {
   // Wallet/integration credentials — emitted as a typed `config` prop on the
   // widget. The widget merges this into the global SKConfig store before any
   // wallet connect, matching the WC's behavior.
-  const sdkPatch = buildSdkConfigPatch({ apiKeys: config.apiKeys, integrations: config.integrations });
+  const sdkPatch = buildSnippetSdkConfigPatch(config);
   if (Object.keys(sdkPatch).length > 0) {
     props.push(`  config={${JSON.stringify(sdkPatch)}}`);
   }
@@ -388,6 +379,9 @@ export function SnippetGenerator<TFieldValues extends FieldValues>({
       "fontFamily",
       "apiKeys",
       "integrations",
+      "blockchairApiUrl",
+      "rpcUrls",
+      "utxoDataProviders",
     ] as Path<TFieldValues>[],
   });
 
@@ -426,6 +420,9 @@ export function SnippetGenerator<TFieldValues extends FieldValues>({
     fontFamily,
     apiKeys,
     integrations,
+    blockchairApiUrl,
+    rpcUrls,
+    utxoDataProviders,
   ] = values as unknown as [
     string,
     string,
@@ -461,6 +458,9 @@ export function SnippetGenerator<TFieldValues extends FieldValues>({
     string,
     ControlsStoreFieldValues["apiKeys"],
     ControlsStoreFieldValues["integrations"],
+    string,
+    ControlsStoreFieldValues["rpcUrls"],
+    ControlsStoreFieldValues["utxoDataProviders"],
   ];
 
   const sharedConfig = useMemo(
@@ -469,6 +469,7 @@ export function SnippetGenerator<TFieldValues extends FieldValues>({
       apiBaseUrl,
       apiKey,
       apiKeys,
+      blockchairApiUrl,
       devApiUrl,
       developMode,
       enabledChains,
@@ -482,6 +483,7 @@ export function SnippetGenerator<TFieldValues extends FieldValues>({
       logoUrl,
       modes,
       outputAsset,
+      rpcUrls,
       showLogo,
       themeTokens: {
         borderRadius,
@@ -503,6 +505,7 @@ export function SnippetGenerator<TFieldValues extends FieldValues>({
         fontFamily,
       },
       useApiKeyAuth,
+      utxoDataProviders,
       widgetId,
       widgetKey,
     }),
@@ -542,6 +545,9 @@ export function SnippetGenerator<TFieldValues extends FieldValues>({
       fontFamily,
       apiKeys,
       integrations,
+      blockchairApiUrl,
+      rpcUrls,
+      utxoDataProviders,
     ],
   );
 

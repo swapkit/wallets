@@ -25,6 +25,8 @@ const config = {
       },
       borderRadius: {
         "2xl": "var(--sk-ui-radius)",
+        card: "calc(var(--sk-ui-radius) * 2)",
+        control: "calc(var(--sk-ui-radius) * 1.5)",
         DEFAULT: "var(--sk-ui-radius)",
         lg: "var(--sk-ui-radius)",
         md: "var(--sk-ui-radius)",

@@ -48,7 +48,10 @@ describe("getLimitOrderDetailModel", () => {
     expect(model.timeline).toEqual([]);
     expect(model.timelineEmpty).toStartWith("No transactions yet.");
     expect(model.expiry).toEqual({ countdown: "6d 21h", time: Date.parse(order.expiresAt) });
-    expect(model.address).toEqual({ label: "Receiving at", value: "0xreceiver" });
+    expect(model.addresses.map(({ label, value }) => [label, value])).toEqual([
+      ["From", "0xmaker"],
+      ["To", "0xreceiver"],
+    ]);
     expect(model.action).toBe("cancel");
   });
 
@@ -114,7 +117,7 @@ describe("getLimitOrderDetailModel", () => {
     );
   });
 
-  test("cancelled with refund: refund block, flat final fees, returned to the maker, value when placed", () => {
+  test("cancelled with refund: refund block, flat final fees, both addresses with their chains, value when placed", () => {
     const order = makeOrder({
       buyAmount: "7.1",
       buyAsset: "ETH.ETH",
@@ -143,7 +146,10 @@ describe("getLimitOrderDetailModel", () => {
     expect(model.fees.caption).toStartWith("Returning your funds cost a network fee.");
     expect(model.summary).toEqual([{ key: "placed", label: "Value when placed", value: "≈ $16,000.00" }]);
     expect(model.timeline.map(({ title }) => title)).toEqual(["Deposit", "Refund"]);
-    expect(model.address).toEqual({ label: "Returned to", value: "bc1qmaker" });
+    expect(model.addresses.map(({ chainName, label, value }) => [label, chainName, value])).toEqual([
+      ["From", "Bitcoin", "bc1qmaker"],
+      ["To", "Ethereum", "0xreceiver"],
+    ]);
     expect(model.expiry).toBeNull();
     expect(model.action).toBe("placeNew");
   });
@@ -200,7 +206,6 @@ describe("getLimitOrderDetailModel", () => {
       "Charged on the 0.4 ETH that actually filled. The unfilled 1,980 USDT cost you nothing.",
     );
     expect(model.timeline.map(({ title }) => title)).toEqual(["Fill"]);
-    expect(model.address).toEqual({ label: "Received at", value: "0xreceiver" });
     expect(model.expiry).toBeNull();
     expect(model.action).toBe("placeNew");
   });
@@ -238,7 +243,6 @@ describe("getLimitOrderDetailModel", () => {
     expect(model.progress).toBeNull();
     expect(model.summary).toEqual([{ key: "placed", label: "Value when placed", value: "≈ $965.00" }]);
     expect(model.timelineEmpty).toBe("No transactions. Nothing ever moved on-chain, so there is nothing to look up.");
-    expect(model.address).toBeNull();
     expect(model.action).toBe("placeNew");
   });
 

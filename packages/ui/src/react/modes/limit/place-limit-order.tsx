@@ -8,7 +8,6 @@ import {
   getLimitErrorKey,
   getLimitErrorMessage,
   isInvalidState,
-  isLimitUserRejection,
   LIMIT_BUILD_ERROR_KEYS,
   LIMIT_SIGN_ERROR_KEYS,
   LIMIT_SUBMIT_ERROR_KEYS,
@@ -18,6 +17,7 @@ import type { LimitDirection } from "../../lib/limit-orders/price";
 import { limitOrderKeys } from "../../lib/limit-orders/query-keys";
 import { getTicker } from "../../lib/limit-orders/row-model";
 import type { QueryClient } from "../../lib/query-client";
+import { isUserRejection } from "../../lib/user-rejection";
 import { addSentryBreadcrumb, captureWidgetError, isErrorCaptured } from "../../sentry";
 import { useTransactionHistoryStore } from "../../stores/transaction-history-store";
 import { confirmAndSendApproval, type EVMWallet } from "../swap/approval";
@@ -28,6 +28,7 @@ import {
   type LimitHeldOrder,
   type LimitOrderArtifact,
   releaseHeldLimitOrder,
+  releasePlacedLimitOrder,
   useLimitOrderStore,
 } from "./limit-order-store";
 
@@ -141,7 +142,7 @@ function handleBuildError(error: unknown, draft: LimitOrderDraft, context: Limit
 function handleSignError(error: unknown, held: LimitHeldOrder, stage: LimitStage) {
   const { build, kind, route } = held;
 
-  if (isLimitUserRejection(error)) {
+  if (isUserRejection(error)) {
     addSentryBreadcrumb("Limit order rejected in wallet", "transaction", getOrderTags(route, kind));
     releaseHeldLimitOrder();
     toast.warning(USER_REJECTED_MESSAGE, { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
@@ -187,7 +188,7 @@ function handleSubmitError(error: unknown, held: LimitHeldOrder, context: LimitO
       depositTxHash,
       orderId: build.orderId,
     });
-    releaseHeldLimitOrder();
+    releasePlacedLimitOrder();
     void context.queryClient.invalidateQueries({ queryKey: limitOrderKeys.all(context.apiConfigKey) });
     toast.success("Deposit sent — your order will appear in Activity shortly.", {
       toasterId: SWAPKIT_WIDGET_TOASTER_ID,
@@ -317,7 +318,7 @@ async function submitStep(held: LimitHeldOrder, context: LimitOrderContext, prog
 
   addSentryBreadcrumb("Limit order placed", "transaction", { ...getOrderTags(route, kind), orderId: build.orderId });
   void context.queryClient.invalidateQueries({ queryKey: limitOrderKeys.all(context.apiConfigKey) });
-  releaseHeldLimitOrder();
+  releasePlacedLimitOrder();
   showPlacedToast(submitting, artifact);
 }
 

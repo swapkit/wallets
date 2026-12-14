@@ -132,7 +132,7 @@ export async function getCardanoSigner({
   const { derivationType, mainnet } = getConnectParams(connect);
   const TrezorConnect = connect.default;
 
-  // One device call: a second one right after would need a new Connect popup
+  // One bundled call so the user approves once in Trezor Suite
   const keysResult = await TrezorConnect.cardanoGetPublicKey({
     bundle: [path, stakingPath].map((keyPath) => ({ derivationType, path: keyPath })),
   });

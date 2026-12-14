@@ -90,7 +90,7 @@ describe("ADVERSARIAL: sanitizeEvent — nested object scrubbing", () => {
     const walletInfo = result.extra?.walletInfo as any;
     expect(walletInfo).toBeDefined();
     expect(walletInfo.privateKey).toBeUndefined();
-    expect(walletInfo.address).toBe("0x1234");
+    expect(walletInfo.address).toBe("[ADDRESS]");
   });
 
   test("FIXED: array of objects containing sensitive data in extra is scrubbed", () => {
@@ -108,9 +108,9 @@ describe("ADVERSARIAL: sanitizeEvent — nested object scrubbing", () => {
     const wallets = result.extra?.wallets as any[];
     expect(wallets).toBeDefined();
     expect(wallets).toHaveLength(2);
-    expect(wallets[0].address).toBe("0x1234");
+    expect(wallets[0].address).toBe("[ADDRESS]");
     expect(wallets[0].privateKey).toBeUndefined();
-    expect(wallets[1].address).toBe("0x5678");
+    expect(wallets[1].address).toBe("[ADDRESS]");
     expect(wallets[1].secret).toBeUndefined();
   });
 
@@ -436,8 +436,8 @@ describe("ADVERSARIAL: SENSITIVE_KEYS coverage for context fields", () => {
     // password is now stripped from contexts too
     expect(result.contexts?.wallet?.password).toBeUndefined();
 
-    // Non-sensitive keys pass through
-    expect(result.contexts?.wallet?.address).toBe("0x123");
+    // Wallet addresses are hidden too
+    expect(result.contexts?.wallet?.address).toBe("[ADDRESS]");
   });
 });
 
@@ -454,7 +454,6 @@ describe("ADVERSARIAL: sanitizeEvent — tag scrubbing", () => {
 
     // privateKey is a sensitive key, stripped entirely
     expect(result.tags?.privateKey).toBeUndefined();
-    // walletAddress is not sensitive and not a hex pattern, passes through
-    expect(result.tags?.walletAddress).toBe("0x742d35Cc6634C0532925a3b844Bc9e7595f2bD12");
+    expect(result.tags?.walletAddress).toBe("[ADDRESS]");
   });
 });

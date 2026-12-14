@@ -1,5 +1,19 @@
 # @internal/playground-vite-lite
 
+## 0.0.44
+
+### Patch Changes
+
+- Updated dependencies [`78b861c`, `9370c98`, `39b158b`, `f70c8f8`, `b91c464`, `5b5422e`, `ff323de`, `0d84ba0`, `cac3480`, `6efa6d5`, `7b9ade4`, `f12246a`, `99081ea`, `781bdd6`, `db2069d`, `72e9d83`, `0e0a32d`, `ae3d67c`, `cec4177`, `3446842`, `da3e79d`, `db7cacf`, `6ebbd67`, `2bf3215`, `7069d78`, `7419fcd`, `3a97c89`]:
+  - @swapkit/ui@0.31.0
+
+## 0.0.43
+
+### Patch Changes
+
+- Updated dependencies [`59180e3`, `c9f0f8e`, `603f1d5`, `f1d074d`, `959030d`, `df856df`, `0a40da9`, `167f665`, `80f21eb`, `5632795`, `0732793`, `1d746f4`, `e30a445`, `015d2c9`, `42a838b`, `b884d44`, `43257d5`, `3f5748a`, `08765cf`, `80dde1f`, `50acc25`, `5aecd7c`, `f243e39`, `365f425`, `7c697e4`, `9124840`, `17fc898`, `f8db5b1`, `f894956`, `737d055`, `9d9e5b0`, `aff6061`, `4f9fd53`, `ca93e58`, `73e412d`]:
+  - @swapkit/ui@0.30.0
+
 ## 0.0.42
 
 ### Patch Changes

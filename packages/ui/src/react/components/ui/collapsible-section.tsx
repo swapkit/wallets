@@ -11,14 +11,29 @@ type CollapsibleSectionProps = {
   defaultOpen?: boolean;
   children: React.ReactNode;
   className?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 };
 
-export function CollapsibleSection({ title, defaultOpen = false, children, className }: CollapsibleSectionProps) {
-  const [isOpen, setIsOpen] = useState(defaultOpen);
+export function CollapsibleSection({
+  title,
+  defaultOpen = false,
+  children,
+  className,
+  open,
+  onOpenChange,
+}: CollapsibleSectionProps) {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
+  const isOpen = open ?? uncontrolledOpen;
+  const setIsOpen = (next: boolean) => {
+    setUncontrolledOpen(next);
+    onOpenChange?.(next);
+  };
 
   return (
     <div className={cn("sk-ui-rounded-lg sk-ui-border sk-ui-border-border", className)}>
       <Button
+        aria-expanded={isOpen}
         className="sk-ui-h-auto sk-ui-min-h-10 sk-ui-w-full sk-ui-justify-between sk-ui-gap-3 sk-ui-rounded-b-none sk-ui-px-4 sk-ui-py-3"
         onClick={() => setIsOpen(!isOpen)}
         type="button"

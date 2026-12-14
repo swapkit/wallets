@@ -203,28 +203,30 @@ export function useCancelLimitOrder(
     [order.orderId, swapKit],
   );
 
+  const prepare = useCallback(async () => {
+    if (!swapKit) return;
+    addStageBreadcrumb("build", order);
+    let build: LimitOrderCancelBuildResponse;
+    try {
+      build = await swapKit.limitOrder.cancel.build({ orderId: order.orderId });
+    } catch (error) {
+      const kind = fail(error, "build");
+      if (kind === "invalidState") return;
+      toast.error(getCancelErrorMessage(kind, getLimitErrorMessage(error)), { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
+      finish();
+      return;
+    }
+
+    const shape = classifyCancelBuild(build);
+    dispatch({ build, shape, type: "built", variant: getCancelVariant(order, shape) });
+    if (build.cancelTx) void estimateFee(build.cancelTx);
+  }, [estimateFee, fail, finish, order, swapKit]);
+
   useEffect(() => {
     if (started.current || !swapKit) return;
     started.current = true;
-
-    void (async () => {
-      addStageBreadcrumb("build", order);
-      let build: LimitOrderCancelBuildResponse;
-      try {
-        build = await swapKit.limitOrder.cancel.build({ orderId: order.orderId });
-      } catch (error) {
-        const kind = fail(error, "build");
-        if (kind === "invalidState") return;
-        toast.error(getCancelErrorMessage(kind, getLimitErrorMessage(error)), { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
-        finish();
-        return;
-      }
-
-      const shape = classifyCancelBuild(build);
-      dispatch({ build, shape, type: "built", variant: getCancelVariant(order, shape) });
-      if (build.cancelTx) void estimateFee(build.cancelTx);
-    })();
-  }, [estimateFee, fail, finish, order, swapKit]);
+    void prepare();
+  }, [prepare, swapKit]);
 
   const applyResult = useCallback(
     (result: LimitOrderCancelSubmitResponse) => {
@@ -264,13 +266,20 @@ export function useCancelLimitOrder(
         const kind = fail(error, "submit", shape);
         if (kind === "invalidState") return;
         const message = getCancelErrorMessage(kind, getLimitErrorMessage(error));
-        setLimitOrderCancelEntry(order.orderId, { artifact, message, phase: "submitFailed", shape });
+        const resign = kind === "signatureInvalid";
+        setLimitOrderCancelEntry(order.orderId, {
+          artifact,
+          message,
+          phase: "submitFailed",
+          shape,
+          ...(resign && { resign: true }),
+        });
         if (!open.current) {
           toast.error("Your cancellation wasn't submitted. Open the order to try again.", {
             toasterId: SWAPKIT_WIDGET_TOASTER_ID,
           });
         }
-        dispatch({ message, type: "submitFailed" });
+        dispatch({ message, resign, type: "submitFailed" });
         return;
       }
       applyResult(result);
@@ -311,8 +320,13 @@ export function useCancelLimitOrder(
     if (state.phase !== "submitFailed") return;
     addSentryBreadcrumb("Limit cancel submit retried", "ui", getTags(order, state.shape));
     dispatch({ type: "retry" });
+    if (state.resign) {
+      clearLimitOrderCancel(order.orderId);
+      await prepare();
+      return;
+    }
     await submit(state.artifact, state.shape);
-  }, [order, state, submit]);
+  }, [order, prepare, state, submit]);
 
   const discard = useCallback(() => {
     if (state.phase !== "submitFailed" || state.shape === "evmTx") return;

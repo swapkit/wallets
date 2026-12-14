@@ -6,13 +6,15 @@ import {
   type LimitOrderCancelBuildResponse,
 } from "@swapkit/helpers";
 import { getAssetChain } from "../asset-chain";
+import { isUserRejection } from "../user-rejection";
 import { hasFills, isNativeOneinchSell } from "./amounts";
 import { getLimitOrderStatusLine } from "./detail-model";
-import { getLimitErrorKey, isActionUnavailable, isInvalidState, isLimitUserRejection } from "./errors";
+import { getLimitErrorKey, isActionUnavailable, isCancelSignatureInvalid, isInvalidState } from "./errors";
 import { formatOrderAmount, getTicker } from "./row-model";
 import { isUiCancellableStatus } from "./status";
 
-export type LimitCancelShape = "evmTx" | "typedData" | "btcMessage" | "none";
+export type LimitCancelShape = "evmTx" | "typedData" | "message" | "none";
+export type LimitCancelBuild = LimitOrderCancelBuildResponse;
 export type LimitCancelVariant = "inWallet" | "escrowed" | "deposited" | "partiallyFilled";
 export type LimitCancelErrorKind =
   | "rejected"
@@ -20,6 +22,7 @@ export type LimitCancelErrorKind =
   | "unavailable"
   | "walletCannotSign"
   | "unsupportedShape"
+  | "signatureInvalid"
   | "failed";
 
 export type LimitCancelArtifact = { txHash: string } | { signature: string } | Record<string, never>;
@@ -44,11 +47,11 @@ const WALLET_CANNOT_SIGN_KEYS = new Set([
 ]);
 
 export function classifyCancelBuild(
-  build: Pick<LimitOrderCancelBuildResponse, "btcSignaturePreimage" | "cancelTx" | "typedData">,
+  build: Pick<LimitCancelBuild, "btcSignaturePreimage" | "cancelTx" | "messageToSign" | "typedData">,
 ): LimitCancelShape {
   if (build.cancelTx) return "evmTx";
   if (build.typedData) return "typedData";
-  if (build.btcSignaturePreimage) return "btcMessage";
+  if (build.messageToSign?.message || build.btcSignaturePreimage) return "message";
   return "none";
 }
 
@@ -99,9 +102,10 @@ export function getCancelGate({
 }
 
 export function classifyCancelError(error: unknown): LimitCancelErrorKind {
-  if (isLimitUserRejection(error)) return "rejected";
+  if (isUserRejection(error)) return "rejected";
   if (isInvalidState(error)) return "invalidState";
   if (isActionUnavailable(error)) return "unavailable";
+  if (isCancelSignatureInvalid(error)) return "signatureInvalid";
   const key = getLimitErrorKey(error);
   if (key === UNSUPPORTED_CANCEL_SHAPE_KEY) return "unsupportedShape";
   if (WALLET_CANNOT_SIGN_KEYS.has(key)) return "walletCannotSign";
@@ -119,7 +123,7 @@ export type LimitCancelState =
   | ({ phase: "ready" } & CancelBuildContext)
   | ({ phase: "signing" } & CancelBuildContext)
   | { phase: "submitting"; artifact: LimitCancelArtifact; shape: LimitCancelShape }
-  | { phase: "submitFailed"; artifact: LimitCancelArtifact; message: string; shape: LimitCancelShape }
+  | { phase: "submitFailed"; artifact: LimitCancelArtifact; message: string; resign?: true; shape: LimitCancelShape }
   | { phase: "racing" }
   | { phase: "raced"; order: LimitOrder | null }
   | { phase: "done"; status: LimitOrder["status"] }
@@ -130,7 +134,7 @@ export type LimitCancelEvent =
   | { type: "sign" }
   | { type: "signed"; artifact: LimitCancelArtifact }
   | { type: "signRejected" }
-  | { type: "submitFailed"; message: string }
+  | { type: "submitFailed"; message: string; resign?: boolean }
   | { type: "retry" }
   | { type: "race" }
   | { type: "raceSettled"; order: LimitOrder | null }
@@ -158,11 +162,14 @@ export function limitCancelReducer(state: LimitCancelState, event: LimitCancelEv
         ? { build: state.build, phase: "ready", shape: state.shape, variant: state.variant }
         : state;
     case "submitFailed":
-      return state.phase === "submitting" ? { ...state, message: event.message, phase: "submitFailed" } : state;
-    case "retry":
-      return state.phase === "submitFailed"
-        ? { artifact: state.artifact, phase: "submitting", shape: state.shape }
+      return state.phase === "submitting"
+        ? { ...state, message: event.message, phase: "submitFailed", ...(event.resign && { resign: true }) }
         : state;
+    case "retry":
+      if (state.phase !== "submitFailed") return state;
+      return state.resign
+        ? INITIAL_CANCEL_STATE
+        : { artifact: state.artifact, phase: "submitting", shape: state.shape };
     case "race":
       return { phase: "racing" };
     case "raceSettled":
@@ -198,6 +205,8 @@ export function getCancelErrorMessage(kind: LimitCancelErrorKind, detail: string
     case "walletCannotSign":
     case "unsupportedShape":
       return "This wallet can't cancel this order.";
+    case "signatureInvalid":
+      return "Your cancel signature wasn't accepted. It may have expired. Try again and sign with the wallet that placed the order.";
     default:
       return `Couldn't cancel the order: ${detail}`;
   }

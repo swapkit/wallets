@@ -13,6 +13,7 @@ import { toast } from "sonner";
 import { formatCurrency } from "../../lib/utils";
 import { getProviderLogoUrl } from "../components/config";
 import { SWAPKIT_WIDGET_TOASTER_ID } from "../components/ui/sonner";
+import { getErrorKey } from "../lib/api-errors";
 import { getErrorMessage } from "../lib/error-message";
 import { hasApiAuth, keepPreviousData, useApiConfig, useSwapKitQuery } from "../lib/query-client";
 import { formatSlippagePercent } from "../lib/slippage";
@@ -24,6 +25,7 @@ import { useDevRequestParams } from "./use-dev-request-params";
 import { useTokenPrices } from "./use-token-prices";
 
 const SWAP_QUOTE_QUERY_KEY = "swapQuote";
+const NO_ROUTES_MESSAGE = "No routes available for this swap";
 
 export type UseSwapQuoteReturn = ReturnType<typeof useSwapQuote>;
 
@@ -234,13 +236,18 @@ async function requestSwapQuote({
     if (signal.aborted) return null;
 
     if (!quote?.routes?.length) {
-      toast.error("No routes available for this swap", { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
+      toast.error(NO_ROUTES_MESSAGE, { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
       return null;
     }
 
     return quote;
   } catch (error) {
     if (signal.aborted) return null;
+
+    if (getErrorKey(error) === "noRoutesFound") {
+      toast.error(NO_ROUTES_MESSAGE, { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
+      return null;
+    }
 
     toast.error(`Failed to get quote: ${getErrorMessage(error)}`, { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
     throw error;

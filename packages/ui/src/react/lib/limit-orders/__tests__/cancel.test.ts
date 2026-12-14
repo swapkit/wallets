@@ -5,6 +5,7 @@ import { SwapKitPlugin } from "@swapkit/plugins/swapkit";
 import {
   classifyCancelBuild,
   classifyCancelError,
+  getCancelErrorMessage,
   getCancelGate,
   getCancelVariant,
   getInitialCancelState,
@@ -65,8 +66,20 @@ describe("classifyCancelBuild", () => {
   test("dispatches on the artifact the build carries", () => {
     expect(classifyCancelBuild(makeBuild({ cancelTx: CANCEL_TX }))).toBe("evmTx");
     expect(classifyCancelBuild(makeBuild({ typedData: TYPED_DATA }))).toBe("typedData");
-    expect(classifyCancelBuild(makeBuild({ btcSignaturePreimage: "preimage" }))).toBe("btcMessage");
+    expect(classifyCancelBuild(makeBuild({ btcSignaturePreimage: "preimage" }))).toBe("message");
     expect(classifyCancelBuild(makeBuild())).toBe("none");
+  });
+
+  test("a non-EVM message to sign needs a signature, with or without the Bitcoin legacy field", () => {
+    const tron = { ...makeBuild(), messageToSign: { message: "cancel order-1", scheme: "tip191" as const } };
+    const btc = {
+      ...makeBuild({ btcSignaturePreimage: "cancel order-1" }),
+      messageToSign: { message: "cancel order-1", scheme: "bip137" as const },
+    };
+    expect(classifyCancelBuild(tron)).toBe("message");
+    expect(classifyCancelBuild(btc)).toBe("message");
+    expect(classifyCancelBuild({ ...makeBuild(), messageToSign: null })).toBe("none");
+    expect(needsCancelSignature("message")).toBe(true);
   });
 
   test("only the no-artifact shape skips the signature", () => {
@@ -130,16 +143,25 @@ describe("getCancelGate", () => {
 
   test("a NEAR Bitcoin cancel needs a wallet that signs messages", () => {
     const order = makeOrder({ maker: BTC_ADDRESS, provider: ProviderName.NEAR, sellAsset: "BTC.BTC" });
-    const signer = { chain: Chain.Bitcoin, signing: { message: true }, signMessage: () => "" };
-    expect(gate({ canSignCancel: walletCanSignCancel(order, signer), connectedAddress: BTC_ADDRESS, order })).toEqual({
-      kind: "ready",
+    const directOnly = walletCanSignCancel(order, { chain: Chain.Bitcoin, signing: { direct: true } });
+    const signsMessages = walletCanSignCancel(order, {
+      chain: Chain.Bitcoin,
+      signing: { message: true },
+      signMessage: () => "",
     });
 
-    const canSignCancel = walletCanSignCancel(order, { chain: Chain.Bitcoin, signing: { direct: true } });
-    expect(gate({ canSignCancel, connectedAddress: BTC_ADDRESS, order })).toEqual({
+    expect(gate({ canSignCancel: directOnly, connectedAddress: BTC_ADDRESS, order })).toEqual({
       kind: "wallet",
       reason: "cannotSignCancel",
     });
+    expect(gate({ canSignCancel: signsMessages, connectedAddress: BTC_ADDRESS, order })).toEqual({ kind: "ready" });
+  });
+
+  test("a NEAR cancel on a chain without a message scheme needs no signature", () => {
+    const maker = "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh";
+    const order = makeOrder({ maker, provider: ProviderName.NEAR, sellAsset: "XRP.XRP" });
+    const canSignCancel = walletCanSignCancel(order, { chain: Chain.Ripple, signing: { direct: false } });
+    expect(gate({ canSignCancel, connectedAddress: maker, order })).toEqual({ kind: "ready" });
   });
 
   test("a Harbor Bitcoin cancel needs a wallet that signs Bitcoin messages", () => {
@@ -198,6 +220,16 @@ describe("classifyCancelError", () => {
       "walletCannotSign",
     );
     expect(classifyCancelError(new Error("boom"))).toBe("failed");
+  });
+
+  test("403 limitOrderCancelSignatureInvalid asks to sign again", () => {
+    const error = new SwapKitError(
+      { errorKey: "limitOrderCancelSignatureInvalid" as never, info: { status: 403 } },
+      { status: 403 },
+    );
+    expect(classifyCancelError(error)).toBe("signatureInvalid");
+    expect(getCancelErrorMessage("signatureInvalid", "Cancel authorisation expired")).toContain("Try again");
+    expect(getCancelErrorMessage("failed", "boom")).toBe("Couldn't cancel the order: boom");
   });
 });
 
@@ -275,6 +307,14 @@ describe("limitCancelReducer", () => {
     });
     expect(getInitialCancelState({ phase: "signing" })).toBe(INITIAL_CANCEL_STATE);
     expect(getInitialCancelState(undefined)).toBe(INITIAL_CANCEL_STATE);
+  });
+
+  test("an invalid signature restarts from build instead of resubmitting it", () => {
+    const signing = limitCancelReducer(ready, { type: "sign" });
+    const submitting = limitCancelReducer(signing, { artifact: { signature: "0xsig" }, type: "signed" });
+    const failed = limitCancelReducer(submitting, { message: "Sign again", resign: true, type: "submitFailed" });
+    expect(failed).toMatchObject({ phase: "submitFailed", resign: true });
+    expect(limitCancelReducer(failed, { type: "retry" })).toBe(INITIAL_CANCEL_STATE);
   });
 
   test("a race replaces any phase and settles with the refetched order", () => {

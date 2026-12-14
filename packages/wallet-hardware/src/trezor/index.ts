@@ -736,9 +736,10 @@ async function getTrezorWallet<T extends Chain>({
           throw new SwapKitError({
             errorKey: "wallet_trezor_failed_to_sign_transaction",
             info: {
-              ...result.error,
               chain,
+              code: result.error.code,
               derivationPath,
+              error: result.error.message,
               request: describeZcashSignRequest(signRequest),
               signingPath,
             },

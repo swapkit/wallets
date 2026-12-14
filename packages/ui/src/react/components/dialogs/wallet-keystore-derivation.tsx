@@ -10,6 +10,7 @@ import {
   DEFAULT_DERIVATION_SETTINGS,
   type DerivationSettings,
   derivationIssueFor,
+  followsWalletIndex,
   MAX_DERIVATION_INDEX,
   offersForcedScriptType,
   pathCountFor,
@@ -20,7 +21,6 @@ import {
 } from "../../lib/derivation-presets";
 import { ChainIcon } from "../simple/chain-icon";
 import { Chip } from "../ui/chip";
-import { CollapsibleSection } from "../ui/collapsible-section";
 import { IndexStepper } from "../ui/index-stepper";
 import { Input } from "../ui/input";
 
@@ -130,31 +130,11 @@ export function WalletKeystoreDerivation({
     onChange({ ...value, overrides: rest });
   }
 
-  const summary = overridden.length
-    ? `${overridden.length} ${overridden.length === 1 ? "chain" : "chains"} customised · wallet index ${accountIndex} elsewhere`
-    : `Wallet index ${accountIndex} on every chain`;
-
   const indexIssue = accountIndexIssue(value);
   const singleWalletChains = singleWalletChainsOffDefaultPath(chains, value);
 
   return (
-    <CollapsibleSection
-      title={
-        <span className="sk-ui-flex sk-ui-min-w-0 sk-ui-items-center sk-ui-gap-2">
-          <span className="sk-ui-flex sk-ui-min-w-0 sk-ui-flex-col">
-            <span>Derivation</span>
-            <span className="sk-ui-mt-0.5 sk-ui-min-w-0 sk-ui-truncate sk-ui-font-normal sk-ui-text-muted-foreground sk-ui-text-xs">
-              {summary}
-            </span>
-          </span>
-
-          {overridden.length > 0 && (
-            <span className="sk-ui-shrink-0 sk-ui-rounded-full sk-ui-bg-accent/10 sk-ui-px-2 sk-ui-py-0.5 sk-ui-text-[11px] sk-ui-text-accent">
-              {overridden.length} custom
-            </span>
-          )}
-        </span>
-      }>
+    <>
       <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-1">
         <div className="sk-ui-flex sk-ui-items-center sk-ui-justify-between sk-ui-gap-3">
           <span className="sk-ui-flex sk-ui-min-w-0 sk-ui-flex-col">
@@ -249,7 +229,7 @@ export function WalletKeystoreDerivation({
                     </span>
 
                     <span className="sk-ui-ml-auto sk-ui-flex sk-ui-shrink-0 sk-ui-items-center sk-ui-gap-2">
-                      {!isCustom && (
+                      {!(isCustom || followsWalletIndex(chain)) && (
                         <IndexStepper
                           disabled={disabled}
                           label={`${chain} wallet index`}
@@ -363,6 +343,6 @@ export function WalletKeystoreDerivation({
           </div>
         )}
       </div>
-    </CollapsibleSection>
+    </>
   );
 }

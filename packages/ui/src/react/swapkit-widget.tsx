@@ -10,10 +10,10 @@ import { useStore } from "zustand/react";
 import { cn } from "../lib/utils";
 import { SwapKitLogoHorizontalWhite } from "./assets/swapkit-logo-horizontal-white";
 import { WidgetModeSwitcher } from "./components/composable/widget-mode-switcher";
-import { getThemeTokenStyleProps, type SwapKitThemeTokens } from "./components/config";
+import type { SwapKitThemeTokens } from "./components/config";
 import { ALL_WALLET_OPTIONS } from "./components/dialogs/wallet-connect-dialog";
 import { WidgetErrorBoundary } from "./components/sentry-error-boundary";
-import { ThemeStyleContext, useThemeStyle } from "./components/theme-style-context";
+import { SwapKitThemeProvider, useThemeStyle } from "./components/theme-style-context";
 import { Toaster } from "./components/ui/sonner";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { type LimitFormPair, WidgetModesContext } from "./components/widget-modes-context";
@@ -31,7 +31,7 @@ import { captureWidgetError, disableTelemetry, initSentry } from "./sentry";
 import { resetWidgetFormStore, useWidgetFormStore } from "./stores/widget-form-store";
 import { SwapKitConfigProvider, useWalletsConfig } from "./swapkit-config-context";
 import { GAS_ASSET_IDS, scheduleBackgroundTokenLoad, useSwapKit } from "./swapkit-context";
-import type { ChainConfig, WalletConfig, WidgetMode } from "./types";
+import type { ChainConfig, WalletConfig, WidgetMode, WidgetPanelMode, WidgetSdkConfig } from "./types";
 
 export type SwapKitWidgetProps = {
   /** Widget ID (UUID) — required alongside `widgetKey` for HMAC auth. */
@@ -82,7 +82,7 @@ export type SwapKitWidgetProps = {
    * SKConfig store before any wallet connect, so wallet/integration credentials
    * are available on first paint.
    */
-  config?: { apiKeys?: Record<string, unknown>; integrations?: Record<string, unknown> };
+  config?: WidgetSdkConfig;
   allowDerivationSelection?: boolean;
   modes?: WidgetMode[];
   /** Sync amount and selected assets to the URL query string. Disabled by default; the studio enables it. */
@@ -92,10 +92,6 @@ export type SwapKitWidgetProps = {
 export function SwapKitWidget(props: SwapKitWidgetProps) {
   const { apiBaseUrl, apiKey, config, devApiUrl, developMode, widgetId, widgetKey } = props;
   useApplyWidgetSKConfig({ apiBaseUrl, apiKey, config, devApiUrl, developMode, widgetId, widgetKey });
-
-  const themeTokens = props.theme ?? props.colors;
-  // Shared through context so portaled content can apply the same variables inline
-  const themeStyle = useMemo(() => getThemeTokenStyleProps(themeTokens), [themeTokens]);
 
   return (
     // NuqsAdapter is required for `useQueryState` calls inside the widget
@@ -113,9 +109,9 @@ export function SwapKitWidget(props: SwapKitWidgetProps) {
             chains={props.chains}
             showExperimentalWallets={props.showExperimentalWallets}
             wallets={props.wallets}>
-            <ThemeStyleContext.Provider value={themeStyle}>
+            <SwapKitThemeProvider theme={props.theme ?? props.colors}>
               <SwapKitWidgetInner {...props} />
-            </ThemeStyleContext.Provider>
+            </SwapKitThemeProvider>
           </SwapKitConfigProvider>
         </WidgetErrorBoundary>
       </SwapKitQueryClientProvider>
@@ -125,7 +121,13 @@ export function SwapKitWidget(props: SwapKitWidgetProps) {
 
 const ASSET_PAIR_PARAMS = { input_asset: parseAsString, output_asset: parseAsString };
 
-function useLimitFormOpener({ selectMode, syncUrl }: { selectMode: (mode: WidgetMode) => void; syncUrl: boolean }) {
+function useLimitFormOpener({
+  selectMode,
+  syncUrl,
+}: {
+  selectMode: (mode: WidgetPanelMode) => void;
+  syncUrl: boolean;
+}) {
   const [, setPairParams] = useQueryStates(ASSET_PAIR_PARAMS);
 
   return useCallback(
@@ -166,11 +168,16 @@ function SwapKitWidgetInner({
 
   const isDev = useStore(swapKitConfigStore, (state) => state?.envs?.isDev ?? false);
   const modesKey = JSON.stringify(modesProp ?? null);
-  const modes = useMemo(() => resolveWidgetModes({ isDev, modes: JSON.parse(modesKey) }), [isDev, modesKey]);
-  const [selectedMode, setSelectedMode] = useState<WidgetMode>(() => modes[0]);
+  const { panelModes: modes, featureModes } = useMemo(
+    () => resolveWidgetModes({ isDev, modes: JSON.parse(modesKey) }),
+    [isDev, modesKey],
+  );
+  const walletEnabled = featureModes.includes("wallet");
+  const [selectedMode, setSelectedMode] = useState<WidgetPanelMode>(() => modes[0]);
   const activeMode = modes.includes(selectedMode) ? selectedMode : modes[0];
   const openLimitForm = useLimitFormOpener({ selectMode: setSelectedMode, syncUrl });
-  const modesContext = useMemo(() => ({ modes, openLimitForm }), [modes, openLimitForm]);
+  const modesContext = useMemo(() => ({ modes, openLimitForm, walletEnabled }), [modes, openLimitForm, walletEnabled]);
+
   useEffect(
     () => () => {
       resetWidgetFormStore();

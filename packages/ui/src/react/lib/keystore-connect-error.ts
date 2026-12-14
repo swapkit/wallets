@@ -4,11 +4,12 @@ const DERIVATION_ERROR_KEYS = new Set([
   "toolbox_utxo_unsupported_script_type",
 ]);
 
-export function connectErrorMessage(error: unknown) {
+export function connectErrorMessage(
+  error: unknown,
+  fallback = "You used an incorrect password or something went wrong.",
+) {
   const errorKey = (error as { errorKey?: string })?.errorKey;
-  if (!(errorKey && DERIVATION_ERROR_KEYS.has(errorKey))) {
-    return "You used an incorrect password or something went wrong.";
-  }
+  if (!(errorKey && DERIVATION_ERROR_KEYS.has(errorKey))) return fallback;
 
   const chain = (error as { info?: { chain?: string } })?.info?.chain;
 

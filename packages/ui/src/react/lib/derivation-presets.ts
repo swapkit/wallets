@@ -20,10 +20,49 @@ import {
 } from "@swapkit/helpers";
 import type { KeystoreDerivationPathMap, KeystoreDerivationPathMapOrIndex } from "@swapkit/wallet-keystore";
 
-export type DerivationStandardId = "default" | "legacy" | "segwit" | "taproot" | "ledgerLive" | "custom";
+type NamedStandardId = "legacy" | "segwit" | "taproot" | "ledgerLive";
+
+const RULE_STANDARD_IDS = ["mlDsa65"] as const;
+
+type RuleStandardId = (typeof RULE_STANDARD_IDS)[number];
+
+export type DerivationStandardId = "default" | NamedStandardId | RuleStandardId | "custom";
+
+export type ChainDerivationRule = {
+  standards: readonly { id: Exclude<DerivationStandardId, "custom">; label: string; path: UpdatableDerivationPath }[];
+  selectableSlot: boolean;
+  customPath: boolean;
+};
+
+// Chains whose standards are a closed list, because each path selects a different algorithm.
+export const CHAIN_DERIVATION_RULES: Partial<Record<Chain, ChainDerivationRule>> = {
+  [Chain.Quantus]: {
+    customPath: false,
+    selectableSlot: false,
+    standards: [
+      { id: "default", label: "ML-DSA-87", path: [44, 189189, 0, 0, 0] },
+      { id: "mlDsa65", label: "ML-DSA-65", path: [44, 189189, 0, 0, 1] },
+    ],
+  },
+};
+
+function ruleStandardFor(chain: Chain, standard: DerivationStandardId) {
+  return CHAIN_DERIVATION_RULES[chain]?.standards.find((option) => option.id === standard);
+}
+
+function isRuleStandardId(standard: DerivationStandardId): standard is RuleStandardId {
+  return (RULE_STANDARD_IDS as readonly string[]).includes(standard);
+}
 
 // These chains derive every level hardened, so a path typed without hardening still resolves hardened.
-const ALL_HARDENED_CHAINS: readonly Chain[] = [Chain.Aleo, Chain.Aptos, Chain.Solana, Chain.Stellar, Chain.Sui];
+const ALL_HARDENED_CHAINS: readonly Chain[] = [
+  Chain.Aleo,
+  Chain.Aptos,
+  Chain.Quantus,
+  Chain.Solana,
+  Chain.Stellar,
+  Chain.Sui,
+];
 
 function derivesAllHardened(chain: Chain) {
   return ALL_HARDENED_CHAINS.includes(chain);
@@ -33,7 +72,7 @@ function pathToString(chain: Chain, path: DerivationPathLike) {
   return derivationPathToString(path, { allHardened: derivesAllHardened(chain) });
 }
 
-const SHORT_NAMES: Record<Exclude<DerivationStandardId, "default">, string> = {
+const SHORT_NAMES: Record<NamedStandardId | "custom", string> = {
   custom: "Custom",
   ledgerLive: "Ledger Live",
   legacy: "Legacy",
@@ -43,6 +82,7 @@ const SHORT_NAMES: Record<Exclude<DerivationStandardId, "default">, string> = {
 
 function defaultName(chain: Chain, purpose: number) {
   if (purpose === UTXOPurpose.bech32) return "Native SegWit";
+  if (purpose === UTXOPurpose.taproot) return "Taproot";
   if (purpose === 1852) return "Shelley";
   if (purpose === 44) return EVMChains.includes(chain as EVMChain) ? "MetaMask · BIP44" : "BIP44";
 
@@ -75,6 +115,9 @@ export function hasNamedStandards(chain: Chain) {
 const CUSTOM_PATH_ONLY_CHAINS: readonly Chain[] = [Chain.Solana];
 
 export function allowsCustomPath(chain: Chain) {
+  const rule = CHAIN_DERIVATION_RULES[chain];
+  if (rule) return rule.customPath;
+
   return hasNamedStandards(chain) || CUSTOM_PATH_ONLY_CHAINS.includes(chain);
 }
 
@@ -85,17 +128,26 @@ export function pathCountFor(chain: Chain) {
 // Must mirror `createKeystoreWallet`'s four-level trim: a five-level shape moves Solana's default address.
 const FOUR_LEVEL_CHAINS: readonly Chain[] = [Chain.Solana, Chain.Aleo];
 
+function withWalletIndex(chain: Chain, path: UpdatableDerivationPath, index: number) {
+  return updateDerivationPath(path, ACCOUNT_INDEXED_CHAINS.includes(chain) ? { account: index } : { index });
+}
+
 export function connectorDefaultPath(chain: Chain, index: number) {
   const trimmed = (NetworkDerivationPath[chain] as readonly number[]).slice(
     0,
     FOUR_LEVEL_CHAINS.includes(chain) ? 4 : 5,
   ) as unknown as UpdatableDerivationPath;
 
-  return updateDerivationPath(trimmed, ACCOUNT_INDEXED_CHAINS.includes(chain) ? { account: index } : { index });
+  return withWalletIndex(chain, trimmed, index);
 }
 
 export function pathForStandard(chain: Chain, standard: DerivationStandardId, index: number) {
-  if (standard === "default" || standard === "custom") return connectorDefaultPath(chain, index);
+  const ruled = ruleStandardFor(chain, standard);
+  if (ruled) return withWalletIndex(chain, ruled.path, index);
+
+  if (standard === "default" || standard === "custom" || isRuleStandardId(standard)) {
+    return connectorDefaultPath(chain, index);
+  }
 
   if (standard === "taproot") {
     return updateDerivationPath(NetworkDerivationPath[chain], {
@@ -129,7 +181,7 @@ function belongsToChain(chain: Chain, generated: readonly number[]) {
   return generated[0] === own[0] || own[0] === UTXOPurpose.bech32;
 }
 
-const NAMED_STANDARDS: DerivationStandardId[] = ["legacy", "segwit", "taproot", "ledgerLive"];
+const NAMED_STANDARDS: NamedStandardId[] = ["legacy", "segwit", "taproot", "ledgerLive"];
 
 function namedStandardsFor(chain: Chain) {
   if (!hasNamedStandards(chain)) return [];
@@ -137,11 +189,16 @@ function namedStandardsFor(chain: Chain) {
   return isUTXOChain(chain) ? NAMED_STANDARDS.filter((standard) => standard !== "ledgerLive") : NAMED_STANDARDS;
 }
 
-export function standardsFor(chain: Chain) {
-  const named = namedStandardsFor(chain);
-  const seen: { id: DerivationStandardId; label: string; template: string }[] = [];
+type DerivationStandardOption = { id: DerivationStandardId; label: string; template: string };
 
-  for (const standard of ["default", ...named] as DerivationStandardId[]) {
+// Every standard the chain derives, the default included even when it is the only one.
+function chainStandards(chain: Chain): DerivationStandardOption[] {
+  const rule = CHAIN_DERIVATION_RULES[chain];
+  if (rule) return rule.standards.map(({ id, label }) => ({ id, label, template: templateFor(chain, id) }));
+
+  const seen: DerivationStandardOption[] = [];
+
+  for (const standard of ["default", ...namedStandardsFor(chain)] as const) {
     const generated = pathForStandard(chain, standard, 0) as readonly number[];
     if (standard !== "default" && !belongsToChain(chain, generated)) continue;
     if (!canEncodePath(chain, generated)) continue;
@@ -156,6 +213,12 @@ export function standardsFor(chain: Chain) {
     });
   }
 
+  return seen;
+}
+
+export function standardsFor(chain: Chain) {
+  const seen = chainStandards(chain);
+
   if (seen.length < 2 && !allowsCustomPath(chain)) return [];
 
   return allowsCustomPath(chain) ? [...seen, { id: "custom" as const, label: SHORT_NAMES.custom, template: "" }] : seen;
@@ -168,9 +231,10 @@ export function isUTXOChain(chain: Chain): chain is UTXOChain {
 function scriptTypesFor(chain: Chain): readonly UTXOScriptType[] {
   if (!isUTXOChain(chain)) return [];
 
-  return (NetworkDerivationPath[chain] as readonly number[])[0] === UTXOPurpose.bech32
-    ? UTXO_SCRIPT_TYPE_LIST
-    : [UTXOScriptType.P2PKH];
+  const purpose = (NetworkDerivationPath[chain] as readonly number[])[0];
+  if (purpose === UTXOPurpose.bech32) return UTXO_SCRIPT_TYPE_LIST;
+
+  return [chainDefaultScriptType(chain)];
 }
 
 export function chainDefaultScriptType(chain: UTXOChain) {
@@ -284,10 +348,19 @@ export function buildChainPath(chain: Chain, config: ChainDerivationConfig) {
   return pathForStandard(chain, config.standard, config.index === "" ? 0 : config.index);
 }
 
+// Without a selectable slot an override cannot pick its own index, so it follows the wallet index.
+export function followsWalletIndex(chain: Chain) {
+  return CHAIN_DERIVATION_RULES[chain]?.selectableSlot === false;
+}
+
+function overridePath(chain: Chain, override: ChainDerivationConfig, settings: DerivationSettings) {
+  return buildChainPath(chain, followsWalletIndex(chain) ? { ...override, index: settings.accountIndex } : override);
+}
+
 export function resolvedPathFor(chain: Chain, settings: DerivationSettings) {
   const override = settings.overrides[chain];
   const path = override
-    ? buildChainPath(chain, override)
+    ? overridePath(chain, override, settings)
     : connectorDefaultPath(chain, settings.accountIndex === "" ? 0 : settings.accountIndex);
 
   return path ? pathToString(chain, path) : null;
@@ -298,6 +371,47 @@ function varyingSlot(chain: Chain, standard: DerivationStandardId) {
   const atOne = pathForStandard(chain, standard, 1) as readonly number[];
 
   return atZero.findIndex((slot, position) => slot !== atOne[position]);
+}
+
+export type ChainDerivationOptions = {
+  standards: DerivationStandardOption[];
+  slot: "index" | "account" | null;
+  customPath: boolean;
+};
+
+function selectableSlotFor(chain: Chain) {
+  if (followsWalletIndex(chain) || SINGLE_WALLET_CHAINS.includes(chain)) return null;
+
+  return ACCOUNT_INDEXED_CHAINS.includes(chain) ? "account" : "index";
+}
+
+export function derivationOptionsFor(chain: Chain): ChainDerivationOptions | null {
+  const standards = chainStandards(chain);
+  const slot = selectableSlotFor(chain);
+  const customPath = allowsCustomPath(chain);
+
+  if (standards.length < 2 && !slot && !customPath) return null;
+
+  return { customPath, slot, standards };
+}
+
+export function currentDerivationFor(chain: Chain, path: string): { standard: DerivationStandardId; index: number } {
+  const slots = parseDerivationPath(path, chain);
+  if (!slots) return { index: 0, standard: "custom" };
+
+  const asString = pathToString(chain, slots);
+
+  for (const option of chainStandards(chain)) {
+    const slot = varyingSlot(chain, option.id);
+    const index = slot >= 0 ? slots[slot] : 0;
+    if (index === undefined) continue;
+
+    if (pathToString(chain, pathForStandard(chain, option.id, index)) === asString) {
+      return { index, standard: option.id };
+    }
+  }
+
+  return { index: 0, standard: "custom" };
 }
 
 function badgeLabel(label: string) {
@@ -329,35 +443,21 @@ export function describeDerivation(
   if (!slots) return null;
 
   const format = forcedScriptType ? FORCED_FORMAT_LABELS[forcedScriptType] : null;
+  const namesEveryStandard = CHAIN_DERIVATION_RULES[chain] !== undefined;
 
   const asString = pathToString(chain, slots);
-  if (asString === pathToString(chain, connectorDefaultPath(chain, 0)) && !format) return null;
+  if (asString === pathToString(chain, connectorDefaultPath(chain, 0)) && !format && !namesEveryStandard) return null;
 
-  const readSlot = (slot: number) => slots[slot];
+  const { index, standard } = currentDerivationFor(chain, path);
+  if (standard === "custom") return { format, index: null, label: "Custom" };
 
-  for (const option of standardsFor(chain)) {
-    if (option.id === "custom") continue;
+  const label = chainStandards(chain).find((option) => option.id === standard)?.label;
 
-    const slot = varyingSlot(chain, option.id);
-    const index = slot >= 0 ? readSlot(slot) : undefined;
-    if (index === undefined) continue;
-
-    if (pathToString(chain, pathForStandard(chain, option.id, index)) !== asString) continue;
-
-    return {
-      format,
-      index: index === 0 ? null : index,
-      label: option.id === "default" ? null : badgeLabel(option.label),
-    };
-  }
-
-  const defaultSlot = varyingSlot(chain, "default");
-  const defaultIndex = defaultSlot >= 0 ? readSlot(defaultSlot) : undefined;
-  if (defaultIndex !== undefined && pathToString(chain, connectorDefaultPath(chain, defaultIndex)) === asString) {
-    return { format, index: defaultIndex === 0 ? null : defaultIndex, label: null };
-  }
-
-  return { format, index: null, label: "Custom" };
+  return {
+    format,
+    index: index === 0 ? null : index,
+    label: label && (namesEveryStandard || standard !== "default") ? badgeLabel(label) : null,
+  };
 }
 
 export type DerivationIssue = "format" | "hardening" | "index";
@@ -421,7 +521,7 @@ export function buildKeystoreDerivation(chains: Chain[], settings: DerivationSet
 
   return chains.reduce((map, chain) => {
     const override = settings.overrides[chain];
-    const path = override ? buildChainPath(chain, override) : connectorDefaultPath(chain, accountIndex);
+    const path = override ? overridePath(chain, override, settings) : connectorDefaultPath(chain, accountIndex);
     if (!path) return map;
 
     // `KeystoreDerivationPathMap` is a conditional mapped type, which `isUTXOChain` cannot narrow — hence the cast.

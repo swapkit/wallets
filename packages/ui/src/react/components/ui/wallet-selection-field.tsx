@@ -32,6 +32,7 @@ const WALLET_GROUPS = {
   "Browser Extensions": [
     WalletOption.BITGET,
     WalletOption.BRAVE,
+    WalletOption.CIP30,
     WalletOption.COINBASE_WEB,
     WalletOption.KEEPKEY_BEX,
     WalletOption.KEPLR,
