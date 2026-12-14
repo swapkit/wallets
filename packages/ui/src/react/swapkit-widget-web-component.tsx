@@ -59,6 +59,7 @@ class SwapKitWidgetElement extends HTMLElement {
     "output-asset",
     "logo-url",
     "show-logo",
+    "sync-url",
     "color-primary",
     "color-secondary",
     "color-bg-hover",
@@ -128,6 +129,7 @@ class SwapKitWidgetElement extends HTMLElement {
     const telemetryOff = this.getAttribute("disable-telemetry");
     const allowDerivation = this.getAttribute("allow-derivation-selection");
     const showExperimentalWallets = this.getAttribute("show-experimental-wallets");
+    const syncUrl = this.getAttribute("sync-url");
     const themeTokens = this.parseThemeTokens();
     const hasThemeTokens = Object.keys(themeTokens).length > 0;
 
@@ -148,6 +150,7 @@ class SwapKitWidgetElement extends HTMLElement {
       sentryDsn: this.getAttribute("sentry-dsn"),
       showExperimentalWallets: showExperimentalWallets === "true" || showExperimentalWallets === "",
       showLogo: this.getAttribute("show-logo") !== "false",
+      syncUrl: syncUrl === "true" || syncUrl === "",
       wallets: this.parseWallets(),
       widgetId: this.getAttribute("widget-id"),
       widgetKey: this.getAttribute("widget-key"),
@@ -307,6 +310,7 @@ class SwapKitWidgetElement extends HTMLElement {
                 outputAsset={config.outputAsset}
                 showExperimentalWallets={config.showExperimentalWallets}
                 showLogo={config.showLogo}
+                syncUrl={config.syncUrl}
                 wallets={config.wallets}
                 widgetId={config.widgetId ?? ""}
                 widgetKey={config.widgetKey ?? ""}
