@@ -3,11 +3,7 @@ import { SwapKitApi } from "@swapkit/helpers/api";
 import type { LimitOrderCursors, LimitOrderPage } from "../lib/limit-orders/merge";
 import { getPollInterval } from "../lib/limit-orders/polling";
 import { limitOrderKeys } from "../lib/limit-orders/query-keys";
-import {
-  isTerminalLimitOrderStatus,
-  LIMIT_ORDER_SCOPE_STATUSES,
-  type LimitOrderScope,
-} from "../lib/limit-orders/status";
+import { isFilterableLimitOrderStatus, isTerminalLimitOrderStatus } from "../lib/limit-orders/status";
 import {
   type InfiniteData,
   type QueryClient,
@@ -21,17 +17,12 @@ export const LIMIT_ORDER_POLL_MS = 30_000;
 
 type LimitOrderListData = InfiniteData<LimitOrderPage, LimitOrderCursors>;
 
-function belongsToScope(scope: unknown, order: LimitOrder) {
-  if (scope !== "active" && scope !== "history") return true;
-  return (LIMIT_ORDER_SCOPE_STATUSES[scope as LimitOrderScope] as readonly string[]).includes(order.status);
-}
-
 export function patchLimitOrderInLists(queryClient: QueryClient, cfg: string, order: LimitOrder) {
+  const keep = isFilterableLimitOrderStatus(order.status);
   for (const [queryKey, data] of queryClient.getQueriesData<LimitOrderListData>({
     queryKey: limitOrderKeys.lists(cfg),
   })) {
     if (!data) continue;
-    const keep = belongsToScope(queryKey[3], order);
     let changed = false;
     const pages = data.pages.map((page) => {
       if (!page.orders.some(({ orderId }) => orderId === order.orderId)) return page;

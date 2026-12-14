@@ -2,6 +2,7 @@ import "@swapkit/wallets/register";
 
 import { Chain, type EIP6963Provider, getEIP6963Wallets, WalletOption } from "@swapkit/helpers";
 import type { GetExtendedPublicKey } from "@swapkit/wallets";
+import { getCardanoWallets } from "@swapkit/wallets/cardano";
 import { filterExperimentalChainsForWallet } from "../../lib/experimental-wallets";
 import type { WalletDescriptor } from "../../types";
 import { getWalletLogoUrl, WALLET_DISPLAY_NAMES } from "../config";
@@ -90,6 +91,41 @@ export function eip6963ToDescriptor(
     type: "eip6963",
     walletOption: mappedOption ?? WalletOption.EIP6963,
   };
+}
+
+// OKX Wallet and OneKey have their own entry in the list
+const CARDANO_KEYS_WITH_OWN_WALLET = new Set(["okxwallet", "onekey"]);
+// OneKey takes over `window.cardano` and also answers under these names
+const ONEKEY_CARDANO_ALIASES = new Set(["nami", "yoroi"]);
+
+function isOneKeyCardano() {
+  if (typeof window === "undefined") return false;
+  return Boolean((window as { cardano?: { isOneKey?: unknown } }).cardano?.isOneKey);
+}
+
+export function discoverCardanoWallets(): WalletDescriptor[] {
+  const listedNames = new Set<string>();
+  const hiddenKeys = isOneKeyCardano()
+    ? new Set([...CARDANO_KEYS_WITH_OWN_WALLET, ...ONEKEY_CARDANO_ALIASES])
+    : CARDANO_KEYS_WITH_OWN_WALLET;
+
+  return getCardanoWallets().flatMap((wallet): WalletDescriptor[] => {
+    // Some wallets inject the same provider under a legacy key as well
+    if (hiddenKeys.has(wallet.key) || listedNames.has(wallet.name)) return [];
+    listedNames.add(wallet.name);
+
+    return [
+      {
+        cardanoWallet: wallet,
+        displayName: wallet.name,
+        iconUrl: wallet.icon,
+        id: `cip30:${wallet.key}`,
+        supportedChains: [Chain.Cardano],
+        type: "cip30",
+        walletOption: WalletOption.CIP30,
+      },
+    ];
+  });
 }
 
 // Single source of truth for the chains a wallet can actually offer in this widget build.

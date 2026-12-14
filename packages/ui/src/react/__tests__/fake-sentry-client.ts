@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, type Mock, mock, spyOn } from "bun:test";
+import * as SentryCore from "@sentry/core";
 import type { Scope } from "@sentry/react";
 import * as SentryReact from "@sentry/react";
 
@@ -10,10 +11,12 @@ type BrowserClientOptions = ConstructorParameters<typeof SentryReact.BrowserClie
 // Annotated rather than inferred: the d.ts build cannot name Sentry's internal client options type.
 export interface FakeSentryClient {
   captureException: Mock<(exception: unknown, hint?: unknown, scope?: Scope) => string>;
+  captureMessage: Mock<(message: string, level?: string, hint?: unknown, scope?: Scope) => string>;
   /** The error and the scope data (tags, extra, contexts, breadcrumbs) of the first reported error. */
   captured(): { exception: unknown; scopeData: ReturnType<Scope["getScopeData"]> | undefined };
   /** Options of every client built since the current test started. */
   clientOptions: BrowserClientOptions[];
+  fetchHandlers: ((data: SentryCore.HandlerDataFetch) => void)[];
   init: Mock<() => void>;
   /** What the telemetry gate returns; reset to true before each test. */
   telemetryEnvironment: boolean;
@@ -50,6 +53,8 @@ export async function loadInitialisedSentry() {
  */
 export function installFakeSentryClient(): FakeSentryClient {
   const captureException = mock((_exception: unknown, _hint?: unknown, _scope?: Scope) => "test-event-id");
+  const captureMessage = mock((_message: string, _level?: string, _hint?: unknown, _scope?: Scope) => "test-event-id");
+  const fetchHandlers: FakeSentryClient["fetchHandlers"] = [];
   const clientOptions: BrowserClientOptions[] = [];
   const init = mock(() => {});
   const spies: { mockRestore(): void }[] = [];
@@ -60,7 +65,9 @@ export function installFakeSentryClient(): FakeSentryClient {
       return { exception, scopeData: scope?.getScopeData() };
     },
     captureException,
+    captureMessage,
     clientOptions,
+    fetchHandlers,
     init,
     telemetryEnvironment: true,
   };
@@ -68,16 +75,21 @@ export function installFakeSentryClient(): FakeSentryClient {
   beforeAll(() => {
     spies.push(
       spyOn(nodeEnv, "isTelemetryEnvironment").mockImplementation(() => fake.telemetryEnvironment),
+      spyOn(SentryCore, "addFetchInstrumentationHandler").mockImplementation((handler) => {
+        fetchHandlers.push(handler);
+      }),
       // bun-types only types spies on plain functions, so the constructor stand-in needs a cast.
       spyOn(SentryReact, "BrowserClient").mockImplementation(((options: BrowserClientOptions) => {
         clientOptions.push(options);
-        return { captureException, init };
+        return { captureException, captureMessage, init };
       }) as never),
     );
   });
 
   beforeEach(() => {
     captureException.mockClear();
+    captureMessage.mockClear();
+    fetchHandlers.length = 0;
     init.mockClear();
     clientOptions.length = 0;
     fake.telemetryEnvironment = true;

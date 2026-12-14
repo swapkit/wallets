@@ -1,7 +1,10 @@
 import { type ClassValue, clsx } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
-const twMergeWithPrefix = extendTailwindMerge({ prefix: "sk-ui-" });
+const twMergeWithPrefix = extendTailwindMerge({
+  extend: { theme: { borderRadius: ["card", "control"] } },
+  prefix: "sk-ui-",
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMergeWithPrefix(clsx(...inputs));

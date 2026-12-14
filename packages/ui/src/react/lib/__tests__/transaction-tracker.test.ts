@@ -1,7 +1,9 @@
-import { afterEach, describe, expect, type Mock, spyOn, test } from "bun:test";
-import { ChainId } from "@swapkit/helpers";
+import { afterEach, describe, expect, type Mock, mock, spyOn, test } from "bun:test";
+import { Chain, ChainId } from "@swapkit/helpers";
 import { SwapKitApi } from "@swapkit/helpers/api";
+import type { SwapKitClient } from "../../../swapkit-types";
 import { useTransactionHistoryStore } from "../../stores/transaction-history-store";
+import { useSwapKitStore } from "../../swapkit-context";
 import { startTransactionTracking } from "../transaction-tracker";
 
 const waitFor = async (condition: () => boolean) => {
@@ -50,5 +52,34 @@ describe("startTransactionTracking", () => {
     expect(clearIntervalSpy).not.toHaveBeenCalled();
     stopSecond();
     expect(clearIntervalSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test("reloads the sell and buy chain balances when a swap completes", async () => {
+    const trackerSpy = spyOn(SwapKitApi, "getTrackerDetails").mockResolvedValue({
+      legs: [],
+      status: "completed",
+    } as unknown as Awaited<ReturnType<typeof SwapKitApi.getTrackerDetails>>);
+    spies = [trackerSpy];
+
+    const getWalletWithBalance = mock(async (_chain: Chain) => ({}));
+    const swapKit = { getWallet: () => ({}), getWalletWithBalance } as unknown as SwapKitClient;
+    useSwapKitStore.getState().setSwapKit(swapKit);
+
+    useTransactionHistoryStore
+      .getState()
+      .addTransaction({
+        buyAsset: "BTC.BTC",
+        chainId: ChainId.Ethereum,
+        hash: "0xdef",
+        sellAsset: "ETH.ETH",
+        status: "pending",
+        type: "swap",
+      });
+    stops = [startTransactionTracking()];
+
+    await waitFor(() => getWalletWithBalance.mock.calls.length === 2);
+
+    expect(getWalletWithBalance.mock.calls.map(([chain]) => chain)).toEqual([Chain.Ethereum, Chain.Bitcoin]);
+    useSwapKitStore.getState().setSwapKit(null);
   });
 });

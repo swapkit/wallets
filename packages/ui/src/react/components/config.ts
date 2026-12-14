@@ -1,7 +1,7 @@
 import "@swapkit/wallets/register";
 
-import type { Chain, ProviderName, TokenNames } from "@swapkit/helpers";
-import { WalletOption } from "@swapkit/helpers";
+import type { ProviderName, TokenNames } from "@swapkit/helpers";
+import { Chain, WalletOption } from "@swapkit/helpers";
 
 const getAssetsBaseUrl = () => "https://tokens.swapkit.dev";
 
@@ -23,6 +23,8 @@ const WALLET_LOGO_ALIASES: Partial<Record<WalletOption, WalletOption>> = {
 };
 
 export const getWalletLogoUrl = (wallet: WalletOption | (string & {})) => {
+  // Each Cardano wallet brings its own icon; this stands for all of them
+  if (wallet === WalletOption.CIP30) return getChainLogoUrl(Chain.Cardano);
   const logoWallet = WALLET_LOGO_ALIASES[wallet as WalletOption] ?? wallet;
   return `${getAssetsBaseUrl()}/images/wallets/${logoWallet?.toLowerCase()}.png`;
 };
@@ -30,6 +32,7 @@ export const getWalletLogoUrl = (wallet: WalletOption | (string & {})) => {
 export const WALLET_DISPLAY_NAMES: Partial<Record<WalletOption, string>> = {
   [WalletOption.BITGET]: "Bitget",
   [WalletOption.BRAVE]: "Brave",
+  [WalletOption.CIP30]: "Cardano (CIP-30)",
   [WalletOption.COINBASE_MOBILE]: "Coinbase",
   [WalletOption.COINBASE_WEB]: "Coinbase",
   [WalletOption.COSMOSTATION]: "Cosmostation",
@@ -46,6 +49,7 @@ export const WALLET_DISPLAY_NAMES: Partial<Record<WalletOption, string>> = {
   [WalletOption.OKX_MOBILE]: "OKX",
   [WalletOption.ONEKEY]: "OneKey",
   [WalletOption.PASSKEYS]: "Passkeys",
+  [WalletOption.PETRA]: "Petra",
   [WalletOption.PHANTOM]: "Phantom",
   [WalletOption.RADIX_WALLET]: "Radix Wallet",
   [WalletOption.TALISMAN]: "Talisman",

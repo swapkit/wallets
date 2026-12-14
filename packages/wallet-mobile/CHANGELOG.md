@@ -1,5 +1,33 @@
 # @swapkit-dev/wallet-mobile
 
+## 4.3.36
+
+### Patch Changes
+
+- [#238](https://github.com/swapkit/wallets/pull/238) [`b513d40`](https://github.com/swapkit/wallets/commit/b513d408121085705c0d078433953b7b6c2611ad) Thanks [@ice-chillios](https://github.com/ice-chillios)! - Update SwapKit SDK dependencies:
+
+  - [#533](https://github.com/swapkit/sdk/pull/533) Move the NEAR toolbox and plugin from the deprecated @near-js/\* packages to near-api-js 7
+  - [#505](https://github.com/swapkit/sdk/pull/505) Add an Esplora UTXO data provider (via @swapkit/toolboxes@7.0.0)
+  - [#579](https://github.com/swapkit/sdk/pull/579) Show an error instead of an empty wallet when Blockchair fails (via @swapkit/toolboxes@7.0.0)
+  - [#575](https://github.com/swapkit/sdk/pull/575) Let a keystore use a named NEAR account such as alice.near (via @swapkit/toolboxes@7.0.0)
+  - [#576](https://github.com/swapkit/sdk/pull/576) Let Pearl swaps work without setting up your own Pearl node access (via @swapkit/toolboxes@7.0.0)
+  - [#573](https://github.com/swapkit/sdk/pull/573) Let Zcash sends work with QuickNode's Blockbook (via @swapkit/toolboxes@7.0.0)
+  - [#578](https://github.com/swapkit/sdk/pull/578) Fix CI: Fix the error shown when a named NEAR account doesn't exist (via @swapkit/toolboxes@7.0.0)
+  - [#580](https://github.com/swapkit/sdk/pull/580) Fix token approval from a swap route on EVM chains (via @swapkit/toolboxes@7.0.0)
+  - [#577](https://github.com/swapkit/sdk/pull/577) [Bot] Update Token List (via @swapkit/toolboxes@7.0.0)
+  - [#532](https://github.com/swapkit/sdk/pull/532) Register .near names from any NEAR wallet and confirm the account was created
+  - [#551](https://github.com/swapkit/sdk/pull/551) Sign NEAR limit order cancels with the connected wallet
+  - [#550](https://github.com/swapkit/sdk/pull/550) Taproot message signing and verification
+  - [#538](https://github.com/swapkit/sdk/pull/538) Swap quotes can ask for an exact output amount (via @swapkit/helpers@6.8.0)
+  - [#549](https://github.com/swapkit/sdk/pull/549) Add message signing and verification for Bitcoin-family chains, Tron, Solana and EVM (via @swapkit/helpers@6.8.0)
+  - [#552](https://github.com/swapkit/sdk/pull/552) Read Tron balances from the configured node so funded wallets stop showing as empty (via @swapkit/helpers@6.8.0)
+  - [#555](https://github.com/swapkit/sdk/pull/555) Fix Aptos token balances and reject incomplete addresses (via @swapkit/helpers@6.8.0)
+  - [#545](https://github.com/swapkit/sdk/pull/545) Stop Stellar token sends to accounts that cannot receive the token (via @swapkit/helpers@6.8.0)
+  - [#547](https://github.com/swapkit/sdk/pull/547) SwapKitApi.getGasRate returns the gas rates instead of always failing (via @swapkit/helpers@6.8.0)
+  - [#556](https://github.com/swapkit/sdk/pull/556) Large Solana transfers sign the exact amount, and oversized UTXO amounts are refused instead of rounded (via @swapkit/helpers@6.8.0)
+  - [#543](https://github.com/swapkit/sdk/pull/543) Reject Bitcoin-style sends that are too small before asking the user to sign (via @swapkit/helpers@6.8.0)
+  - …and 6 more dependency changes
+
 ## 4.3.35
 
 ### Patch Changes

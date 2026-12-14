@@ -1,8 +1,8 @@
 // @ts-nocheck - Test file with intentional mocking of browser globals
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { base58, base64 } from "@scure/base";
-import { Keypair, SystemProgram, Transaction } from "@solana/web3.js";
+import { Connection, Keypair, SystemProgram, Transaction } from "@solana/web3.js";
 import { Chain, SwapKitError, UTXOScriptType } from "@swapkit/helpers";
 import { getSolanaToolbox, verifySolanaSignedMessage } from "@swapkit/toolboxes/solana";
 import { getUtxoToolbox, verifyBitcoinSignedMessage } from "@swapkit/toolboxes/utxo";
@@ -92,6 +92,21 @@ describe("Bitget Sui signer", () => {
 
 describe("Bitget Solana signer", () => {
   const keypair = Keypair.generate();
+  const rpcMocks: { mockRestore: () => void }[] = [];
+
+  beforeAll(() => {
+    rpcMocks.push(
+      spyOn(globalThis, "fetch").mockResolvedValue(Response.json({ id: 1, jsonrpc: "2.0", result: "ok" })),
+      spyOn(Connection.prototype, "getLatestBlockhash").mockResolvedValue({
+        blockhash: "11111111111111111111111111111111",
+        lastValidBlockHeight: 1,
+      }),
+    );
+  });
+
+  afterAll(() => {
+    for (const mock of rpcMocks) mock.mockRestore();
+  });
 
   function transfer(lamports: number) {
     const transaction = new Transaction({ blockhash: "11111111111111111111111111111111", lastValidBlockHeight: 1 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { Toaster as Sonner, toast } from "sonner";
+import { useThemeStyle } from "../theme-style-context";
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
@@ -13,12 +14,15 @@ const toasterStyle = {
   "--normal-text": "hsl(var(--sk-ui-foreground))",
 } as React.CSSProperties;
 
+// The preflight class scopes the base styles, so a toaster rendered outside the widget root still gets them
 const Toaster = ({ style, ...props }: ToasterProps) => {
+  const themeStyle = useThemeStyle();
+
   return (
     <Sonner
-      className="sk-ui-toaster sk-ui-group"
+      className="swapkit-ui-preflight sk-ui-toaster sk-ui-group"
       id={SWAPKIT_WIDGET_TOASTER_ID}
-      style={{ ...toasterStyle, ...style }}
+      style={{ ...themeStyle, ...toasterStyle, ...style }}
       swipeDirections={[]}
       toastOptions={{
         classNames: {

@@ -21,10 +21,12 @@ import { captureWidgetError } from "../../sentry";
 import { useWalletsConfig } from "../../swapkit-config-context";
 import { useSwapKit } from "../../swapkit-context";
 import { Button } from "../ui/button";
+import { CollapsibleSection } from "../ui/collapsible-section";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "../ui/form";
 import { Input } from "../ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../ui/tabs";
+import { useWalletModeEnabled } from "../widget-modes-context";
 import { WalletKeystoreDerivation } from "./wallet-keystore-derivation";
 
 const step1Schema = z.object({
@@ -68,8 +70,12 @@ export function WalletKeystoreConnectDialog({ selectedChains }: WalletKeystoreCo
   const { connectKeystore, isConnectingWallet } = useSwapKit();
 
   const { allowDerivationSelection } = useWalletsConfig();
+  const walletModeEnabled = useWalletModeEnabled();
+  // With wallet mode on, paths are changed per chain from the wallet drawer instead.
+  const offersConnectDerivation = allowDerivationSelection && !walletModeEnabled;
 
   const [derivation, setDerivation] = useState<DerivationSettings>(DEFAULT_DERIVATION_SETTINGS);
+  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
 
   const connectChains = useMemo<Chain[]>(() => {
     const filtered =
@@ -80,7 +86,7 @@ export function WalletKeystoreConnectDialog({ selectedChains }: WalletKeystoreCo
     return filtered.length > 0 ? [...filtered] : [...KEYSTORE_SUPPORTED_CHAINS];
   }, [selectedChains]);
 
-  const hasInvalidDerivation = allowDerivationSelection && hasDerivationIssue(derivation, connectChains);
+  const hasInvalidDerivation = offersConnectDerivation && hasDerivationIssue(derivation, connectChains);
 
   const form = useForm<KeystoreFormData>({
     defaultValues: { currentStep: 1, keystoreFile: { file: undefined, keystore: undefined }, password: "" },
@@ -98,7 +104,7 @@ export function WalletKeystoreConnectDialog({ selectedChains }: WalletKeystoreCo
     if (!data?.password) return;
 
     try {
-      const keystoreDerivation = allowDerivationSelection ? buildKeystoreDerivation(connectChains, derivation) : 0;
+      const keystoreDerivation = offersConnectDerivation ? buildKeystoreDerivation(connectChains, derivation) : 0;
 
       await connectKeystore({ ...data?.keystoreFile, chains: connectChains }, data?.password, keystoreDerivation);
 
@@ -271,12 +277,20 @@ export function WalletKeystoreConnectDialog({ selectedChains }: WalletKeystoreCo
                   />
                 </Form>
 
-                <WalletKeystoreDerivation
-                  chains={allowDerivationSelection ? connectChains : []}
-                  disabled={isConnectingWallet}
-                  onChange={handleDerivationChange}
-                  value={derivation}
-                />
+                {offersConnectDerivation && (
+                  // Stays open while a path is invalid, so the reason Connect is disabled stays visible.
+                  <CollapsibleSection
+                    onOpenChange={(open) => setIsAdvancedOpen(open || hasInvalidDerivation)}
+                    open={isAdvancedOpen || hasInvalidDerivation}
+                    title="Custom addresses (Advanced)">
+                    <WalletKeystoreDerivation
+                      chains={connectChains}
+                      disabled={isConnectingWallet}
+                      onChange={handleDerivationChange}
+                      value={derivation}
+                    />
+                  </CollapsibleSection>
+                )}
               </div>
 
               <DialogFooter className="sk-ui-mt-4">

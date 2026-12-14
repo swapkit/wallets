@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 
 import { Chain, WalletOption } from "@swapkit/helpers";
 import {
+  discoverCardanoWallets,
   getAvailableFamilies,
   getChainFamilies,
   getChainFamily,
@@ -93,5 +94,54 @@ describe("wallet family select", () => {
     expect(getAvailableFamilies(chains, ["evm"])).toEqual(["solana"]);
     expect(getAvailableFamilies(chains, ["evm", "solana"])).toEqual([]);
     expect(getAvailableFamilies([Chain.Ethereum, Chain.Base], ["evm"])).toEqual([]);
+  });
+});
+
+describe("discoverCardanoWallets", () => {
+  const provider = (name: string) => ({
+    apiVersion: "1",
+    enable: () => Promise.resolve({}),
+    icon: `${name}.svg`,
+    name,
+  });
+
+  function discoverWith(cardano: Record<string, unknown>) {
+    const original = globalThis.window;
+    Object.assign(globalThis, { window: { cardano } });
+
+    try {
+      return discoverCardanoWallets().map(({ id, displayName, iconUrl }) => ({ displayName, iconUrl, id }));
+    } finally {
+      Object.assign(globalThis, { window: original });
+    }
+  }
+
+  test("lists each Cardano wallet once and leaves out the ones with their own entry", () => {
+    const wallets = discoverWith({
+      ccvault: provider("Eternl"),
+      eternl: provider("Eternl"),
+      lace: provider("Lace"),
+      okxwallet: provider("OKX Wallet"),
+      onekey: provider("OneKey"),
+      yoroi: provider("yoroi"),
+    });
+
+    expect(wallets).toEqual([
+      { displayName: "Eternl", iconUrl: "Eternl.svg", id: "cip30:ccvault" },
+      { displayName: "Lace", iconUrl: "Lace.svg", id: "cip30:lace" },
+      { displayName: "yoroi", iconUrl: "yoroi.svg", id: "cip30:yoroi" },
+    ]);
+  });
+
+  test("leaves out the Nami and Yoroi entries that OneKey answers for", () => {
+    const wallets = discoverWith({
+      isOneKey: true,
+      lace: provider("Lace"),
+      nami: provider("Nami"),
+      onekey: provider("OneKey"),
+      yoroi: provider("yoroi"),
+    });
+
+    expect(wallets).toEqual([{ displayName: "Lace", iconUrl: "Lace.svg", id: "cip30:lace" }]);
   });
 });

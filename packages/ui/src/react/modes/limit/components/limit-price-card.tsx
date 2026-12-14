@@ -6,6 +6,7 @@ import { cn } from "../../../../lib/utils";
 import { Card } from "../../../components/ui/card";
 import { Chip } from "../../../components/ui/chip";
 import { Input } from "../../../components/ui/input";
+import { parseAmountInput, preventInvalidAmountInput } from "../../../lib/amount-input";
 import {
   formatLimitPercent,
   getLimitPresets,
@@ -14,14 +15,6 @@ import {
   type LimitPriceBand,
   parseLimitPercentInput,
 } from "../../../lib/limit-orders/price";
-
-const SELECTED_PRESET_TOLERANCE = 0.05;
-
-function sanitizePrice(raw: string) {
-  const digits = raw.replace(/[^\d.]/g, "");
-  const dot = digits.indexOf(".");
-  return dot === -1 ? digits : `${digits.slice(0, dot + 1)}${digits.slice(dot + 1).replace(/\./g, "")}`;
-}
 
 function formatPercentField(percent: string | null) {
   const formatted = percent === null ? null : formatLimitPercent(percent);
@@ -70,6 +63,7 @@ export function LimitPriceCard({
   onPercentChange,
   onPriceChange,
   percent,
+  preset: selectedPreset,
   price,
   quoteTicker,
   summary,
@@ -81,8 +75,9 @@ export function LimitPriceCard({
   effectiveFillPrice: string;
   market: string;
   onPercentChange: (percent: string) => void;
-  onPriceChange: (price: string) => void;
+  onPriceChange: (price: string, preset?: number) => void;
   percent: string | null;
+  preset: number | null;
   price: string;
   quoteTicker: string;
   summary: ReactNode;
@@ -90,7 +85,6 @@ export function LimitPriceCard({
   const [isEditingPrice, setIsEditingPrice] = useState(false);
   const [percentDraft, setPercentDraft] = useState<string | null>(null);
   const bandClass = band ? BAND_INPUT_CLASSES[band] : undefined;
-  const percentValue = percent === null ? null : Number(percent);
   const presets = getLimitPresets({ direction, effectiveFillPrice });
 
   const commitPercent = () => {
@@ -119,8 +113,12 @@ export function LimitPriceCard({
               className={cn(INPUT_CLASS, bandClass)}
               disabled={disabled}
               inputMode="decimal"
+              onBeforeInput={preventInvalidAmountInput}
               onBlur={() => setIsEditingPrice(false)}
-              onChange={(event) => onPriceChange(sanitizePrice(event.target.value))}
+              onChange={(event) => {
+                const next = parseAmountInput(event.target.value);
+                if (next !== null) onPriceChange(next);
+              }}
               onFocus={() => setIsEditingPrice(true)}
               placeholder="0.00"
               value={isEditingPrice ? price : groupDigits(price)}
@@ -150,8 +148,8 @@ export function LimitPriceCard({
               <Chip
                 disabled={disabled || preset.displayPrice === null}
                 key={preset.percent}
-                onClick={() => preset.displayPrice && onPriceChange(preset.displayPrice)}
-                selected={percentValue !== null && Math.abs(percentValue - preset.percent) < SELECTED_PRESET_TOLERANCE}>
+                onClick={() => preset.displayPrice && onPriceChange(preset.displayPrice, preset.percent)}
+                selected={preset.percent === selectedPreset}>
                 {presetLabel(preset.percent)}
               </Chip>
             ))}

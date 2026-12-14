@@ -13,7 +13,6 @@ import { WidgetHeader } from "../../components/composable/widget-header";
 import { WalletConnectDialog } from "../../components/dialogs/wallet-connect-dialog";
 import { QuoteRefreshButton } from "../../components/simple/quote-refresh-button";
 import { Button } from "../../components/ui/button";
-import { SWAPKIT_WIDGET_TOASTER_ID, toast } from "../../components/ui/sonner";
 import { useAssetPair } from "../../hooks/use-asset-pair";
 import { useDestinationAddress } from "../../hooks/use-destination-address";
 import { useLimitOrderTokens } from "../../hooks/use-limit-order-tokens";
@@ -21,7 +20,7 @@ import { showModal } from "../../hooks/use-modal";
 import { useTokenPrices, useTokenPricesQuery } from "../../hooks/use-token-prices";
 import { exceedsBalance, findBalance } from "../../lib/balance";
 import { getExpiryBounds, resolveLimitExpiry } from "../../lib/limit-orders/expiry";
-import { formatQuoteAmount } from "../../lib/limit-orders/price";
+import { formatQuoteAmount, type LimitDirection } from "../../lib/limit-orders/price";
 import { getSubmitState, type SubmitBlocker } from "../../lib/submit-state";
 import { addSentryBreadcrumb, setSentryContext } from "../../sentry";
 import { useSwapKit } from "../../swapkit-context";
@@ -36,8 +35,8 @@ import { useLimitAssetFilters } from "./hooks/use-limit-asset-filters";
 import { useLimitFormSource } from "./hooks/use-limit-form-source";
 import { useLimitOrderActions } from "./hooks/use-limit-order-actions";
 import { useLimitOrderPricing } from "./hooks/use-limit-order-pricing";
-import { LIMIT_NO_ROUTES_MESSAGE, LIMIT_QUOTE_ERROR_KEYS } from "./hooks/use-limit-order-quote";
-import { isLimitPairSupported } from "./lib/pairs";
+import { LIMIT_QUOTE_ERROR_KEYS } from "./hooks/use-limit-order-quote";
+import { getLimitPairSupport } from "./lib/pairs";
 import { type LimitHeldLock, type LimitHeldOrder, useLimitOrderStore } from "./limit-order-store";
 import { type PlaceLimitOrder, placeLimitOrder } from "./place-limit-order";
 
@@ -70,6 +69,21 @@ function safeAssetValue(asset: string | null | undefined) {
   }
 }
 
+function amountOf(asset: string, amount: string) {
+  return asset ? amount : "";
+}
+
+function getTickers(assets: string[]) {
+  return [...new Set(assets.map((asset) => safeAssetValue(asset)?.ticker ?? asset))];
+}
+
+function getMissingAssetLabel(sellAsset: string, buyAsset: string) {
+  if (!sellAsset && !buyAsset) return "Select assets";
+  if (!buyAsset) return "Select a token to receive";
+  if (!sellAsset) return "Select a token to sell";
+  return null;
+}
+
 function getLimitBlocker({
   errorKey,
   hasRequoteNotice,
@@ -78,6 +92,7 @@ function getLimitBlocker({
   isPriceValid,
   isQuoteUnavailable,
   isUnsupportedPair,
+  missingAssetLabel,
 }: {
   errorKey: string | undefined;
   hasRequoteNotice: boolean;
@@ -86,12 +101,14 @@ function getLimitBlocker({
   isPriceValid: boolean;
   isQuoteUnavailable: boolean;
   isUnsupportedPair: boolean;
+  missingAssetLabel: string | null;
 }) {
   const isInvalidPrice =
     !isPriceValid ||
     errorKey === LIMIT_QUOTE_ERROR_KEYS.amountAmbiguous ||
     errorKey === LIMIT_QUOTE_ERROR_KEYS.invalidParam;
   const rungs: [boolean, SubmitBlocker][] = [
+    [!!missingAssetLabel, { disabled: true, id: "selectAsset", label: missingAssetLabel ?? "" }],
     [isUnsupportedPair, { disabled: true, id: "unsupportedPair", label: "Select a supported pair" }],
     [
       errorKey === LIMIT_QUOTE_ERROR_KEYS.insufficientLiquidity,
@@ -155,6 +172,70 @@ function LimitFormFieldset({
       style={FIELDSET_STYLE}>
       {children}
     </fieldset>
+  );
+}
+
+function LimitOrderFields({
+  baseTicker,
+  bounds,
+  buyChain,
+  destination,
+  direction,
+  disabled,
+  heldAddress,
+  isCrossChain,
+  isWalletConnected,
+  pricing,
+  quoteTicker,
+}: {
+  baseTicker: string;
+  bounds: ReturnType<typeof getExpiryBounds>;
+  buyChain: Chain | undefined;
+  destination: ReturnType<typeof useDestinationAddress>;
+  direction: LimitDirection;
+  disabled: boolean;
+  heldAddress: string | undefined;
+  isCrossChain: boolean;
+  isWalletConnected: boolean;
+  pricing: ReturnType<typeof useLimitOrderPricing>;
+  quoteTicker: string;
+}) {
+  const { expiry, isExpiryExpanded, setExpiry, setIsExpiryExpanded } = useLimitOrderStore(
+    useShallow((state) => ({
+      expiry: state.expiry,
+      isExpiryExpanded: state.isExpiryExpanded,
+      setExpiry: state.setExpiry,
+      setIsExpiryExpanded: state.setIsExpiryExpanded,
+    })),
+  );
+
+  return (
+    <>
+      <LimitPriceSection
+        baseTicker={baseTicker}
+        direction={direction}
+        disabled={disabled}
+        isCrossChain={isCrossChain}
+        pricing={pricing}
+        quoteTicker={quoteTicker}
+      />
+
+      <LimitExpiryField
+        bounds={bounds}
+        disabled={disabled}
+        expiry={expiry}
+        isExpanded={isExpiryExpanded}
+        onChange={setExpiry}
+        onExpandedChange={setIsExpiryExpanded}
+      />
+
+      <LimitDestinationField
+        chain={buyChain}
+        destination={destination}
+        heldAddress={heldAddress}
+        isWalletConnected={isWalletConnected}
+      />
+    </>
   );
 }
 
@@ -247,6 +328,7 @@ export function LimitPanel({
 }) {
   const pair = useAssetPair({ initialInputAsset, initialOutputAsset, syncUrl });
   const { setAmount, setInputAsset, setOutputAsset } = pair;
+  const { tokens, isLoadingTokens, isTokensError } = useLimitOrderTokens();
   const {
     amount,
     buyAmount,
@@ -256,35 +338,24 @@ export function LimitPanel({
     held,
     heldRoute,
     isFormLocked,
+    isPairLocked,
     isPlacing,
     sellAsset,
     sellChain,
-  } = useLimitFormSource(pair);
-  const {
-    expiry,
-    isExpiryExpanded,
-    requoteNotice,
-    setBuyAmount,
-    setDirection,
-    setExpiry,
-    setIsExpiryExpanded,
-    setRequoteNotice,
-  } = useLimitOrderStore(
+    unsupportedAssets,
+  } = useLimitFormSource(pair, tokens);
+  const { expiry, requoteNotice, setBuyAmount, setDirection, setRequoteNotice } = useLimitOrderStore(
     useShallow((state) => ({
       expiry: state.expiry,
-      isExpiryExpanded: state.isExpiryExpanded,
       requoteNotice: state.requoteNotice,
       setBuyAmount: state.setBuyAmount,
       setDirection: state.setDirection,
-      setExpiry: state.setExpiry,
-      setIsExpiryExpanded: state.setIsExpiryExpanded,
       setRequoteNotice: state.setRequoteNotice,
     })),
   );
 
   const { isWalletConnected, balancesByChain, connectedWallets } = useSwapKit();
   const destination = useDestinationAddress(buyChain);
-  const { tokens, isLoadingTokens, isTokensError } = useLimitOrderTokens();
   const { pricesByTokenId } = useTokenPrices();
   useTokenPricesQuery([sellAsset, buyAsset].filter(Boolean));
 
@@ -297,8 +368,7 @@ export function LimitPanel({
 
   const isSellChainConnected = sellChain ? connectedWallets.has(sellChain) : false;
 
-  const isPairSupported =
-    tokens && sellAsset && buyAsset ? isLimitPairSupported({ buyAsset, sellAsset, tokens }) : null;
+  const isPairSupported = getLimitPairSupport({ buyAsset, sellAsset, tokens });
 
   const pricing = useLimitOrderPricing({
     baseAmount,
@@ -329,11 +399,8 @@ export function LimitPanel({
   const resolvedExpiry = resolveLimitExpiry(expiry, bounds);
   const errorKey = pricing.error?.key;
   const isUnsupportedPair = isPairSupported === false || errorKey === LIMIT_QUOTE_ERROR_KEYS.unsupportedPair;
-
-  useEffect(() => {
-    if (!isUnsupportedPair || !sellAsset || !buyAsset) return;
-    toast.error(LIMIT_NO_ROUTES_MESSAGE, { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
-  }, [isUnsupportedPair, sellAsset, buyAsset]);
+  const missingAssetLabel = getMissingAssetLabel(sellAsset, buyAsset);
+  const canPricePair = !missingAssetLabel && !isUnsupportedPair;
 
   const quoteRequest = getQuoteRequestState({
     errorKey,
@@ -353,6 +420,7 @@ export function LimitPanel({
       isPriceValid: pricing.isPriceValid,
       isQuoteUnavailable: quoteRequest.isQuoteUnavailable,
       isUnsupportedPair,
+      missingAssetLabel,
     }),
     gasShortfallTicker: null,
     hasCustomDestinationAddress: !!destination.customDestinationAddress,
@@ -501,7 +569,7 @@ export function LimitPanel({
         <AssetPairCard
           bottom={
             <SwapInputWithChainSelector
-              amount={quoteAmount ? formatTokenAmount(quoteAmount) : ""}
+              amount={amountOf(quote.asset, quoteAmount ? formatTokenAmount(quoteAmount) : "")}
               assetFilter={quote.filter}
               balance={quote.balance}
               formattedAmountUSD={formatCurrency((usdPrice(quote.value) ?? 0) * Number(quoteAmount ?? 0))}
@@ -512,16 +580,16 @@ export function LimitPanel({
               setSelectedAsset={selectQuoteAsset}
             />
           }
-          isFlipDisabled={isFormLocked}
+          isFlipDisabled={isPairLocked}
           onFlip={flipAssets}
           top={
             <SwapInputWithChainSelector
-              amount={baseAmount}
+              amount={amountOf(base.asset, baseAmount)}
               assetFilter={base.filter}
               balance={base.balance}
               formattedAmountUSD={formatCurrency((usdPrice(base.value) ?? 0) * Number(baseAmount || 0))}
               isSwapping={isFormLocked}
-              label={<LimitDirectionTrigger direction={direction} disabled={isFormLocked} onToggle={toggleDirection} />}
+              label={<LimitDirectionTrigger direction={direction} disabled={isPairLocked} onToggle={toggleDirection} />}
               selectedAsset={base.asset}
               setAmount={setBaseAmount}
               setSelectedAsset={selectBaseAsset}
@@ -529,40 +597,33 @@ export function LimitPanel({
           }
         />
 
-        <LimitPriceSection
-          baseTicker={base.ticker}
-          direction={direction}
-          disabled={isFormLocked}
-          isCrossChain={sellChain !== buyChain}
-          pricing={pricing}
-          quoteTicker={quote.ticker}
-        />
-
-        <LimitExpiryField
-          bounds={bounds}
-          disabled={isFormLocked}
-          expiry={expiry}
-          isExpanded={isExpiryExpanded}
-          onChange={setExpiry}
-          onExpandedChange={setIsExpiryExpanded}
-        />
-
-        <LimitDestinationField
-          chain={buyChain}
-          destination={destination}
-          heldAddress={held?.destinationAddress}
-          isWalletConnected={isWalletConnected}
-        />
+        {canPricePair && (
+          <LimitOrderFields
+            baseTicker={base.ticker}
+            bounds={bounds}
+            buyChain={buyChain}
+            destination={destination}
+            direction={direction}
+            disabled={isFormLocked}
+            heldAddress={held?.destinationAddress}
+            isCrossChain={sellChain !== buyChain}
+            isWalletConnected={isWalletConnected}
+            pricing={pricing}
+            quoteTicker={quote.ticker}
+          />
+        )}
 
         <LimitNoticeSlot
           buyTicker={buy.ticker}
           direction={direction}
           errorKey={errorKey}
+          isUnsupportedPair={isUnsupportedPair}
           newQuoteAmount={formattedQuoteAmount}
           quoteTicker={quote.ticker}
           requoteNotice={requoteNotice}
           sellChain={sellChain}
           sellTicker={sell.ticker}
+          unsupportedTickers={getTickers(unsupportedAssets)}
           warnings={getQuoteWarnings(route, hasOrderRoute)}
         />
       </LimitFormFieldset>

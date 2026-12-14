@@ -26,13 +26,15 @@ export type LimitHeldOrder = {
   stage: LimitHeldStage;
 };
 
+export type LimitStoredPrice = { preset: number | null; scope: string; value: string };
+
 type LimitOrderValues = {
   buyAmount: string;
   direction: LimitDirection;
   expiry: LimitExpiry;
   held: LimitHeldOrder | null;
   isExpiryExpanded: boolean;
-  price: { scope: string; value: string } | null;
+  price: LimitStoredPrice | null;
   requoteNotice: { previousAmount: string } | null;
 };
 
@@ -42,7 +44,7 @@ type LimitOrderState = LimitOrderValues & {
   setDirection: (direction: LimitDirection) => void;
   setExpiry: (expiry: LimitExpiry) => void;
   setIsExpiryExpanded: (isExpiryExpanded: boolean) => void;
-  setPrice: (scope: string, value: string) => void;
+  setPrice: (scope: string, value: string, preset?: number) => void;
   setRequoteNotice: (requoteNotice: LimitOrderValues["requoteNotice"]) => void;
   updateHeldOrder: (update: Partial<LimitHeldOrder>) => void;
 };
@@ -64,7 +66,7 @@ export const useLimitOrderStore = create<LimitOrderState>()((set) => ({
   setDirection: (direction) => set({ direction }),
   setExpiry: (expiry) => set({ expiry }),
   setIsExpiryExpanded: (isExpiryExpanded) => set({ isExpiryExpanded }),
-  setPrice: (scope, value) => set({ price: { scope, value } }),
+  setPrice: (scope, value, preset) => set({ price: { preset: preset ?? null, scope, value } }),
   setRequoteNotice: (requoteNotice) => set({ requoteNotice }),
   updateHeldOrder: (update) => set((state) => (state.held ? { held: { ...state.held, ...update } } : {})),
 }));
@@ -74,6 +76,10 @@ export function resetLimitOrderStore() {
 }
 
 export function releaseHeldLimitOrder() {
+  useLimitOrderStore.setState({ held: null });
+}
+
+export function releasePlacedLimitOrder() {
   useLimitOrderStore.setState({ held: null, price: null });
 }
 

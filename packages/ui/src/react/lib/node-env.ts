@@ -40,6 +40,12 @@ export function isLocalHost(): boolean {
   return LOCAL_HOSTNAMES.has(hostname) || hostname.endsWith(".localhost") || hostname.endsWith(".local");
 }
 
+const DEV_HOSTS = ["widget-dev.swapkit.dev", "swap-dev.swapkit.dev"];
+
+export function isDevHost(): boolean {
+  return typeof window !== "undefined" && DEV_HOSTS.includes(window.location?.hostname);
+}
+
 // Local or non-production builds never report to Sentry.
 export function isTelemetryEnvironment(): boolean {
   return !isNonProductionNodeEnv() && !isLocalHost();

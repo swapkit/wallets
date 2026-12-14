@@ -1,6 +1,7 @@
 "use client";
 
 import { AssetValue } from "@swapkit/helpers";
+import { ChevronDownIcon, CircleDashedIcon } from "lucide-react";
 import type { Ref } from "react";
 import { cn } from "../../../lib/utils";
 import { AssetIcon } from "../simple/asset-icon";
@@ -28,6 +29,16 @@ export function SwapAssetItem({ asset, className, logoURI, ref }: SwapAssetItemP
 
         <span className="sk-ui--mt-0.5 sk-ui-text-muted-foreground sk-ui-text-sm">{assetValue?.chain}</span>
       </div>
+    </div>
+  );
+}
+
+export function SwapAssetPlaceholder() {
+  return (
+    <div className="sk-ui-flex sk-ui-min-w-0 sk-ui-items-center sk-ui-gap-3">
+      <CircleDashedIcon className="sk-ui-size-10 sk-ui-shrink-0 sk-ui-text-muted-foreground" strokeWidth={1.5} />
+      <span className="sk-ui-truncate sk-ui-font-medium sk-ui-text-base sk-ui-text-muted-foreground">Select asset</span>
+      <ChevronDownIcon className="sk-ui-size-4 sk-ui-shrink-0 sk-ui-text-muted-foreground" />
     </div>
   );
 }

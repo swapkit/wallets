@@ -1,9 +1,10 @@
 "use client";
 
-import { type Chain, getChainConfig } from "@swapkit/helpers";
+import type { Chain } from "@swapkit/helpers";
 import { CheckIcon, SearchIcon } from "lucide-react";
 import { type Ref, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "../../../lib/utils";
+import { chainMatchesQuery, getChainName } from "../../lib/chain-catalog";
 import { ChainIcon } from "../simple/chain-icon";
 import { Input } from "../ui/input";
 
@@ -55,14 +56,7 @@ export function ChainFilterPopover({
     };
   }, [onClose, triggerRef]);
 
-  const matches = useCallback(
-    (c: Chain) => {
-      if (!query) return true;
-      const q = query.toLowerCase();
-      return c.toLowerCase().includes(q) || (getChainConfig(c)?.name ?? c).toLowerCase().includes(q);
-    },
-    [query],
-  );
+  const matches = useCallback((c: Chain) => chainMatchesQuery(c, query), [query]);
 
   const selectedSet = useMemo(() => new Set(selected), [selected]);
   const visibleChains = useMemo(() => allChains.filter(matches), [allChains, matches]);
@@ -112,7 +106,6 @@ export function ChainFilterPopover({
         ) : (
           visibleChains.map((c) => {
             const isSel = selectedSet.has(c);
-            const cfg = getChainConfig(c);
             return (
               // biome-ignore lint/a11y/useSemanticElements: button+role=checkbox keeps chain icon and name inside a single clickable row; <input type="checkbox"> + <label> fights the compact flex layout.
               <button
@@ -127,7 +120,7 @@ export function ChainFilterPopover({
                 role="checkbox"
                 type="button">
                 <ChainIcon chain={c} className="sk-ui-size-3 sk-ui-shrink-0" />
-                <span className="sk-ui-flex-1 sk-ui-truncate sk-ui-text-foreground">{cfg?.name ?? c}</span>
+                <span className="sk-ui-flex-1 sk-ui-truncate sk-ui-text-foreground">{getChainName(c)}</span>
                 {isSel && <CheckIcon className="sk-ui-size-3.5 sk-ui-shrink-0 sk-ui-text-accent" />}
               </button>
             );

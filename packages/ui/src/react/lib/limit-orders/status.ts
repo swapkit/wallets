@@ -23,12 +23,12 @@ export const HISTORY_LIMIT_ORDER_STATUSES = [
   "FAILED",
 ] as const satisfies readonly LimitOrderStatus[];
 
-export const LIMIT_ORDER_SCOPE_STATUSES = {
-  active: ACTIVE_LIMIT_ORDER_STATUSES,
-  history: HISTORY_LIMIT_ORDER_STATUSES,
-} as const;
+export const FILTERABLE_LIMIT_ORDER_STATUSES = [
+  ...ACTIVE_LIMIT_ORDER_STATUSES,
+  ...HISTORY_LIMIT_ORDER_STATUSES,
+] as const satisfies readonly LimitOrderStatus[];
 
-export type LimitOrderScope = keyof typeof LIMIT_ORDER_SCOPE_STATUSES;
+export type FilterableLimitOrderStatus = (typeof FILTERABLE_LIMIT_ORDER_STATUSES)[number];
 
 export type LimitOrderStatusMeta = {
   label: string | null;
@@ -75,6 +75,10 @@ export function getLimitOrderStatusMeta(status: string): LimitOrderStatusMeta {
     label: formatUnknownStatus(status),
     textClass: "sk-ui-text-muted-foreground",
   };
+}
+
+export function isFilterableLimitOrderStatus(status: string): status is FilterableLimitOrderStatus {
+  return (FILTERABLE_LIMIT_ORDER_STATUSES as readonly string[]).includes(status);
 }
 
 export function isLiveLimitOrderStatus(status: string) {

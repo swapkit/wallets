@@ -84,20 +84,8 @@ export const WALLET_CONFIG_REQUIREMENTS: Partial<Record<WalletOption, WalletConf
   },
   [WalletOption.LEDGER_WALLET_PROVIDER]: {
     link: "https://developers.ledger.com/docs/ledger-wallet-provider/overview",
-    recommended: [
-      { label: "API Key", path: "integrations.ledgerWalletProvider.apiKey" },
-      { label: "dApp Identifier", path: "integrations.ledgerWalletProvider.dAppIdentifier" },
-    ],
-    required: [],
-  },
-  // TrustWallet (mobile) connects via WalletConnect under the hood, so it
-  // shares WalletConnect's hard requirement. Declaring it here means a
-  // missing Project ID auto-disables both wallets via the same disallowed
-  // set — no parallel `WALLETS_REQUIRING_WALLETCONNECT_KEY` table to maintain.
-  [WalletOption.TRUSTWALLET_WEB]: {
-    link: "https://cloud.reown.com",
-    recommended: [],
-    required: [{ label: "Project ID", path: "apiKeys.walletConnectProjectId" }],
+    recommended: [{ label: "API Key", path: "integrations.ledgerWalletProvider.apiKey" }],
+    required: [{ label: "dApp Identifier", path: "integrations.ledgerWalletProvider.dAppIdentifier" }],
   },
 };
 
