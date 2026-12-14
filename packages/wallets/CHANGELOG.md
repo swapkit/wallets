@@ -1,5 +1,15 @@
 # @swapkit-dev/wallets
 
+## 7.0.1
+
+### Patch Changes
+
+- [#271](https://github.com/swapkit/wallets/pull/271) [`c8f0938`](https://github.com/swapkit/wallets/commit/c8f0938eb80599568c2d8ab4cd32cba3d8e98b2e) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The Cosmos and Cardano libraries now match the versions `@swapkit/toolboxes` 7 expects: `cosmjs-types` 0.11.0, `@stricahq/typhonjs` 3.1.0 and `@cosmjs/*` 0.39. Installing these packages next to the SwapKit SDK no longer pulls in a second copy of those libraries or of the SDK itself.
+
+- Updated dependencies [[`c8f0938`](https://github.com/swapkit/wallets/commit/c8f0938eb80599568c2d8ab4cd32cba3d8e98b2e)]:
+  - @swapkit/wallet-extensions@5.0.1
+  - @swapkit/wallet-hardware@7.0.1
+
 ## 7.0.0
 
 ### Major Changes
