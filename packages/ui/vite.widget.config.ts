@@ -69,6 +69,13 @@ export default defineConfig({
           // Shared utilities - must be in their own chunk to avoid bundling with vendors
           if (id.includes("tslib")) return "shared-utils";
 
+          // Used by several vendor chunks; leaving them to whichever chunk pulls them first creates import cycles
+          if (id.includes("commonjsHelpers") || id.includes("vite-plugin-node-polyfills/shims"))
+            return "polyfill-buffer";
+          if (id.includes("@noble/") || id.includes("@scure/")) return "shared-noble";
+          if (id.includes("node_modules/eventemitter3")) return "shared-utils";
+          if (id.includes("node_modules/rxjs")) return "shared-rxjs";
+
           // Crypto browserify - only needed by keystore, keep separate
           if (id.includes("crypto-browserify") || id.includes("browserify-")) return "shared-crypto";
 
