@@ -4,6 +4,6 @@
   "baseBranch": "develop",
   "changelog": ["@changesets/changelog-github", { "repo": "swapkit/wallets" }],
   "commit": false,
-  "ignore": ["@internal/*", "@swapkit/ui"],
+  "ignore": ["@internal/*"],
   "updateInternalDependencies": "patch"
 }

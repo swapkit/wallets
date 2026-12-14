@@ -1,5 +1,4 @@
 import type { AccountData, Algo, AminoSignResponse, OfflineAminoSigner, StdSignDoc } from "@cosmjs/amino";
-import type { Transaction } from "@near-js/transactions";
 import { base64, hex } from "@scure/base";
 import { Chain, type CosmosChain, filterSupportedChains, SKConfig, SwapKitError, WalletOption } from "@swapkit/helpers";
 import type { NearSigner } from "@swapkit/toolboxes/near";
@@ -8,6 +7,7 @@ import { type ChainSigningSupport, createWallet, getWalletSupportedChains } from
 import type { WalletConnectModal } from "@walletconnect/modal";
 import type SignClientClient from "@walletconnect/sign-client";
 import type { PairingTypes, ProposalTypes, SessionTypes, SignClientTypes } from "@walletconnect/types";
+import type { Transaction } from "near-api-js";
 import {
   DEFAULT_APP_METADATA,
   DEFAULT_COSMOS_METHODS,
@@ -32,17 +32,17 @@ export interface Walletconnect {
 }
 
 const SIGNING_SUPPORT: ChainSigningSupport = {
-  [Chain.Arbitrum]: { direct: true },
-  [Chain.Aurora]: { direct: true },
-  [Chain.Avalanche]: { direct: true },
-  [Chain.Base]: { direct: true },
-  [Chain.Berachain]: { direct: true },
-  [Chain.BinanceSmartChain]: { direct: true },
-  [Chain.Ethereum]: { direct: true },
-  [Chain.Monad]: { direct: true },
-  [Chain.Optimism]: { direct: true },
-  [Chain.Polygon]: { direct: true },
-  [Chain.XLayer]: { direct: true },
+  [Chain.Arbitrum]: { direct: true, typedData: true },
+  [Chain.Aurora]: { direct: true, typedData: true },
+  [Chain.Avalanche]: { direct: true, typedData: true },
+  [Chain.Base]: { direct: true, typedData: true },
+  [Chain.Berachain]: { direct: true, typedData: true },
+  [Chain.BinanceSmartChain]: { direct: true, typedData: true },
+  [Chain.Ethereum]: { direct: true, typedData: true },
+  [Chain.Monad]: { direct: true, typedData: true },
+  [Chain.Optimism]: { direct: true, typedData: true },
+  [Chain.Polygon]: { direct: true, typedData: true },
+  [Chain.XLayer]: { direct: true, typedData: true },
   [Chain.Cosmos]: { direct: true },
   [Chain.Kujira]: { direct: true },
   [Chain.Maya]: { direct: true },
@@ -51,7 +51,21 @@ const SIGNING_SUPPORT: ChainSigningSupport = {
   [Chain.Tron]: { direct: true },
 };
 
-export function getSessionDirectSigningSupport(chain: Chain, session: SessionTypes.Struct | undefined): boolean {
+const REQUIRED_SESSION_METHODS: Record<"direct" | "typedData", Partial<Record<string, string[]>>> = {
+  direct: {
+    cosmos: [DEFAULT_COSMOS_METHODS.COSMOS_SIGN_AMINO, DEFAULT_COSMOS_METHODS.COSMOS_GET_ACCOUNTS],
+    eip155: [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION],
+    near: [DEFAULT_NEAR_METHODS.NEAR_SIGN_AND_SEND_TRANSACTION],
+    tron: [DEFAULT_TRON_METHODS.TRON_SIGN_TRANSACTION],
+  },
+  typedData: { eip155: [DEFAULT_EIP155_METHODS.ETH_SIGN_TYPED_DATA_V4] },
+};
+
+export function getSessionSigningSupport(
+  chain: Chain,
+  session: SessionTypes.Struct | undefined,
+  kind: "direct" | "typedData" = "direct",
+): boolean {
   if (!session) return false;
 
   const chainId = chainToChainId(chain);
@@ -64,23 +78,13 @@ export function getSessionDirectSigningSupport(chain: Chain, session: SessionTyp
   if (!accounts.some((account) => account.startsWith(`${chainId}:`))) return false;
 
   const methods = new Set([...(namespaceGrant?.methods ?? []), ...(chainGrant?.methods ?? [])]);
-  const requiredMethods = (() => {
-    switch (namespace) {
-      case "eip155":
-        return [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION];
-      case "cosmos":
-        return [DEFAULT_COSMOS_METHODS.COSMOS_SIGN_AMINO, DEFAULT_COSMOS_METHODS.COSMOS_GET_ACCOUNTS];
-      case "near":
-        return [DEFAULT_NEAR_METHODS.NEAR_SIGN_AND_SEND_TRANSACTION];
-      case "tron":
-        return [DEFAULT_TRON_METHODS.TRON_SIGN_TRANSACTION];
-      default:
-        return [];
-    }
-  })();
+  const requiredMethods = REQUIRED_SESSION_METHODS[kind][namespace] ?? [];
 
   return requiredMethods.length > 0 && requiredMethods.every((method) => methods.has(method));
 }
+
+export const getSessionDirectSigningSupport = (chain: Chain, session: SessionTypes.Struct | undefined) =>
+  getSessionSigningSupport(chain, session);
 
 export const walletconnectWallet = createWallet({
   connect: ({ addChain, supportedChains, walletType }) =>
@@ -113,8 +117,10 @@ export const walletconnectWallet = createWallet({
             disconnect: walletconnect.disconnect,
             signing: {
               ...SIGNING_SUPPORT[chain],
-              direct:
-                SIGNING_SUPPORT[chain]?.direct === true && getSessionDirectSigningSupport(chain, walletconnect.session),
+              direct: SIGNING_SUPPORT[chain]?.direct === true && getSessionSigningSupport(chain, walletconnect.session),
+              typedData:
+                SIGNING_SUPPORT[chain]?.typedData === true &&
+                getSessionSigningSupport(chain, walletconnect.session, "typedData"),
             },
             walletType: WalletOption.WALLETCONNECT,
           });
@@ -338,7 +344,7 @@ async function getToolbox<T extends (typeof WC_SUPPORTED_CHAINS)[number]>({
       const { getNearToolbox } = await import("@swapkit/toolboxes/near");
 
       // Create a NEAR signer that uses WalletConnect
-      const signer = {
+      const signer: NearSigner = {
         getAddress() {
           return Promise.resolve(address);
         },
@@ -383,13 +389,7 @@ async function getToolbox<T extends (typeof WC_SUPPORTED_CHAINS)[number]>({
           );
         },
 
-        signNep413Message(
-          _message: string,
-          _accountId: string,
-          _recipient: string,
-          _nonce: Uint8Array,
-          _callbackUrl?: string,
-        ) {
+        signNep413Message() {
           // WalletConnect NEAR spec doesn't include NEP-413 message signing
           return Promise.reject(
             new SwapKitError("wallet_walletconnect_method_not_supported", { method: "signNep413Message" }),
@@ -402,7 +402,7 @@ async function getToolbox<T extends (typeof WC_SUPPORTED_CHAINS)[number]>({
             new SwapKitError("wallet_walletconnect_method_not_supported", { method: "near_signTransaction" }),
           );
         },
-      } as NearSigner;
+      };
 
       const toolbox = getNearToolbox({ signer });
       return toolbox;

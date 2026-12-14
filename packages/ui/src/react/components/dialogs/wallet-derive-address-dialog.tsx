@@ -6,7 +6,6 @@ import {
   type DerivationPathArray,
   derivationPathToString,
   type ErrorKeys,
-  getChainConfig,
   NetworkDerivationPath,
   SwapKitError,
   type UTXOChain,
@@ -18,6 +17,7 @@ import { AlertTriangleIcon, CheckIcon, LoaderIcon, RefreshCwIcon } from "lucide-
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { cn } from "../../../lib/utils";
 import { useModal } from "../../hooks/use-modal";
+import { getChainName } from "../../lib/chain-catalog";
 import { pathForStandard, purposeForStandard, scriptTypeForPurpose } from "../../lib/derivation-presets";
 import {
   type HardwareStandard,
@@ -289,7 +289,6 @@ function StandardOnlyPicker({
   const [standard, setStandard] = useState<HardwareStandardId>("default");
   const [index, setIndex] = useState<number | "">(0);
 
-  const chainConfig = getChainConfig(chain);
   const resolvedIndex = index === "" ? 0 : index;
   const derivationPath = pathForStandard(chain, standard, resolvedIndex);
 
@@ -300,7 +299,7 @@ function StandardOnlyPicker({
           <DialogTitle className="sk-ui-flex sk-ui-items-center sk-ui-gap-2">
             <WalletIcon className="sk-ui-size-5" eip6963Info={wallet.eip6963Info} wallet={wallet.walletOption} />
             <ChainIcon chain={chain} className="sk-ui-size-5" />
-            Select {chainConfig?.name ?? chain} path
+            Select {getChainName(chain)} path
           </DialogTitle>
         </DialogHeader>
 
@@ -379,8 +378,6 @@ function XpubAddressPicker({
   // Remember the last attempted load so the Retry button can re-run exactly that call.
   const lastAttemptRef = useRef<{ startIndex: number } | null>(null);
   const [retrying, setRetrying] = useState(false);
-
-  const chainConfig = getChainConfig(chain);
 
   const derivationPath = useMemo(
     () =>
@@ -572,7 +569,7 @@ function XpubAddressPicker({
           <DialogTitle className="sk-ui-flex sk-ui-items-center sk-ui-gap-2">
             <WalletIcon className="sk-ui-size-5" eip6963Info={wallet.eip6963Info} wallet={wallet.walletOption} />
             <ChainIcon chain={chain} className="sk-ui-size-5" />
-            Select {chainConfig?.name ?? chain} address
+            Select {getChainName(chain)} address
           </DialogTitle>
         </DialogHeader>
 

@@ -14,8 +14,16 @@ import { Chain, WalletOption } from "@swapkit/helpers";
 export const EXPERIMENTAL_WALLETS: ReadonlySet<WalletOption> = new Set([
   WalletOption.KEEPKEY,
   WalletOption.LEDGER_WALLET_PROVIDER,
+  WalletOption.PETRA,
   WalletOption.VULTISIG,
 ]);
+
+/** Chains that aren't ready for production, hidden on every wallet and in the token picker. */
+export const EXPERIMENTAL_CHAINS: ReadonlySet<Chain> = new Set([Chain.Aptos]);
+
+export function isExperimentalChain(chain: Chain): boolean {
+  return EXPERIMENTAL_CHAINS.has(chain);
+}
 
 /**
  * Per-wallet chains that aren't ready for production. The wallet itself stays
@@ -30,22 +38,17 @@ export function isExperimentalWallet(wallet: WalletOption): boolean {
   return EXPERIMENTAL_WALLETS.has(wallet);
 }
 
+// True for a global experimental chain or one listed for this wallet in EXPERIMENTAL_WALLET_CHAINS.
 export function isExperimentalChainForWallet(wallet: WalletOption, chain: Chain): boolean {
-  return EXPERIMENTAL_WALLET_CHAINS.get(wallet)?.has(chain) ?? false;
+  return isExperimentalChain(chain) || (EXPERIMENTAL_WALLET_CHAINS.get(wallet)?.has(chain) ?? false);
 }
 
-/**
- * Filter a chain list against the experimental chain map for the given wallet.
- * When experimental wallets are shown the full list is returned unchanged;
- * otherwise the experimental entries are stripped.
- */
+// Strips global experimental chains and the wallet's own experimental chains, unless experimental wallets are shown.
 export function filterExperimentalChainsForWallet(
   wallet: WalletOption,
   chains: ReadonlyArray<Chain>,
   showExperimental: boolean,
 ): Chain[] {
   if (showExperimental) return [...chains];
-  const blocked = EXPERIMENTAL_WALLET_CHAINS.get(wallet);
-  if (!blocked || blocked.size === 0) return [...chains];
-  return chains.filter((c) => !blocked.has(c));
+  return chains.filter((c) => !isExperimentalChainForWallet(wallet, c));
 }

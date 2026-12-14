@@ -26,10 +26,6 @@ async function renderDerivation(
 
   await flush();
 
-  // The section is collapsed until its header is clicked, and renders no children until then.
-  (document.body.querySelector("button") as HTMLButtonElement).click();
-  await flush();
-
   return onChange;
 }
 

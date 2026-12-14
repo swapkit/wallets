@@ -10,6 +10,18 @@ const TAPROOT_CHAINS: readonly Chain[] = [Chain.Bitcoin];
 
 const PURPOSE_AWARE_WALLETS = new Set<WalletOption>([WalletOption.LEDGER, WalletOption.TREZOR]);
 
+export type DerivationSwitchingDevice = typeof WalletOption.LEDGER | typeof WalletOption.TREZOR;
+
+export function isDerivationSwitchingDevice(wallet?: string): wallet is DerivationSwitchingDevice {
+  return PURPOSE_AWARE_WALLETS.has(wallet as WalletOption);
+}
+
+export function deviceSwitchHint(wallet: DerivationSwitchingDevice, chainName: string) {
+  return wallet === WalletOption.LEDGER
+    ? `Keep your Ledger connected and unlocked, with the ${chainName} app open.`
+    : "Keep your Trezor connected and unlocked. It may ask you to confirm.";
+}
+
 export function hardwareStandardsToOffer(
   chain: Chain,
   wallet: WalletOption,

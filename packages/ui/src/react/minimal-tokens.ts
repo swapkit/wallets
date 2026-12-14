@@ -35,6 +35,9 @@ export const MINIMAL_TOKENS: Array<{ identifier: string; decimals: number }> = [
   { decimals: 18, identifier: "HYPEREVM.HYPE" },
   { decimals: 8, identifier: "HYPE.HYPE" },
   { decimals: 18, identifier: "ARC.USDC" },
+  { decimals: 12, identifier: "QTC.QTC" },
+  { decimals: 8, identifier: "APT.APT" },
+  { decimals: 8, identifier: "PRL.PRL" },
 
   // USDT - Most widely used stablecoin across chains
   { decimals: 6, identifier: "ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7" },

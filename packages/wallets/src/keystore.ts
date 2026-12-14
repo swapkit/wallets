@@ -6,6 +6,8 @@ import {
   type EVMChain,
   EVMChains,
   filterSupportedChains,
+  MessageSignatureChains,
+  type SigningSupport,
   SwapKitError,
   type UTXOChain,
   UTXOChains,
@@ -161,6 +163,22 @@ const keystoreSupportedChains = [
   Chain.Quantus,
 ] as const;
 
+const keystoreSigningSupport: Partial<Record<Chain, SigningSupport>> = Object.fromEntries(
+  keystoreSupportedChains.map((chain) => [
+    chain,
+    {
+      direct: true,
+      ...(EVMChains.includes(chain as EVMChain) && { typedData: true }),
+      ...(MessageSignatureChains.includes(chain) && { message: true }),
+    },
+  ]),
+);
+
+function getWalletSigning({ chain, signMessage }: { chain: Chain; signMessage?: unknown }): SigningSupport {
+  const { message, ...support } = keystoreSigningSupport[chain] ?? {};
+  return typeof signMessage === "function" && message ? { ...support, message } : support;
+}
+
 export const keystoreWallet = createWallet({
   connect: ({ addChain }) =>
     async function connectKeystore(
@@ -169,34 +187,20 @@ export const keystoreWallet = createWallet({
       derivationPathMapOrIndex?: KeystoreDerivationPathMapOrIndex,
     ) {
       const wallets = await createKeystoreWallet({ chains, derivationPathMapOrIndex, phrase });
-      const bitcoinScriptType = wallets[Chain.Bitcoin]?.scriptType;
-      const bitcoinSigning =
-        bitcoinScriptType && !(await import("@swapkit/toolboxes/utxo")).canSignBitcoinMessage(bitcoinScriptType)
-          ? { direct: true }
-          : undefined;
 
       for (const wallet of Object.values(wallets)) {
         addChain({
           ...wallet,
           chain: wallet.chain,
+          signing: getWalletSigning(wallet),
           walletType: WalletOption.KEYSTORE,
-          ...(wallet.chain === Chain.Bitcoin && bitcoinSigning ? { signing: bitcoinSigning } : {}),
         });
       }
 
       return true;
     },
   name: "connectKeystore",
-  signingSupport: Object.fromEntries(
-    keystoreSupportedChains.map((chain) => [
-      chain,
-      EVMChains.includes(chain as EVMChain)
-        ? { direct: true, typedData: true }
-        : chain === Chain.Bitcoin
-          ? { btcMessage: true, direct: true }
-          : { direct: true },
-    ]),
-  ),
+  signingSupport: keystoreSigningSupport,
   supportedChains: [...keystoreSupportedChains],
   walletType: WalletOption.KEYSTORE,
 });

@@ -13,6 +13,7 @@ import {
   normalizeLedgerJsClientParams,
   runLedgerJsOperation,
 } from "../helpers/ledgerJsDmkBridge";
+import { toBIP137Signature, toMessageHex } from "../helpers/messageSignature";
 import { splitOutputsForLegacyApp, withOutputAlignedFinalize } from "./utxo-legacy-outputs";
 
 const nonSegwitLedgerChains = ["bitcoin-cash", "dash", "dogecoin", "zcash"];
@@ -198,6 +199,14 @@ const BaseLedgerUTXO = ({
       },
       getExtendedPublicKey: async (path = "84'/0'/0'", xpubVersion = 76067358) => {
         return await runBtcOperation({ operation: (app) => app.getWalletXpub({ path, xpubVersion }) });
+      },
+
+      signMessage: async (message: string) => {
+        const { r, s, v } = await runBtcOperation({
+          operation: (app) => app.signMessage(derivationPath, toMessageHex(message)),
+          requiredUserInteraction: LEDGER_USER_INTERACTION_REQUIRED.SignPersonalMessage,
+        });
+        return toBIP137Signature({ header: 31 + v, r, s });
       },
 
       signTransaction: async (tx: Transaction, inputUtxos: UTXOType[]) => {

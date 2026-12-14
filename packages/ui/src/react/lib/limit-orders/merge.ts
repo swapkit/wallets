@@ -2,18 +2,21 @@ import type { LimitOrder } from "@swapkit/helpers";
 
 export type LimitOrderCursors = Record<string, string | null | undefined>;
 
-export type LimitOrderPage = { orders: LimitOrder[]; cursors: LimitOrderCursors };
+// `floors` holds, per still-paging address, the `createdAt` of the last row loaded; cursors are opaque.
+export type LimitOrderFloors = Record<string, string | null>;
+
+export type LimitOrderPage = { orders: LimitOrder[]; cursors: LimitOrderCursors; floors: LimitOrderFloors };
 
 function toTime(value: string) {
   const time = Date.parse(value);
   return Number.isNaN(time) ? 0 : time;
 }
 
-export function getWatermark(cursors: LimitOrderCursors | undefined) {
+export function getWatermark(floors: LimitOrderFloors | undefined) {
   let watermark: string | undefined;
-  for (const cursor of Object.values(cursors ?? {})) {
-    if (!cursor) continue;
-    if (watermark === undefined || toTime(cursor) > toTime(watermark)) watermark = cursor;
+  for (const floor of Object.values(floors ?? {})) {
+    if (!floor) continue;
+    if (watermark === undefined || toTime(floor) > toTime(watermark)) watermark = floor;
   }
   return watermark;
 }
@@ -27,7 +30,7 @@ export function mergeOrderPages(pages: readonly LimitOrderPage[]) {
     }
   }
 
-  const watermark = getWatermark(pages.at(-1)?.cursors);
+  const watermark = getWatermark(pages.at(-1)?.floors);
   const floor = watermark === undefined ? undefined : toTime(watermark);
   const orders = [...byId.values()]
     .filter((order) => floor === undefined || toTime(order.createdAt) >= floor)

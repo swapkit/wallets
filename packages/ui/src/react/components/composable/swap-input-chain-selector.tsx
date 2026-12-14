@@ -23,6 +23,7 @@ export function SwapInputWithChainSelector({
 
   balance,
   onMaxClick,
+  isMaxAmount,
   assetFilter,
 }: {
   label: ReactNode;
@@ -41,6 +42,7 @@ export function SwapInputWithChainSelector({
 
   balance?: AssetValue | null;
   onMaxClick?: () => void;
+  isMaxAmount?: boolean;
   assetFilter?: AssetPickerFilter;
 }) {
   const isInputDisabled = !selectedAsset || isSwapping || isLoading || !setAmount;
@@ -49,8 +51,8 @@ export function SwapInputWithChainSelector({
     <div className="sk-ui--my-2">
       <span className="sk-ui-text-muted-foreground sk-ui-text-xs">{label}</span>
 
-      <div className="sk-ui-flex sk-ui-justify-between">
-        <div className="sk-ui-flex sk-ui-flex-col">
+      <div className="sk-ui-flex sk-ui-justify-between sk-ui-gap-2">
+        <div className="sk-ui-flex sk-ui-shrink-0 sk-ui-flex-col">
           <SwapAssetSelect
             assetFilter={assetFilter}
             isOutputSelect={isOutputSelect}
@@ -83,6 +85,7 @@ export function SwapInputWithChainSelector({
           disabled={isInputDisabled}
           formattedAmountUSD={formattedAmountUSD}
           isLoading={isLoading}
+          isMaxAmount={isMaxAmount}
           setAmount={setAmount}
         />
       </div>

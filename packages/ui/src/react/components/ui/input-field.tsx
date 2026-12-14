@@ -1,7 +1,7 @@
 "use client";
 
 import type React from "react";
-import type { Control, FieldPath, FieldValues } from "react-hook-form";
+import type { Control, ControllerProps, FieldPath, FieldValues } from "react-hook-form";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "./form";
 import { Input, type InputProps } from "./input";
 
@@ -13,12 +13,13 @@ type InputFieldProps<
   name: TName;
   label?: React.ReactNode;
   description?: React.ReactNode;
+  rules?: ControllerProps<TFieldValues, TName>["rules"];
 } & InputProps;
 
 export function InputField<
   TFieldValues extends FieldValues = FieldValues,
   TName extends FieldPath<TFieldValues> = FieldPath<TFieldValues>,
->({ label, control, name, description, ...props }: InputFieldProps<TFieldValues, TName>) {
+>({ label, control, name, description, rules, ...props }: InputFieldProps<TFieldValues, TName>) {
   return (
     <FormField
       control={control}
@@ -36,6 +37,7 @@ export function InputField<
           <FormMessage />
         </FormItem>
       )}
+      rules={rules}
     />
   );
 }

@@ -1,7 +1,11 @@
 // @ts-nocheck - Test file with intentional mocking of browser globals
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
-import { bech32, hex } from "@scure/base";
-import { AssetValue, Chain } from "@swapkit/helpers";
+import { base58, bech32, hex } from "@scure/base";
+import { AssetValue, Chain, UTXOScriptType } from "@swapkit/helpers";
+import { getSolanaToolbox, verifySolanaSignedMessage } from "@swapkit/toolboxes/solana";
+import { getTronToolbox, verifyTronSignedMessage } from "@swapkit/toolboxes/tron";
+import { getUtxoToolbox, verifyBitcoinSignedMessage } from "@swapkit/toolboxes/utxo";
+import { NETWORK, p2sh, p2wpkh, Transaction } from "@swapkit/utxo-signer";
 import { Address, beginCell } from "@ton/core";
 import { getWallets } from "@wallet-standard/app";
 
@@ -111,6 +115,57 @@ describe("connectOkx", () => {
 
     expect(await result).toBe(true);
     expect(added[0].address).toBe(address);
+  });
+});
+
+describe("OKX Bitcoin", () => {
+  // Compressed public key of the secp256k1 generator point
+  const PUBLIC_KEY = hex.decode("0279be667ef9dcbbac55a06295ce870b07029bfcdb2dce28d959f2815b16f81798");
+
+  async function signWithOkx(payment: { address: string; script: Uint8Array }) {
+    const sentPsbts: string[] = [];
+    globalThis.window = {
+      okxwallet: {
+        bitcoin: {
+          connect: () => Promise.resolve({ address: payment.address, publicKey: hex.encode(PUBLIC_KEY) }),
+          getPublicKey: () => Promise.resolve(hex.encode(PUBLIC_KEY)),
+          signPsbt: (psbtHex: string) => {
+            sentPsbts.push(psbtHex);
+            return Promise.resolve(psbtHex);
+          },
+        },
+      },
+    };
+
+    const tx = new Transaction();
+    tx.addInput({
+      index: 0,
+      txid: new Uint8Array(32).fill(1),
+      witnessUtxo: { amount: 10_000n, script: payment.script },
+    });
+    tx.addOutputAddress(payment.address, 5_000n, NETWORK);
+
+    const wallet = await getWalletMethods(Chain.Bitcoin);
+    await wallet.signTransaction(tx);
+
+    return Transaction.fromPSBT(hex.decode(sentPsbts[0] ?? "")).getInput(0);
+  }
+
+  test("adds the redeemScript of a nested SegWit input before OKX signs", async () => {
+    const segwit = p2wpkh(PUBLIC_KEY, NETWORK);
+    const nested = p2sh(segwit, NETWORK);
+
+    const input = await signWithOkx({ address: nested.address ?? "", script: nested.script });
+
+    expect(hex.encode(input.redeemScript ?? new Uint8Array())).toBe(hex.encode(segwit.script));
+  });
+
+  test("leaves a native SegWit input as it was", async () => {
+    const segwit = p2wpkh(PUBLIC_KEY, NETWORK);
+
+    const input = await signWithOkx({ address: segwit.address ?? "", script: segwit.script });
+
+    expect(input.redeemScript).toBeUndefined();
   });
 });
 
@@ -330,5 +385,106 @@ describe("OKX Cosmos", () => {
     await expect(transfer).rejects.toThrow("wallet_okx_chain_not_supported");
     expect(signRequests).toHaveLength(0);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe("OKX message signing", () => {
+  const PHRASE = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+  const OTHER_PHRASE = "legal winner thank year wave sausage worth useful legal winner thank yellow";
+  const MESSAGE = '{"action":"cancel_and_withdraw","payload":{"orderId":"near-ü"}}';
+
+  async function bitcoinWallet({ address, signerPhrase = PHRASE }: { address?: string; signerPhrase?: string } = {}) {
+    const keystore = await getUtxoToolbox(Chain.Bitcoin, { phrase: PHRASE, scriptType: UTXOScriptType.P2WPKH });
+    const signer = await getUtxoToolbox(Chain.Bitcoin, { phrase: signerPhrase, scriptType: UTXOScriptType.P2WPKH });
+    const connected = address ?? (await keystore.getAddress());
+
+    globalThis.window = {
+      okxwallet: {
+        bitcoin: {
+          connect: async () => ({ address: connected }),
+          signMessage: (message: string, type: string) => {
+            expect(type).toBe("ecdsa");
+            return signer.signMessage(message);
+          },
+        },
+      },
+    };
+
+    return getWalletMethods(Chain.Bitcoin);
+  }
+
+  test("returns Bitcoin and Solana signatures that prove the connected addresses", async () => {
+    const bitcoin = await bitcoinWallet();
+    const bitcoinSignature = await bitcoin.signMessage(MESSAGE);
+    expect(bitcoin.signing.message).toBe(true);
+    expect(
+      verifyBitcoinSignedMessage({
+        address: bitcoin.address,
+        chain: Chain.Bitcoin,
+        message: MESSAGE,
+        signature: bitcoinSignature,
+      }),
+    ).toBe(true);
+
+    const keystore = getSolanaToolbox({ phrase: PHRASE });
+    const solanaAddress = await keystore.getAddress();
+    globalThis.window = {
+      okxwallet: {
+        solana: {
+          connect: async () => ({ publicKey: { toString: () => solanaAddress } }),
+          signMessage: async (bytes: Uint8Array) => ({
+            signature: base58.decode(await keystore.signMessage(new TextDecoder().decode(bytes))),
+          }),
+        },
+      },
+    };
+
+    const solana = await getWalletMethods(Chain.Solana);
+    const solanaSignature = await solana.signMessage(MESSAGE);
+    expect(verifySolanaSignedMessage({ address: solanaAddress, message: MESSAGE, signature: solanaSignature })).toBe(
+      true,
+    );
+  });
+
+  test("refuses a signature from another account", async () => {
+    const bitcoin = await bitcoinWallet({ signerPhrase: OTHER_PHRASE });
+
+    await expect(bitcoin.signMessage(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
+  });
+
+  test("signs ASCII Tron messages and refuses others before asking the wallet", async () => {
+    const keystore = getTronToolbox({ phrase: PHRASE });
+    const address = await keystore.getAddress();
+    const requested: string[] = [];
+    globalThis.window = {
+      okxwallet: {
+        tronLink: {
+          request: async () => [address],
+          tronWeb: {
+            defaultAddress: { base58: address },
+            trx: {
+              signMessageV2: (message: string) => {
+                requested.push(message);
+                return keystore.signMessage(message);
+              },
+            },
+          },
+        },
+      },
+    };
+
+    const tron = await getWalletMethods(Chain.Tron);
+    const ascii = '{"action":"cancel_and_withdraw","payload":{"orderId":"near-1"}}';
+    expect(verifyTronSignedMessage({ address, message: ascii, signature: await tron.signMessage(ascii) })).toBe(true);
+
+    await expect(tron.signMessage(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
+    expect(requested).toEqual([ascii]);
+  });
+
+  test("does not offer message signing for a Taproot address", async () => {
+    const bitcoin = await bitcoinWallet({ address: "bc1p5cyxnuxmeuwuvkwfem96lqzszd02n6xdcjrs20cac6yqjjwudpxqkedrcr" });
+
+    expect(bitcoin.signing.message).toBe(false);
+    expect(bitcoin.signMessage).toBeUndefined();
   });
 });

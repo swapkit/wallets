@@ -15,6 +15,9 @@ import {
   normalizeLedgerJsClientParams,
   runLedgerJsOperation,
 } from "../helpers/ledgerJsDmkBridge";
+import { toMessageHex } from "../helpers/messageSignature";
+
+const BLIND_SIGNING_DISABLED_STATUS_WORD = "6a8c";
 
 type TronLedgerParams = LedgerJsClientParams<DerivationPathArray | string>;
 
@@ -75,6 +78,31 @@ export class TronLedgerInterface implements TronSigner {
       operation: (app) => app.getAddress(this.derivationPath, true),
       requiredUserInteraction: LEDGER_USER_INTERACTION_REQUIRED.VerifyAddress,
     });
+  };
+
+  signMessage = async (message: string) => {
+    try {
+      const signature = await this.runTronOperation({
+        operation: (app) => app.signPersonalMessage(this.derivationPath, toMessageHex(message)),
+        requiredUserInteraction: LEDGER_USER_INTERACTION_REQUIRED.SignPersonalMessage,
+      });
+      if (!/^[0-9a-f]{130}$/i.test(signature)) throw new SwapKitError("wallet_ledger_invalid_signature");
+
+      const recovery = Number.parseInt(signature.slice(128), 16);
+      const v = recovery < 27 ? recovery + 27 : recovery;
+      return `0x${signature.slice(0, 128)}${v.toString(16)}`;
+    } catch (error) {
+      if (error instanceof SwapKitError && error.info?.statusWord === BLIND_SIGNING_DISABLED_STATUS_WORD) {
+        throw new SwapKitError(
+          {
+            errorKey: "wallet_ledger_signing_error",
+            info: { message: "Turn on 'Blind signing' in the settings of the Tron app on your Ledger, then try again" },
+          },
+          error,
+        );
+      }
+      throw error;
+    }
   };
 
   signTransaction = async (transaction: TronTransaction): Promise<TronSignedTransaction> => {

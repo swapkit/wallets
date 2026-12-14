@@ -52,6 +52,7 @@ export function LimitPriceSection({
       onPercentChange={pricing.setPercent}
       onPriceChange={pricing.setPrice}
       percent={pricing.percent}
+      preset={pricing.preset}
       price={priceInput ?? ""}
       quoteTicker={quoteTicker}
       summary={summary}

@@ -2,15 +2,18 @@
 
 import { AssetValue, type LimitOrder } from "@swapkit/helpers";
 import {
+  ArrowDownUp,
   ArrowRight,
   ExternalLink,
   History,
   Inbox,
   Loader2,
+  Lock,
   RefreshCw,
   ShieldCheck,
   Timer,
   Trash2,
+  TrendingUp,
   Wallet2,
 } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -19,16 +22,27 @@ import { useLimitOrderOwnerAddresses } from "../../hooks/use-limit-order-owner-a
 import { useLimitOrders, useOrderPrices } from "../../hooks/use-limit-orders";
 import { showModal, useModal } from "../../hooks/use-modal";
 import { isRateLimited } from "../../lib/api-errors";
-import type { LimitOrderScope } from "../../lib/limit-orders/status";
+import {
+  type ActivityType,
+  matchesOrderStatus,
+  matchesTransactionStatus,
+  resolveActivityStatuses,
+  resolveActivityTypes,
+} from "../../lib/limit-orders/activity-filters";
+import {
+  FILTERABLE_LIMIT_ORDER_STATUSES,
+  type FilterableLimitOrderStatus,
+  LIMIT_ORDER_STATUS_META,
+} from "../../lib/limit-orders/status";
 import { truncateMiddle } from "../../lib/truncate";
 import { type TransactionRecord, useTransactionHistory } from "../../stores/transaction-history-store";
 import { AssetIcon } from "../simple/asset-icon";
 import { LimitNotice } from "../simple/limit-notice";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "../ui/sheet";
 import { SwapKitLoader } from "../ui/swapkit-loader";
-import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import { useOpenLimitForm, useWidgetModes } from "../widget-modes-context";
 import { ActivityEmptyState, ActivityRow, getRelativeTime, StatusIcon } from "./activity-parts";
+import { FilterDropdown, type FilterOption } from "./filter-dropdown";
 import { LimitOrderDetail } from "./limit-order-detail";
 import { LimitOrderItem } from "./limit-order-item";
 
@@ -36,9 +50,21 @@ export function showTransactionHistoryDrawer() {
   return showModal(<TransactionHistoryDrawer />);
 }
 
-const ACTIVE_SWAP_STATUSES: ReadonlyArray<TransactionRecord["status"]> = ["pending"];
-const HISTORY_SWAP_STATUSES: ReadonlyArray<TransactionRecord["status"]> = ["completed", "failed"];
 const CLOCK_TICK_MS = 30_000;
+const NO_ORDERS: LimitOrder[] = [];
+
+const TYPE_OPTIONS: readonly FilterOption<ActivityType>[] = [
+  { icon: TrendingUp, label: "Limit", value: "limit" },
+  { icon: ArrowDownUp, label: "Swap", value: "swap" },
+  { icon: Lock, label: "Approval", value: "approval" },
+];
+
+const STATUS_OPTIONS: readonly FilterOption<FilterableLimitOrderStatus>[] = FILTERABLE_LIMIT_ORDER_STATUSES.map(
+  (status) => {
+    const meta = LIMIT_ORDER_STATUS_META[status];
+    return { icon: meta.icon, iconClass: meta.textClass, label: meta.label, value: status };
+  },
+);
 
 type ActivityEntry =
   | { kind: "order"; order: LimitOrder; time: number }
@@ -192,16 +218,20 @@ function useNow() {
   return now;
 }
 
-function ActivityEmpty({ hasOwner, scope }: { hasOwner: boolean; scope: LimitOrderScope }) {
-  if (!hasOwner) return <ActivityEmptyState icon={Wallet2} title="Connect a wallet to see your limit orders" />;
-  if (scope === "active") {
-    return <ActivityEmptyState description="Orders you place will appear here" icon={Inbox} title="No active orders" />;
+function ActivityEmpty({ hasMore, hasOwner, onlyLimit }: { hasMore: boolean; hasOwner: boolean; onlyLimit: boolean }) {
+  if (!hasOwner && onlyLimit) {
+    return <ActivityEmptyState icon={Wallet2} title="Connect a wallet to see your limit orders" />;
   }
-  return <ActivityEmptyState icon={Inbox} title="Nothing with this status yet" />;
+  return (
+    <ActivityEmptyState
+      icon={Inbox}
+      title={hasMore ? "No matches in your latest orders" : "Nothing matches these filters yet"}
+    />
+  );
 }
 
-function getOrderCountLabel(scope: LimitOrderScope, count: number, hasMore: boolean) {
-  const noun = scope === "active" ? "active order" : "order";
+function getCountLabel(onlyLimit: boolean, count: number, hasMore: boolean) {
+  const noun = onlyLimit ? "order" : "item";
   return `${count}${hasMore ? "+" : ""} ${noun}${count === 1 && !hasMore ? "" : "s"}`;
 }
 
@@ -250,18 +280,27 @@ function usePlaceNewOrder(onClose: () => void) {
 }
 
 function ActivityContent({ onClose }: { onClose: () => void }) {
-  const [scope, setScope] = useState<LimitOrderScope>("active");
   const [selectedOrder, setSelectedOrder] = useState<{ orderId: string; placeholder?: LimitOrder } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const listScrollTop = useRef(0);
   const now = useNow();
-  const { transactions, clearHistory } = useTransactionHistory();
+  const {
+    activityStatuses: selectedStatuses,
+    activityTypes: selectedTypes,
+    clearHistory,
+    setActivityStatuses: setSelectedStatuses,
+    setActivityTypes: setSelectedTypes,
+    transactions,
+  } = useTransactionHistory();
   const { handleClearHistory, showConfirm } = useClearHistoryConfirm(clearHistory);
   const { addresses } = useLimitOrderOwnerAddresses();
   const isListVisible = selectedOrder === null;
-  const active = useLimitOrders("active", { enabled: isListVisible && scope === "active" });
-  const history = useLimitOrders("history", { enabled: isListVisible && scope === "history" });
-  const list = scope === "active" ? active : history;
+  const types = resolveActivityTypes(selectedTypes);
+  const statuses = resolveActivityStatuses(selectedStatuses);
+  const showOrders = types.includes("limit");
+  const onlyLimit = showOrders && types.length === 1;
+  const list = useLimitOrders({ enabled: isListVisible && showOrders });
+  const orders = showOrders ? list.orders.filter((order) => matchesOrderStatus(order.status, statuses)) : NO_ORDERS;
   const hasOwner = addresses.length > 0;
   const { getPrices, isPriceLoading } = useOrderPrices(list.orders);
   const handlePlaceNewOrder = usePlaceNewOrder(onClose);
@@ -280,24 +319,23 @@ function ActivityContent({ onClose }: { onClose: () => void }) {
     if (isListVisible && listRef.current) listRef.current.scrollTop = listScrollTop.current;
   }, [isListVisible]);
 
-  const entries = useMemo(() => {
-    const swapStatuses = scope === "active" ? ACTIVE_SWAP_STATUSES : HISTORY_SWAP_STATUSES;
-    const watermark = list.watermark ? Date.parse(list.watermark) : null;
-    const swaps: ActivityEntry[] = transactions
-      .filter((tx) => swapStatuses.includes(tx.status))
-      .filter((tx) => watermark === null || Number.isNaN(watermark) || tx.timestamp >= watermark)
-      .map((transaction) => ({ kind: "swap", time: transaction.timestamp, transaction }));
-    const orders: ActivityEntry[] = list.orders.map((order) => ({
-      kind: "order",
-      order,
-      time: Date.parse(order.createdAt) || 0,
-    }));
-    return [...orders, ...swaps].sort((a, b) => b.time - a.time);
-  }, [list.orders, list.watermark, scope, transactions]);
+  const watermark = showOrders && list.watermark ? Date.parse(list.watermark) : null;
+  const swapEntries: ActivityEntry[] = transactions
+    .filter((tx) => types.includes(tx.type) && matchesTransactionStatus(tx.status, statuses))
+    .filter((tx) => watermark === null || Number.isNaN(watermark) || tx.timestamp >= watermark)
+    .map((transaction) => ({ kind: "swap", time: transaction.timestamp, transaction }));
+  const orderEntries: ActivityEntry[] = orders.map((order) => ({
+    kind: "order",
+    order,
+    time: Date.parse(order.createdAt) || 0,
+  }));
+  const entries = [...orderEntries, ...swapEntries].sort((a, b) => b.time - a.time);
 
-  const isOrdersLoading = hasOwner && list.isLoading;
-  const isFirstLoad = useFirstLoad(scope, isOrdersLoading);
-  const showError = hasOwner && Boolean(list.error) && !list.isFetching;
+  const hasMore = showOrders && Boolean(list.hasMore);
+  const isOrdersLoading = showOrders && hasOwner && list.isLoading;
+  const isFirstLoad = useFirstLoad("orders", isOrdersLoading);
+  const showError = showOrders && hasOwner && Boolean(list.error) && !list.isFetching;
+  const showClearHistory = types.some((type) => type !== "limit") && transactions.length > 0;
 
   if (selectedOrder) {
     return (
@@ -316,22 +354,30 @@ function ActivityContent({ onClose }: { onClose: () => void }) {
       <SheetHeader>
         <SheetTitle>Activity</SheetTitle>
         <SheetDescription>
-          {isFirstLoad || !list.hasData
+          {isFirstLoad || (showOrders && hasOwner && !list.hasData)
             ? "\u00A0"
-            : getOrderCountLabel(scope, list.orders.length, Boolean(list.hasMore))}
+            : getCountLabel(onlyLimit, entries.length, hasMore)}
         </SheetDescription>
       </SheetHeader>
 
-      <Tabs className="sk-ui-mt-4" onValueChange={(value) => setScope(value as LimitOrderScope)} value={scope}>
-        <TabsList className="sk-ui-flex sk-ui-w-full">
-          <TabsTrigger className="sk-ui-cursor-pointer" value="active">
-            Active
-          </TabsTrigger>
-          <TabsTrigger className="sk-ui-cursor-pointer" value="history">
-            History
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+      <div className="sk-ui-mt-4 sk-ui-flex sk-ui-items-center sk-ui-gap-2">
+        <FilterDropdown
+          contentClassName="sk-ui-w-[220px]"
+          label="Type"
+          onChange={setSelectedTypes}
+          options={TYPE_OPTIONS}
+          selected={selectedTypes}
+          title="Filter type"
+        />
+        <FilterDropdown
+          contentClassName="sk-ui-w-[280px]"
+          label="Status"
+          onChange={setSelectedStatuses}
+          options={STATUS_OPTIONS}
+          selected={selectedStatuses}
+          title="Filter status"
+        />
+      </div>
 
       <div
         className="sk-ui--mr-4 sk-ui-mt-4 sk-ui-flex sk-ui-w-auto sk-ui-flex-1 sk-ui-flex-col sk-ui-gap-3 sk-ui-overflow-y-auto sk-ui-pr-4"
@@ -357,7 +403,11 @@ function ActivityContent({ onClose }: { onClose: () => void }) {
           )
         )}
 
-        {list.hasMore && !isOrdersLoading ? (
+        {entries.length === 0 && !isOrdersLoading && !showError ? (
+          <ActivityEmpty hasMore={hasMore} hasOwner={hasOwner} onlyLimit={onlyLimit} />
+        ) : null}
+
+        {hasMore && !isOrdersLoading ? (
           <button
             className="sk-ui-flex sk-ui-w-full sk-ui-cursor-pointer sk-ui-items-center sk-ui-justify-center sk-ui-gap-2 sk-ui-rounded-lg sk-ui-border sk-ui-border-border sk-ui-bg-card sk-ui-p-3 sk-ui-font-medium sk-ui-text-muted-foreground sk-ui-text-sm sk-ui-transition-colors hover:sk-ui-bg-bg-hover disabled:sk-ui-cursor-default disabled:sk-ui-opacity-60"
             disabled={list.isFetchingMore}
@@ -367,13 +417,9 @@ function ActivityContent({ onClose }: { onClose: () => void }) {
             Load more
           </button>
         ) : null}
-
-        {entries.length === 0 && !isOrdersLoading && !showError ? (
-          <ActivityEmpty hasOwner={hasOwner} scope={scope} />
-        ) : null}
       </div>
 
-      {scope === "history" && !isFirstLoad && transactions.length > 0 && (
+      {showClearHistory && !isFirstLoad && (
         <ClearHistoryButton onClick={handleClearHistory} showConfirm={showConfirm} />
       )}
     </>

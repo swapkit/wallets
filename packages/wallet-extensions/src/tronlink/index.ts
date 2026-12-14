@@ -40,7 +40,7 @@ export const tronlinkWallet: ExtensionWallet<"connectTronLink"> = createWallet({
       return true;
     },
   name: "connectTronLink",
-  signingSupport: { [Chain.Tron]: { direct: true } },
+  signingSupport: { [Chain.Tron]: { direct: true, message: true } },
   supportedChains: [Chain.Tron],
   walletType: WalletOption.TRONLINK,
 });

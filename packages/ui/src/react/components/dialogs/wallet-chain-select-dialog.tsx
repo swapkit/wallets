@@ -1,10 +1,11 @@
 "use client";
 
-import { type Chain, getChainConfig } from "@swapkit/helpers";
+import type { Chain } from "@swapkit/helpers";
 import { AlertTriangleIcon } from "lucide-react";
 import { useState } from "react";
 import { cn } from "../../../lib/utils";
 import { useModal } from "../../hooks/use-modal";
+import { getChainName } from "../../lib/chain-catalog";
 import { isExperimentalChainForWallet } from "../../lib/experimental-wallets";
 import { useWalletsConfig } from "../../swapkit-config-context";
 import type { WalletDescriptor } from "../../types";
@@ -33,8 +34,6 @@ export function WalletChainSelectDialog({
   // biome-ignore lint/style/noNonNullAssertion: chains is always non-empty
   const [selectedChain, setSelectedChain] = useState<Chain>(initialChain!);
 
-  const chainConfig = getChainConfig(selectedChain);
-
   return (
     <Dialog {...modal}>
       <DialogContent>
@@ -54,15 +53,14 @@ export function WalletChainSelectDialog({
           <div className="sk-ui-flex sk-ui-items-start sk-ui-gap-2 sk-ui-rounded-md sk-ui-border sk-ui-border-warning-foreground/30 sk-ui-bg-warning sk-ui-p-3">
             <AlertTriangleIcon className="sk-ui-mt-0.5 sk-ui-size-4 sk-ui-shrink-0 sk-ui-text-warning-foreground" />
             <p className="sk-ui-text-foreground sk-ui-text-sm">
-              Make sure the <span className="sk-ui-font-medium">{chainConfig?.name ?? selectedChain}</span> app is open
-              on your device before connecting.
+              Make sure the <span className="sk-ui-font-medium">{getChainName(selectedChain)}</span> app is open on your
+              device before connecting.
             </p>
           </div>
         )}
 
         <div className="sk-ui-grid sk-ui-grid-cols-8 sk-ui-gap-2">
           {chains.map((chain) => {
-            const config = getChainConfig(chain);
             const isSelected = chain === selectedChain;
             const isExperimental = showExperimental && isExperimentalChainForWallet(wallet.walletOption, chain);
 
@@ -84,7 +82,7 @@ export function WalletChainSelectDialog({
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  <span className="sk-ui-font-medium">{config?.name ?? chain}</span>
+                  <span className="sk-ui-font-medium">{getChainName(chain)}</span>
                   {isExperimental && (
                     <span className="sk-ui-block sk-ui-text-[10px] sk-ui-text-warning-foreground">
                       Development only — not supported in production
@@ -101,7 +99,7 @@ export function WalletChainSelectDialog({
             onClick={() => modal.resolve({ confirmed: true, data: { chain: selectedChain } })}
             type="button"
             variant="primary">
-            Connect {chainConfig?.name ?? selectedChain}
+            Connect {getChainName(selectedChain)}
           </Button>
         </DialogFooter>
       </DialogContent>

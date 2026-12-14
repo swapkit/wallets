@@ -1,14 +1,13 @@
 "use client";
 
-import { ChevronRightIcon, WrenchIcon } from "lucide-react";
+import { WrenchIcon } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import type { Control } from "react-hook-form";
-import { cn } from "../../lib/utils";
 import { InputField } from "../components/ui/input-field";
 import { JsonTextareaField } from "../components/ui/json-textarea-field";
 import { ToggleField } from "../components/ui/toggle-field";
-import { isDevToolingEnabled } from "../lib/node-env";
 import type { ControlsStoreFieldValues } from "../types";
+import { StudioSectionHeader } from "./studio-section-header";
 
 const DEFAULT_API_BASE_URL = "https://api.swapkit.dev";
 
@@ -73,25 +72,15 @@ export function DeveloperSettingsSection({
 
   return (
     <section>
-      <button
-        aria-expanded={devSettingsExpanded}
-        className="sk-ui-flex sk-ui-w-full sk-ui-items-center sk-ui-gap-2 sk-ui-rounded-md sk-ui-bg-transparent sk-ui-px-1 sk-ui-py-1.5 sk-ui-text-left sk-ui-text-sm sk-ui-text-muted-foreground sk-ui-transition-colors hover:sk-ui-text-foreground focus-visible:sk-ui-outline-none focus-visible:sk-ui-ring-2 focus-visible:sk-ui-ring-ring"
-        onClick={() => setDevSettingsExpanded((open) => !open)}
-        type="button">
-        <WrenchIcon className="sk-ui-w-4 sk-ui-h-4 sk-ui-shrink-0" />
-        <span className="sk-ui-shrink-0">Developer settings</span>
-        {/* min-w-0 + truncate so a long override combo shortens itself instead
-            of pushing the label or chevron out of the row. */}
-        <span className="sk-ui-ml-auto sk-ui-min-w-0 sk-ui-truncate sk-ui-text-xs sk-ui-tabular-nums">
-          {devSettingsStatus}
-        </span>
-        <ChevronRightIcon
-          className={cn(
-            "sk-ui-w-4 sk-ui-h-4 sk-ui-shrink-0 sk-ui-transition-transform sk-ui-duration-150",
-            devSettingsExpanded && "sk-ui-rotate-90",
-          )}
-        />
-      </button>
+      <StudioSectionHeader
+        expanded={devSettingsExpanded}
+        icon={WrenchIcon}
+        onToggle={() => setDevSettingsExpanded((open) => !open)}
+        status={devSettingsStatus}
+        statusClassName="sk-ui-min-w-0 sk-ui-truncate sk-ui-tabular-nums"
+        title="Developer settings"
+        titleClassName="sk-ui-shrink-0"
+      />
 
       {devSettingsExpanded && (
         <div className="sk-ui-mt-2.5 sk-ui-flex sk-ui-flex-col sk-ui-gap-4">
@@ -147,47 +136,41 @@ export function DeveloperSettingsSection({
             )}
           </div>
 
-          {/* Extra request params for /quote and /swap — a testing escape hatch,
-              so only offered where dev tooling is enabled (non-production builds
-              and the deployed dev/stage studios). Requests keep going to the
-              API / Dev API endpoints configured above. */}
-          {isDevToolingEnabled() && (
-            <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-3">
-              <h4 className="sk-ui-text-xs sk-ui-font-medium sk-ui-uppercase sk-ui-tracking-wider sk-ui-text-muted-foreground">
-                Request Params
-              </h4>
-              <ToggleField
-                control={control}
-                description="Merge extra JSON params into quote & swap request bodies"
-                label="Additional Request Params"
-                name="requestParamsEnabled"
-              />
-              {requestParamsEnabled && (
-                <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-2 sk-ui-border-l sk-ui-border-border sk-ui-pl-3">
-                  <JsonTextareaField
-                    className="sk-ui-font-mono sk-ui-text-xs"
-                    control={control}
-                    description="Sent with every quote request."
-                    label="Extra Quote Params (JSON)"
-                    name="quoteParams"
-                    placeholder='{ "slippage": 3 }'
-                    spellCheck={false}
-                  />
-                  {quoteParamsError && <p className="sk-ui-text-xs sk-ui-text-error-foreground">{quoteParamsError}</p>}
-                  <JsonTextareaField
-                    className="sk-ui-font-mono sk-ui-text-xs"
-                    control={control}
-                    description="Sent with every swap request."
-                    label="Extra Swap Params (JSON)"
-                    name="swapParams"
-                    placeholder='{ "referrer": "..." }'
-                    spellCheck={false}
-                  />
-                  {swapParamsError && <p className="sk-ui-text-xs sk-ui-text-error-foreground">{swapParamsError}</p>}
-                </div>
-              )}
-            </div>
-          )}
+          <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-3">
+            <h4 className="sk-ui-text-xs sk-ui-font-medium sk-ui-uppercase sk-ui-tracking-wider sk-ui-text-muted-foreground">
+              Request Params
+            </h4>
+            <ToggleField
+              control={control}
+              description="Merge extra JSON params into quote & swap request bodies"
+              label="Additional Request Params"
+              name="requestParamsEnabled"
+            />
+            {requestParamsEnabled && (
+              <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-2 sk-ui-border-l sk-ui-border-border sk-ui-pl-3">
+                <JsonTextareaField
+                  className="sk-ui-font-mono sk-ui-text-xs"
+                  control={control}
+                  description="Sent with every quote request."
+                  label="Extra Quote Params (JSON)"
+                  name="quoteParams"
+                  placeholder='{ "slippage": 3 }'
+                  spellCheck={false}
+                />
+                {quoteParamsError && <p className="sk-ui-text-xs sk-ui-text-error-foreground">{quoteParamsError}</p>}
+                <JsonTextareaField
+                  className="sk-ui-font-mono sk-ui-text-xs"
+                  control={control}
+                  description="Sent with every swap request."
+                  label="Extra Swap Params (JSON)"
+                  name="swapParams"
+                  placeholder='{ "referrer": "..." }'
+                  spellCheck={false}
+                />
+                {swapParamsError && <p className="sk-ui-text-xs sk-ui-text-error-foreground">{swapParamsError}</p>}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </section>

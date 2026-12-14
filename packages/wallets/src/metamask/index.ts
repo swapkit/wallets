@@ -50,6 +50,20 @@ export type ConnectMetamaskOptions = {
 
 type MultichainClient = MultichainCore;
 
+// A chain whose RPC is down is left out instead of failing the whole connection
+async function resolveSupportedNetworks(chainScopes: { chain: Chain; scope: Scope }[]) {
+  const results = await Promise.allSettled(chainScopes.map(({ chain }) => getRPCUrl(chain)));
+  const entries = chainScopes.flatMap(({ scope }, index) => {
+    const result = results[index];
+    return result?.status === "fulfilled" ? [[scope, result.value] as const] : [];
+  });
+
+  const firstFailure = results.find((result): result is PromiseRejectedResult => result.status === "rejected");
+  if (entries.length === 0 && firstFailure) throw firstFailure.reason;
+
+  return Object.fromEntries(entries) as Record<string, string>;
+}
+
 const isUserRejection = (error: unknown) =>
   typeof error === "object" && error !== null && (error as { code?: number }).code === 4001;
 
@@ -141,14 +155,12 @@ export const metamaskWallet = createWallet({
       const filteredChains = filterSupportedChains({ chains, supportedChains, walletType });
       const { createMultichainClient } = await import("@metamask/connect-multichain");
 
-      const chainScopes = filteredChains.map((chain) => ({ chain, scope: chainToScope(chain) }));
+      const requestedScopes = filteredChains.map((chain) => ({ chain, scope: chainToScope(chain) }));
+      const supportedNetworks = options?.supportedNetworks ?? (await resolveSupportedNetworks(requestedScopes));
+      const chainScopes = options?.supportedNetworks
+        ? requestedScopes
+        : requestedScopes.filter(({ scope }) => scope in supportedNetworks);
       const scopes = [...new Set(chainScopes.map(({ scope }) => scope))];
-
-      const supportedNetworks =
-        options?.supportedNetworks ??
-        Object.fromEntries(
-          await Promise.all(chainScopes.map(async ({ chain, scope }) => [scope, await getRPCUrl(chain)] as const)),
-        );
 
       const client = await createMultichainClient({
         api: { supportedNetworks },

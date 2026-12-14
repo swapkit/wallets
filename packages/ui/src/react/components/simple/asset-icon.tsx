@@ -17,7 +17,7 @@ function getTickerHue(ticker: string): number {
   return ticker.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0) % 360;
 }
 
-export function AssetIcon({ asset, className, logoURI }: AssetIconProps) {
+export function AssetIcon({ asset, className, logoURI, showSmallIcon = true }: AssetIconProps) {
   const [failedSrc, setFailedSrc] = useState<string>();
   const [failedBadgeSrc, setFailedBadgeSrc] = useState<string>();
 
@@ -30,6 +30,7 @@ export function AssetIcon({ asset, className, logoURI }: AssetIconProps) {
   const badgeSrc = getChainLogoUrl(assetValue?.chain);
   const imgError = failedSrc === src;
   const showChainBadge =
+    showSmallIcon &&
     failedBadgeSrc !== badgeSrc &&
     (assetValue?.type !== "Native" || needsGasAssetBadge(assetValue.chain, assetValue.ticker));
 

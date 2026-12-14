@@ -2,13 +2,7 @@
 
 import "@swapkit/wallets/register";
 
-import {
-  type Chain,
-  type ChainWallet,
-  type EIP6963AnnounceProviderEvent,
-  getChainConfig,
-  WalletOption,
-} from "@swapkit/helpers";
+import { type Chain, type ChainWallet, type EIP6963AnnounceProviderEvent, WalletOption } from "@swapkit/helpers";
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -27,8 +21,10 @@ import { match } from "ts-pattern";
 import { cn } from "../../../lib/utils";
 import { useMediaQuery } from "../../hooks/use-media-query";
 import { showModal, useModal } from "../../hooks/use-modal";
+import { getChainName } from "../../lib/chain-catalog";
 import { filterExperimentalChainsForWallet, isExperimentalWallet } from "../../lib/experimental-wallets";
 import { hardwareStandardsToOffer } from "../../lib/hardware-derivation";
+import { getWalletAppLink, openWalletApp } from "../../lib/mobile-wallet-support";
 import { getWalletConnectErrorDescription } from "../../lib/wallet-connect-errors";
 import { useWalletsConfig } from "../../swapkit-config-context";
 import { API_SUPPORTED_CHAINS, useSwapKit, useSwapKitStore } from "../../swapkit-context";
@@ -48,6 +44,7 @@ import { WIDGET_SUPPORTED_EVM_CHAINS } from "./wallet-chains-config";
 import { type DeriveAddressResult, supportsXpubDerivation } from "./wallet-derive-address-dialog";
 import type { FamilySelectResult } from "./wallet-family-select-dialog";
 import {
+  discoverCardanoWallets,
   discoverEIP6963Wallets,
   eip6963ToDescriptor,
   getAllowedWalletChains,
@@ -86,6 +83,7 @@ const WALLET_GROUPS: Record<"Browser Extensions" | "Hardware Wallets" | "Mobile 
     WalletOption.OKX,
     WalletOption.ONEKEY,
     WalletOption.PASSKEYS,
+    WalletOption.PETRA,
     WalletOption.PHANTOM,
     WalletOption.RADIX_WALLET,
     WalletOption.TALISMAN,
@@ -119,7 +117,10 @@ const FEATURED_WALLETS: WalletOption[] = [
   WalletOption.OKX,
 ];
 
-export const ALL_WALLET_OPTIONS = Array.from(new Set([...Object.values(WALLET_GROUPS).flat(), ...FEATURED_WALLETS]));
+// Cardano wallets are found in the page instead of listed here, so their connector has no group
+export const ALL_WALLET_OPTIONS = Array.from(
+  new Set([...Object.values(WALLET_GROUPS).flat(), ...FEATURED_WALLETS, WalletOption.CIP30]),
+);
 
 function RequiredChainBanner({
   requiredChain,
@@ -135,8 +136,7 @@ function RequiredChainBanner({
   onApply: () => void;
   onDismiss: () => void;
 }) {
-  const requiredCfg = getChainConfig(requiredChain);
-  const chainName = requiredCfg?.name ?? requiredChain;
+  const chainName = getChainName(requiredChain);
   const headline = requiredFor === "input" ? `You're swapping from ${chainName}` : `Your swap pays out to ${chainName}`;
   const subtitle = requiredFor === "input" ? "Pick a wallet that holds it." : "Pick a wallet that supports it.";
   return (
@@ -157,7 +157,7 @@ function RequiredChainBanner({
         </span>
       ) : (
         <Button className="sk-ui-shrink-0 sk-ui-text-xs" onClick={onApply} size="sm" variant="default">
-          Only show {requiredCfg?.name ?? requiredChain}
+          Only show {chainName}
         </Button>
       )}
       <button
@@ -190,6 +190,7 @@ export function WalletConnectDialog({
   const isMobileChainFilter = useMediaQuery("(max-width: 639px)");
   const [requiredBannerDismissed, setRequiredBannerDismissed] = useState(false);
   const [eip6963Wallets, setEip6963Wallets] = useState<WalletDescriptor[]>([]);
+  const [cardanoWallets, setCardanoWallets] = useState<WalletDescriptor[]>([]);
   const chainFilterTriggerRef = useRef<HTMLButtonElement>(null);
 
   const getWalletChains = useCallback(
@@ -249,6 +250,11 @@ export function WalletConnectDialog({
       window.removeEventListener("eip6963:announceProvider", handleAnnouncement);
     };
   }, [walletChainsMap]);
+
+  // Cardano wallets do not announce themselves, so look for them each time the dialog opens
+  useEffect(() => {
+    if (modal.open) setCardanoWallets(discoverCardanoWallets());
+  }, [modal.open]);
 
   // Reset state when dialog closes
   useEffect(() => {
@@ -340,28 +346,33 @@ export function WalletConnectDialog({
       ?.filter((group) => group !== null);
   }, [enabledWallets, searchQuery, isWalletAllowed, hasDirectSigningChains, staticWalletSupportsSelectedChains]);
 
-  const filteredEip6963Wallets = useMemo(() => {
-    const matching = eip6963Wallets.filter((wallet) => {
+  const isEip6963WalletAllowed = useCallback(
+    (wallet: WalletDescriptor) => {
       if (wallet.walletOption === WalletOption.LEDGER_WALLET_PROVIDER) return false;
-      if (wallet.eip6963Info) {
-        const mappedOption = getWalletOptionForEIP6963(wallet.eip6963Info);
-        if (mappedOption && !isWalletAllowed(mappedOption)) return false;
-        if (mappedOption && !hasDirectSigningChains(mappedOption)) return false;
-      }
-      // EIP-6963 descriptors carry their own supportedChains (EVM fallback for
-      // unmapped providers), so we filter directly rather than via walletChainsMap.
-      if (!wallet.supportedChains.some(isChainAllowed)) return false;
-      if (searchQuery.length >= 1 && !wallet.displayName.toLowerCase().includes(searchQuery.toLowerCase())) {
-        return false;
-      }
-      return true;
-    });
+      const mappedOption = wallet.eip6963Info && getWalletOptionForEIP6963(wallet.eip6963Info);
+      return !mappedOption || (isWalletAllowed(mappedOption) && hasDirectSigningChains(mappedOption));
+    },
+    [isWalletAllowed, hasDirectSigningChains],
+  );
+
+  const filteredDetectedWallets = useMemo(() => {
+    const query = searchQuery.toLowerCase();
+    const candidates = [
+      ...eip6963Wallets.filter(isEip6963WalletAllowed),
+      ...(isWalletAllowed(WalletOption.CIP30) ? cardanoWallets : []),
+    ];
+    // Detected wallets carry their own supportedChains, so filter them directly rather than via walletChainsMap
+    const matching = candidates.filter(
+      (wallet) => wallet.supportedChains.some(isChainAllowed) && wallet.displayName.toLowerCase().includes(query),
+    );
+
     return sortSupportedWalletsFirst(matching, descriptorSupportsSelectedChains);
   }, [
     eip6963Wallets,
+    cardanoWallets,
     searchQuery,
+    isEip6963WalletAllowed,
     isWalletAllowed,
-    hasDirectSigningChains,
     isChainAllowed,
     descriptorSupportsSelectedChains,
   ]);
@@ -441,11 +452,11 @@ export function WalletConnectDialog({
         <div className="sk-ui-relative sk-ui-flex sk-ui-min-h-0 sk-ui-flex-1 sk-ui-flex-col">
           <div className="sk-ui--mx-6 sk-ui--mb-4 sk-ui-flex sk-ui-flex-1 sk-ui-flex-col sk-ui-gap-4 sk-ui-overflow-auto sk-ui-px-6 sk-ui-pb-6">
             {/* Detected wallets — always visible (first screen and expanded) */}
-            {filteredEip6963Wallets.length > 0 && (
+            {filteredDetectedWallets.length > 0 && (
               <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-2" key="wallet-group-detected">
                 <WalletGroupHeader>Detected</WalletGroupHeader>
                 <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-0.5">
-                  {filteredEip6963Wallets.map((wallet) => (
+                  {filteredDetectedWallets.map((wallet) => (
                     <WalletConnectButton
                       detected
                       key={`wallet-button-${wallet.id}`}
@@ -640,6 +651,12 @@ async function connectNonKeystoreWallet({
   showExperimental: boolean;
   allowDerivationSelection: boolean;
 }): Promise<"connected" | "cancelled" | "idle"> {
+  const walletAppLink = getWalletAppLink(wallet.walletOption);
+  if (walletAppLink) {
+    openWalletApp(walletAppLink);
+    return "idle";
+  }
+
   let chains = filterExperimentalChainsForWallet(wallet.walletOption, finalChains, showExperimental);
 
   if (SINGLE_CHAIN_CONNECT_WALLETS.has(wallet.walletOption)) {
@@ -667,7 +684,15 @@ async function connectNonKeystoreWallet({
   const singleChain = chains.length === 1 ? chains[0] : undefined;
 
   if (wallet.type === "eip6963" && wallet.walletOption === WalletOption.EIP6963 && wallet.eip6963Provider) {
-    await connectWallet(WalletOption.EIP6963, chains, wallet.eip6963Provider, wallet.eip6963Info);
+    await connectWallet(WalletOption.EIP6963, chains, {
+      eip6963Info: wallet.eip6963Info,
+      eip6963Provider: wallet.eip6963Provider,
+    });
+    return "connected";
+  }
+
+  if (wallet.type === "cip30" && wallet.cardanoWallet) {
+    await connectWallet(WalletOption.CIP30, chains, { cardanoWallet: wallet.cardanoWallet });
     return "connected";
   }
 
@@ -684,8 +709,9 @@ async function connectNonKeystoreWallet({
     if (!confirmed) return "cancelled";
 
     if (data) {
-      await connectWallet(wallet.walletOption, chains, undefined, undefined, data.derivationPath, {
-        address: data.address,
+      await connectWallet(wallet.walletOption, chains, {
+        connectOptions: { address: data.address },
+        derivationPath: data.derivationPath,
       });
     }
 
@@ -709,9 +735,11 @@ function WalletConnectButton({
   keystoreMethod?: KeystoreMethod;
   detected?: boolean;
 }) {
-  const { connectWallet, isConnectingWallet, swapKit, walletType } = useSwapKit();
+  const { connectWallet, isConnectingWallet, swapKit } = useSwapKit();
   const { showExperimental, isChainAllowed, allowDerivationSelection } = useWalletsConfig();
   const modal = useModal();
+  // Several rows share a WalletOption (CIP-30, EIP-6963, detected + popular), so loading is tracked per row
+  const [isPressed, setIsPressed] = useState(false);
 
   // EIP-6963 descriptors carry an unfiltered EVM fallback list. Filtering once
   // here keeps the chain stack and the matching-chain count consistent.
@@ -728,6 +756,7 @@ function WalletConnectButton({
     : conflictingLedgerWallet && `Disconnect ${WALLET_DISPLAY_NAMES[conflictingLedgerWallet]} first`;
 
   const handleWalletClick = useCallback(async () => {
+    setIsPressed(true);
     try {
       const supportedChains = wallet.supportedChains;
 
@@ -778,6 +807,8 @@ function WalletConnectButton({
     } catch (error) {
       toastWalletConnectError(error);
       modal.resolve({ confirmed: false });
+    } finally {
+      setIsPressed(false);
     }
   }, [
     connectWallet,
@@ -807,7 +838,7 @@ function WalletConnectButton({
         key={`wallet-connect-button-${wallet.id}`}>
         <WalletIcon
           className="sk-ui-size-10 sk-ui-shrink-0"
-          eip6963Info={wallet.eip6963Info}
+          eip6963Info={wallet.eip6963Info ?? wallet.cardanoWallet}
           wallet={wallet.walletOption}
         />
         <div className="sk-ui-flex sk-ui-min-w-0 sk-ui-flex-1 sk-ui-flex-col sk-ui-items-start sk-ui-gap-0.5">
@@ -823,7 +854,8 @@ function WalletConnectButton({
   return (
     <Button
       className="sk-ui-group sk-ui-flex sk-ui-h-auto sk-ui-w-full sk-ui-items-center sk-ui-justify-start sk-ui-gap-3 sk-ui-rounded-md sk-ui-bg-transparent sk-ui-px-3 sk-ui-py-3 hover:sk-ui-bg-accent/30"
-      isLoading={isConnectingWallet && walletType === wallet.walletOption}
+      disabled={isConnectingWallet}
+      isLoading={isConnectingWallet && isPressed}
       key={`wallet-connect-button-${wallet.id}`}
       onClick={handleWalletClick}>
       {methodConfig ? (
@@ -833,7 +865,7 @@ function WalletConnectButton({
       ) : (
         <WalletIcon
           className="sk-ui-size-10 sk-ui-shrink-0"
-          eip6963Info={wallet.eip6963Info}
+          eip6963Info={wallet.eip6963Info ?? wallet.cardanoWallet}
           wallet={wallet.walletOption}
         />
       )}

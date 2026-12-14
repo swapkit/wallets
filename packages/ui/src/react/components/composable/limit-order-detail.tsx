@@ -8,15 +8,17 @@ import { useLimitOrderCancelGate } from "../../hooks/use-cancel-limit-order";
 import { useLimitOrder } from "../../hooks/use-limit-order";
 import { useOrderPrices } from "../../hooks/use-limit-orders";
 import { showModal } from "../../hooks/use-modal";
+import { isSameAddress } from "../../lib/limit-orders/cancel";
 import {
   getLimitOrderDetailModel,
+  type LimitOrderAddressRow,
   type LimitOrderDetailModel,
   type LimitOrderTimelineEntry,
 } from "../../lib/limit-orders/detail-model";
 import { formatExpiryDateTime } from "../../lib/limit-orders/expiry";
 import type { LimitOrderFeeBlockModel } from "../../lib/limit-orders/fees";
-import { truncateMiddle } from "../../lib/truncate";
 import { useIsLimitOrderCancelPending } from "../../stores/limit-order-cancel-store";
+import { useSwapKit } from "../../swapkit-context";
 import { LimitOrderCancelDialog } from "../dialogs/limit-order-cancel-dialog";
 import { AssetIcon } from "../simple/asset-icon";
 import { LimitNotice } from "../simple/limit-notice";
@@ -334,6 +336,23 @@ function TransactionsSection({ model }: { model: LimitOrderDetailModel }) {
   );
 }
 
+function AddressRow({ row }: { row: LimitOrderAddressRow }) {
+  const { connectedWallets, isWalletConnected } = useSwapKit();
+  const connected = isWalletConnected && row.chain ? connectedWallets.get(row.chain)?.address : undefined;
+  const isConnected = !!connected && isSameAddress(row.chain, connected, row.value);
+
+  return (
+    <SummaryRow label={row.chainName ? `${row.label} · ${row.chainName}` : row.label}>
+      {isConnected ? (
+        <span className="sk-ui-rounded-md sk-ui-bg-bg-active sk-ui-px-1.5 sk-ui-text-[11px] sk-ui-text-success-foreground">
+          Connected
+        </span>
+      ) : null}
+      <TruncatedAddress address={row.value} className="sk-ui--my-1.5 sk-ui--mr-2" copiedMessage="Address copied" />
+    </SummaryRow>
+  );
+}
+
 function DetailsSection({ model, order }: { model: LimitOrderDetailModel; order: LimitOrder }) {
   return (
     <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-2">
@@ -352,11 +371,9 @@ function DetailsSection({ model, order }: { model: LimitOrderDetailModel; order:
             copiedMessage="Order hash copied"
           />
         </SummaryRow>
-        {model.address ? (
-          <SummaryRow label={model.address.label}>
-            <span className="sk-ui-font-mono">{truncateMiddle(model.address.value)}</span>
-          </SummaryRow>
-        ) : null}
+        {model.addresses.map((row) => (
+          <AddressRow key={row.key} row={row} />
+        ))}
       </div>
     </div>
   );

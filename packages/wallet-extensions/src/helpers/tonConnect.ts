@@ -15,6 +15,11 @@ type TonConnectWalletParams = {
   mainnetOnlyError: () => SwapKitError;
 };
 
+// TON Connect needs the integrator's manifest, so without one TON is not offered even when the wallet injects a bridge
+export function canConnectTon(bridge: TonConnectBridge | undefined): bridge is TonConnectBridge {
+  return !!bridge && !!SKConfig.get("integrations").tonConnect?.manifestUrl;
+}
+
 export async function getTonConnectWallet({
   bridge,
   wallet,
@@ -31,6 +36,8 @@ export async function getTonConnectWallet({
   async function signAndBroadcastTransaction(transaction: TONTransactionInput) {
     const messages = Array.isArray(transaction) ? transaction : transaction.messages;
     const sendMode = Array.isArray(transaction) ? transaction[0]?.sendMode : transaction.sendMode;
+
+    if (!messages.length) throw new SwapKitError("wallet_missing_params", { param: "messages", wallet });
 
     if (sendMode !== undefined && sendMode !== SUPPORTED_SEND_MODE) {
       throw new SwapKitError({

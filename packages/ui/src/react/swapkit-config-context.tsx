@@ -5,16 +5,11 @@ import { createContext, type ReactNode, useContext, useMemo } from "react";
 import { useStore } from "zustand/react";
 import { useShallow } from "zustand/react/shallow";
 import { ALL_CONTROLLABLE_CHAINS, computeWalletsBlockedByChains } from "./lib/chain-catalog";
-import { isExperimentalWallet } from "./lib/experimental-wallets";
+import { isExperimentalChain, isExperimentalWallet } from "./lib/experimental-wallets";
 import { isMobileUserAgent, isWalletMobileSupported } from "./lib/mobile-wallet-support";
 import { useDisallowedWallets } from "./lib/wallet-config-requirements";
 import { API_SUPPORTED_CHAINS } from "./swapkit-context";
 import type { ChainConfig, WalletConfig } from "./types";
-
-// Wallets that route through WalletConnect under the hood and throw on connect
-// without a Project ID. Hidden when the key is missing rather than letting the
-// user tap into a guaranteed failure.
-const WALLETS_REQUIRING_WALLETCONNECT_KEY = new Set<WalletOption>([WalletOption.TRUSTWALLET_WEB]);
 
 type SwapKitConfigContextValue = {
   allowDerivationSelection: boolean;
@@ -89,9 +84,6 @@ export function SwapKitConfigProvider({
 
   const isDev = useStore(swapKitConfigStore, (state) => state?.envs?.isDev ?? false);
   const showExperimental = isDev || (showExperimentalWallets ?? false);
-  const hasWalletConnectProjectId = useStore(swapKitConfigStore, (state) =>
-    Boolean(state?.apiKeys?.walletConnectProjectId),
-  );
   // Single source of truth — any wallet whose `required` config paths are
   // empty in SKConfig is filtered out here, same as the studio's toggle UI
   // and the form's effective `enabledWalletOptions` value.
@@ -102,18 +94,16 @@ export function SwapKitConfigProvider({
       if (isMobile && !isWalletMobileSupported(wallet)) return false;
       if (!showExperimental && isExperimentalWallet(wallet)) return false;
       if (chainBlockedWallets.has(wallet)) return false;
-      if (!hasWalletConnectProjectId && WALLETS_REQUIRING_WALLETCONNECT_KEY.has(wallet)) return false;
       if (disallowedWallets.has(wallet)) return false;
       if (enabledWallets === "all") return true;
       return enabledWallets.includes(wallet);
     };
-  }, [enabledWallets, isMobile, showExperimental, chainBlockedWallets, hasWalletConnectProjectId, disallowedWallets]);
+  }, [enabledWallets, isMobile, showExperimental, chainBlockedWallets, disallowedWallets]);
 
   const isChainAllowed = useMemo(() => {
-    if (enabledChains === "all") return () => true;
-    const set = new Set(enabledChains);
-    return (chain: Chain) => set.has(chain);
-  }, [enabledChains]);
+    const set = enabledChains === "all" ? null : new Set(enabledChains);
+    return (chain: Chain) => (showExperimental || !isExperimentalChain(chain)) && (!set || set.has(chain));
+  }, [enabledChains, showExperimental]);
 
   const effectiveChains = useMemo(() => API_SUPPORTED_CHAINS.filter((c) => isChainAllowed(c)), [isChainAllowed]);
 

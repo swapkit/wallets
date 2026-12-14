@@ -20,7 +20,7 @@ export function resolveTokenSearchAssets(tokens: TokenSearchResponseToken[]): To
     try {
       const normalizedAsset = AssetValue.from({ asset: token.identifier });
       const asset = new AssetValue({ decimal: token.decimals, identifier: normalizedAsset.toString(), value: 0 });
-      resolved.push({ asset, logoURI: token.logoURI, name: token.name });
+      resolved.push({ asset, logoURI: token.logoURI, name: token.name ?? token.ticker ?? "" });
     } catch {}
   }
 

@@ -23,6 +23,15 @@ export function isRateLimited(error: unknown) {
   return getErrorStatus(error) === 429 || getErrorKey(error) === "rateLimitExceeded";
 }
 
+const INVALID_API_KEY_ERRORS = new Set(["apiKeyInvalid", "unauthorized"]);
+
+export function isInvalidApiKey(error: unknown) {
+  const key = getErrorKey(error);
+  const status = getErrorStatus(error);
+  if (key && INVALID_API_KEY_ERRORS.has(key)) return true;
+  return status === 401 || (status === 403 && key === "helpers_invalid_response");
+}
+
 export function getRetryAfterMs(error: unknown) {
   const target = asErrorLike(error);
   const raw = target?.cause?.data?.retryAfter ?? target?.info?.data?.retryAfter;
