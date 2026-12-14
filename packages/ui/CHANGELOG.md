@@ -1,5 +1,20 @@
 # @swapkit/ui
 
+## 0.31.2
+
+### Patch Changes
+
+- [#271](https://github.com/swapkit/wallets/pull/271) [`c8f0938`](https://github.com/swapkit/wallets/commit/c8f0938eb80599568c2d8ab4cd32cba3d8e98b2e) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Fix the widget failing to load with "Cannot access 'HashMD' before initialization"
+- [#271](https://github.com/swapkit/wallets/pull/271) [`c8f0938`](https://github.com/swapkit/wallets/commit/c8f0938eb80599568c2d8ab4cd32cba3d8e98b2e) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The Cosmos and Cardano libraries now match the versions `@swapkit/toolboxes` 7 expects: `cosmjs-types` 0.11.0, `@stricahq/typhonjs` 3.1.0 and `@cosmjs/*` 0.39. Installing these packages next to the SwapKit SDK no longer pulls in a second copy of those libraries or of the SDK itself. (via @swapkit/wallets@7.0.1)
+
+## 0.31.1
+
+### Patch Changes
+
+- [#270](https://github.com/swapkit/wallets/pull/270) [`e8514b5`](https://github.com/swapkit/wallets/commit/e8514b5f80322814fa7ea24ba1fd21523f4c93c3) Thanks [@robottheory](https://github.com/robottheory)! - Tag Sentry errors from the npm build with the package version, as the CDN widget build already does.
+
+- [#267](https://github.com/swapkit/wallets/pull/267) [`e3bbd34`](https://github.com/swapkit/wallets/commit/e3bbd34b22573aabacac20cfd32369fe868e6568) Thanks [@robottheory](https://github.com/robottheory)! - `@swapkit/ui` is now released from the swapkit/wallets monorepo instead of swapkit/ui. The widget itself doesn't change.
+
 ## 0.31.0
 
 ### Minor Changes
