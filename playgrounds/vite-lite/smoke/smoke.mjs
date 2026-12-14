@@ -25,28 +25,20 @@ if (!base) {
   process.exit(2);
 }
 
+// `.swapkit-widget-target` is the root of the loaded widget, not its Suspense
+// skeleton, so seeing it means the lazy widget chunk loaded and rendered.
 const pages = [
-  {
-    name: "studio",
-    path: "/studio/",
-    // The studio mounts its React tree into #root.
-    rendered: () => document.querySelector("#root")?.firstElementChild != null,
-  },
-  {
-    name: "widget",
-    path: "/widget.html",
-    rendered: () =>
-      customElements.get("swapkit-widget") != null &&
-      document.querySelector("swapkit-widget #swapkit-widget-root")?.firstElementChild != null,
-  },
+  { name: "studio", path: "/studio/", ready: ".studio-layout__widget .swapkit-widget-target" },
+  { name: "widget", path: "/widget.html", ready: "swapkit-widget #swapkit-widget-root .swapkit-widget-target" },
 ];
+const origin = new URL(base).origin;
 
 async function waitForReady() {
   const deadline = Date.now() + READY_TIMEOUT_MS;
   let last = "no response";
   while (Date.now() < deadline) {
     try {
-      const res = await fetch(new URL("/health", base));
+      const res = await fetch(new URL("/health", base), { signal: AbortSignal.timeout(5_000) });
       if (res.ok) return;
       last = `HTTP ${res.status}`;
     } catch (error) {
@@ -57,12 +49,21 @@ async function waitForReady() {
   throw new Error(`${base}/health not ready after ${READY_TIMEOUT_MS / 1000}s (${last})`);
 }
 
-async function check(browser, { name, path, rendered }) {
+async function check(browser, { name, path, ready }) {
   const problems = [];
   const consoleLog = [];
   const context = await browser.newContext();
   const page = await context.newPage();
   page.setDefaultTimeout(PAGE_TIMEOUT_MS);
+  // Only the image under test is real. Everything else (SwapKit API, Sentry,
+  // token logos) gets a 401, so the result doesn't depend on outside services
+  // and PR builds send no telemetry. The widget has to cope with a rejected
+  // API anyway: it ships with no key on the demo page.
+  await context.route(
+    (url) => url.origin !== origin,
+    (route) =>
+      route.fulfill({ body: '{"error":"blocked by smoke test"}', contentType: "application/json", status: 401 }),
+  );
 
   page.on("pageerror", (error) => problems.push(`uncaught: ${error.message}`));
   page.on("console", (msg) => consoleLog.push(`[${msg.type()}] ${msg.text()}`));
@@ -77,8 +78,9 @@ async function check(browser, { name, path, rendered }) {
   try {
     const res = await page.goto(new URL(path, base).href, { waitUntil: "load" });
     if (!res?.ok()) problems.push(`page HTTP ${res?.status()}`);
-    await page.waitForFunction(rendered, null, { timeout: PAGE_TIMEOUT_MS });
+    await page.locator(ready).waitFor({ state: "visible" });
     await page.waitForTimeout(SETTLE_MS);
+    if (!(await page.locator(ready).isVisible())) problems.push(`${ready} disappeared after rendering`);
     if (await page.getByText(ERROR_BOUNDARY_TEXT).count())
       problems.push(`error boundary shown: "${ERROR_BOUNDARY_TEXT}"`);
   } catch (error) {

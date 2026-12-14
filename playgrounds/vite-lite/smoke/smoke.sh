@@ -17,7 +17,9 @@ if ! [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   exit 2
 fi
 
-run=studio-smoke-$$
+# Random name for the container and network: several runs may share one Docker
+# daemon (Cloud Build), and cleanup must only remove what this run created.
+run=studio-smoke-$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')
 cleanup() {
   docker rm -f "$run" >/dev/null 2>&1 || true
   docker network rm "$run" >/dev/null 2>&1 || true
@@ -29,12 +31,12 @@ docker network create "$run" >/dev/null
 docker run -d --name "$run" --network "$run" --network-alias studio "$image" >/dev/null
 
 status=0
-docker run --rm --init --ipc=host --network "$run" \
+docker run --rm --init --shm-size=1g --network "$run" \
   -v "$here/smoke.mjs:/smoke/smoke.mjs:ro" -v "$out:/out" \
   "mcr.microsoft.com/playwright:v$version-noble" \
   bash -c "set -e
     mkdir -p /tmp/smoke && cp /smoke/smoke.mjs /tmp/smoke/
-    npm install --silent --no-save --no-audit --no-fund --prefix /tmp/smoke playwright-core@$version
+    npm install --no-save --no-audit --no-fund --prefix /tmp/smoke playwright-core@$version
     node /tmp/smoke/smoke.mjs http://studio:8080 /out" || status=$?
 
 if ((status != 0)); then
