@@ -7,8 +7,8 @@ type VerifiedTokens = { names: ReadonlyMap<string, string>; verified: ReadonlySe
 const NO_VERIFIED_TOKENS: VerifiedTokens = { names: new Map(), verified: new Set() };
 
 async function fetchVerifiedTokens(): Promise<VerifiedTokens> {
-  const lists = await SwapKitApi.getTokenLists({ isVerified: true });
-  return collectVerifiedTokens(lists);
+  const list = await SwapKitApi.getCombinedTokenList({ isVerified: true });
+  return collectVerifiedTokens([list]);
 }
 
 export function useVerifiedTokens() {
