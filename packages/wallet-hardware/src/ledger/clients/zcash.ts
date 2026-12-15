@@ -22,10 +22,8 @@ import { executeLedgerDeviceAction, type LedgerDeviceActionStateHandler } from "
 import { runLedgerJsOperation } from "../helpers/ledgerJsDmkBridge";
 import { ZcashLedger as LegacyZcashLedger } from "./utxo";
 
-// @swapkit/utxo-signer exports no NU6.2 activation height and no NU8 branch id or height.
+// @swapkit/utxo-signer exports no NU6.2 activation height.
 const NU6_2_ACTIVATION_HEIGHT = 3_364_600;
-const NU8_CONSENSUS_BRANCH_ID = 0x42e13092;
-const NU8_ACTIVATION_HEIGHT = 3_685_000;
 
 interface ZcashLedgerParams {
   derivationPath?: DerivationPathArray | string;
@@ -184,9 +182,12 @@ async function serializeOutputs(tx: ZcashTransaction) {
 }
 
 async function activationHeight(consensusBranchId: number) {
-  const { ZCASH_IRONWOOD_ACTIVATION_HEIGHT, ZCASH_NU7_ACTIVATION_HEIGHT, ZcashConsensusBranchId } = await import(
-    "@swapkit/utxo-signer"
-  );
+  const {
+    ZCASH_IRONWOOD_ACTIVATION_HEIGHT,
+    ZCASH_NU7_ACTIVATION_HEIGHT,
+    ZCASH_NU8_ACTIVATION_HEIGHT,
+    ZcashConsensusBranchId,
+  } = await import("@swapkit/utxo-signer");
 
   switch (consensusBranchId) {
     case ZcashConsensusBranchId.NU6_2:
@@ -195,8 +196,8 @@ async function activationHeight(consensusBranchId: number) {
       return ZCASH_IRONWOOD_ACTIVATION_HEIGHT;
     case ZcashConsensusBranchId.NU7:
       return ZCASH_NU7_ACTIVATION_HEIGHT;
-    case NU8_CONSENSUS_BRANCH_ID:
-      return NU8_ACTIVATION_HEIGHT;
+    case ZcashConsensusBranchId.NU8:
+      return ZCASH_NU8_ACTIVATION_HEIGHT;
     default:
       throw new SwapKitError("wallet_ledger_invalid_params", {
         consensusBranchId,
