@@ -22,6 +22,7 @@ import { SWAPKIT_WIDGET_TOASTER_ID, toast } from "../../components/ui/sonner";
 import { useAssetPair } from "../../hooks/use-asset-pair";
 import { useDestinationAddress } from "../../hooks/use-destination-address";
 import { useDevRequestParams } from "../../hooks/use-dev-request-params";
+import { useQuoteHostEvent } from "../../hooks/use-host-events-bridge";
 import { showModal } from "../../hooks/use-modal";
 import { useSwapQuote } from "../../hooks/use-swap-quote";
 import { useSwapTo } from "../../hooks/use-swap-to";
@@ -32,7 +33,6 @@ import { getAssetChain } from "../../lib/asset-chain";
 import { exceedsBalance, findBalance } from "../../lib/balance";
 import { EVM_CHAINS } from "../../lib/chain-catalog";
 import { getErrorMessage } from "../../lib/error-message";
-import { emitHostEvent, useHostElement } from "../../lib/host-events";
 import { isLedgerTronDataNotAllowedError, LEDGER_TRON_ALLOW_DATA_MESSAGE } from "../../lib/ledger-tron-errors";
 import { getMaxAmountOption } from "../../lib/max-amount";
 import { getGasAsset, getGasShortfall, isInsufficientNetworkFeeError } from "../../lib/network-fee";
@@ -120,22 +120,7 @@ export function SwapPanel({
   const { fetchSwapQuote, isFetchingQuote, quoteStatus, selectedRoute, setSelectedRouteIndex, routes, reset } =
     useSwapQuote({ amount, enableSweep: isSweep, inputAsset, outputAsset, slippage: slippagePercent });
 
-  const host = useHostElement();
-  const quoteRoute = quoteStatus === "ready" ? selectedRoute?.route : undefined;
-  const quoteSellAsset = quoteRoute?.sellAsset ?? (inputAsset || undefined);
-  const quoteBuyAsset = quoteRoute?.buyAsset ?? (outputAsset || undefined);
-  const quoteSellAmount = quoteRoute?.sellAmount;
-  const quoteExpectedBuyAmount = quoteRoute?.expectedBuyAmount;
-
-  useEffect(() => {
-    emitHostEvent(host, "sk:quote", {
-      buyAsset: quoteBuyAsset,
-      expectedBuyAmount: quoteExpectedBuyAmount,
-      sellAmount: quoteSellAmount,
-      sellAsset: quoteSellAsset,
-      status: quoteStatus,
-    });
-  }, [host, quoteStatus, quoteSellAsset, quoteBuyAsset, quoteSellAmount, quoteExpectedBuyAmount]);
+  useQuoteHostEvent({ inputAsset, outputAsset, quoteStatus, route: selectedRoute?.route });
 
   const handleAmountChange = useCallback(
     (nextAmount: string) => {

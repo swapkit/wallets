@@ -83,15 +83,5 @@ export function toTxStatusDetail({
   status,
   type,
 }: TransactionRecord): Omit<SwapKitWidgetTxStatusEventDetail, "version"> {
-  return {
-    chainId,
-    hash,
-    id,
-    status,
-    type,
-    ...(sellAsset === undefined ? {} : { sellAsset }),
-    ...(buyAsset === undefined ? {} : { buyAsset }),
-    ...(sellAmount === undefined ? {} : { sellAmount }),
-    ...(buyAmount === undefined ? {} : { buyAmount }),
-  };
+  return { buyAmount, buyAsset, chainId, hash, id, sellAmount, sellAsset, status, type };
 }

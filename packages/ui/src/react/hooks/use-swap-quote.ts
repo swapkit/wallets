@@ -255,21 +255,21 @@ async function requestSwapQuote({
   }
 }
 
-export function getQuoteStatus({
+function getQuoteStatus({
   canRequest,
   hasRoute,
-  isFailed,
   isLoading,
+  isSettled,
 }: {
   canRequest: boolean;
   hasRoute: boolean;
-  isFailed: boolean;
   isLoading: boolean;
+  isSettled: boolean;
 }): SwapKitWidgetQuoteStatus {
   if (!canRequest) return "idle";
   if (isLoading) return "loading";
   if (hasRoute) return "ready";
-  return isFailed ? "error" : "idle";
+  return isSettled ? "error" : "idle";
 }
 
 export const useSwapQuote = ({
@@ -415,8 +415,8 @@ export const useSwapQuote = ({
   const quoteStatus = getQuoteStatus({
     canRequest,
     hasRoute: !!selectedRoute,
-    isFailed: query.isError || query.isSuccess,
     isLoading: isFetchingQuote && (!quoteResponse || query.isPlaceholderData),
+    isSettled: query.isError || query.isSuccess,
   });
 
   const expectedBuyAmountFor1Input = useMemo(() => {
