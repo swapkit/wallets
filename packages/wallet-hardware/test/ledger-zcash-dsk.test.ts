@@ -368,7 +368,10 @@ describe("Ledger Zcash Device Signer Kit client", () => {
 
     await client.signTransaction({ inputUtxos: [inputUtxo()], tx: targetTransaction(ZcashConsensusBranchId.NU8) });
 
-    expect(signCalls[0]).toMatchObject({ blockHeight: ZCASH_NU8_ACTIVATION_HEIGHT });
+    expect(signCalls[0]).toMatchObject({
+      blockHeight: ZCASH_NU8_ACTIVATION_HEIGHT,
+      nu8ActivationHeight: ZCASH_NU8_ACTIVATION_HEIGHT,
+    });
     expect((signCalls[0] as LegacyCreateTransactionArg).inputs.map((input) => input[4])).toEqual([
       ZCASH_NU8_ACTIVATION_HEIGHT,
     ]);

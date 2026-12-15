@@ -400,6 +400,7 @@ export function ZcashLedger({
     }
 
     const blockHeight = await activationHeight(tx.consensusBranchId);
+    const { ZCASH_NU8_ACTIVATION_HEIGHT } = await import("@swapkit/utxo-signer");
     const inputs = await Promise.all(
       inputUtxos.map(
         async (utxo, inputIndex): Promise<LegacyCreateTransactionArg["inputs"][number]> => [
@@ -420,6 +421,8 @@ export function ZcashLedger({
       expiryHeight: uint32LE(tx.expiryHeight),
       inputs,
       lockTime: tx.lockTime,
+      // The kit only knows branches up to NU7 and picks NU8 from this height on
+      nu8ActivationHeight: ZCASH_NU8_ACTIVATION_HEIGHT,
       outputScriptHex: hex.encode(await serializeOutputs(tx)),
     };
     const signer = await getSigner();
