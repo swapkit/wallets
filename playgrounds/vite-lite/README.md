@@ -40,3 +40,4 @@ deploy refuses a build whose image name, timeout or machine type differs from
 what that infrastructure expects, so change both together.
 
 <!-- preview cleanup test 1 -->
+<!-- preview cleanup test 2 -->
