@@ -207,7 +207,7 @@ export function useFilteredSortedAssets(options?: {
     query: filters.searchQuery ?? "",
     selectedNetworks,
   });
-  const verifiedTokenList = useVerifiedTokens();
+  const { names: verifiedTokenNames, verified: verifiedTokenList } = useVerifiedTokens();
 
   // Search results carry the flag too, which covers tokens verified after the list was fetched.
   const verifiedTokens = useMemo(() => {
@@ -217,6 +217,16 @@ export function useFilteredSortedAssets(options?: {
     for (const { asset } of flagged) merged.add(verifiedTokenKey(asset.toString()));
     return merged as ReadonlySet<string>;
   }, [tokenSearchAssets, verifiedTokenList]);
+
+  // Static token lists have no names: they come from the verified list and from search results.
+  const tokenNames = useMemo(() => {
+    if (tokenSearchAssets.length === 0) return verifiedTokenNames;
+    const names = new Map(verifiedTokenNames);
+    for (const { asset, name } of tokenSearchAssets) {
+      if (name) names.set(verifiedTokenKey(asset.toString()), name);
+    }
+    return names as ReadonlyMap<string, string>;
+  }, [tokenSearchAssets, verifiedTokenNames]);
 
   const filteredAssets = useMemo(() => {
     // Intersect with isChainAllowed in both branches — when the user picks no
@@ -264,8 +274,16 @@ export function useFilteredSortedAssets(options?: {
   }, [tokenSearchAssets]);
 
   return useMemo(
-    () => ({ assets: filteredAssets, filters, isSearchingTokens, setFilters, tokenLogoUrls, verifiedTokens }),
-    [filters, filteredAssets, isSearchingTokens, tokenLogoUrls, verifiedTokens],
+    () => ({
+      assets: filteredAssets,
+      filters,
+      isSearchingTokens,
+      setFilters,
+      tokenLogoUrls,
+      tokenNames,
+      verifiedTokens,
+    }),
+    [filters, filteredAssets, isSearchingTokens, tokenLogoUrls, tokenNames, verifiedTokens],
   );
 }
 

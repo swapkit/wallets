@@ -5,6 +5,10 @@ export function verifiedTokenKey(identifier: string) {
   return canonicalAssetIdentifier(identifier).toLowerCase();
 }
 
+export function getTokenName(tokenNames: ReadonlyMap<string, string>, asset: AssetValue) {
+  return tokenNames.get(verifiedTokenKey(asset.toString()));
+}
+
 export function isVerifiedAsset(verifiedTokens: ReadonlySet<string>, asset: AssetValue) {
   return verifiedTokens.has(verifiedTokenKey(asset.toString()));
 }

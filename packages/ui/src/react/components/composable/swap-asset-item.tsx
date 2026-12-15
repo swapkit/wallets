@@ -4,6 +4,7 @@ import { AssetValue } from "@swapkit/helpers";
 import { BadgeCheckIcon, ChevronDownIcon, CircleDashedIcon } from "lucide-react";
 import type { Ref } from "react";
 import { cn } from "../../../lib/utils";
+import { getChainName } from "../../lib/chain-catalog";
 import { AssetIcon } from "../simple/asset-icon";
 
 type SwapAssetItemProps = {
@@ -11,13 +12,25 @@ type SwapAssetItemProps = {
   className?: string;
   isVerified?: boolean;
   logoURI?: string;
+  name?: string;
+  showName?: boolean;
   ref?: Ref<HTMLDivElement>;
 };
 
-export function SwapAssetItem({ asset, className, isVerified = false, logoURI, ref }: SwapAssetItemProps) {
+export function SwapAssetItem({
+  asset,
+  className,
+  isVerified = false,
+  logoURI,
+  name,
+  ref,
+  showName = false,
+}: SwapAssetItemProps) {
   if (!asset) return null;
 
   const assetValue = AssetValue.from({ asset });
+  const title = (showName && name) || assetValue?.ticker;
+  const subtitle = showName ? `${assetValue?.ticker} · ${getChainName(assetValue.chain)}` : assetValue?.chain;
 
   return (
     <div className={cn("sk-ui-flex sk-ui-min-w-0 sk-ui-items-center sk-ui-gap-3", className)} ref={ref}>
@@ -25,9 +38,7 @@ export function SwapAssetItem({ asset, className, isVerified = false, logoURI, r
 
       <div className="sk-ui-flex sk-ui-min-w-0 sk-ui-flex-col sk-ui-items-start">
         <span className="sk-ui-flex sk-ui-max-w-full sk-ui-items-center sk-ui-gap-1">
-          <span className="sk-ui-truncate sk-ui-font-medium sk-ui-text-base sk-ui-text-foreground">
-            {assetValue?.ticker}
-          </span>
+          <span className="sk-ui-truncate sk-ui-font-medium sk-ui-text-base sk-ui-text-foreground">{title}</span>
           {isVerified && (
             <BadgeCheckIcon
               aria-label="Verified token"
@@ -38,7 +49,9 @@ export function SwapAssetItem({ asset, className, isVerified = false, logoURI, r
           )}
         </span>
 
-        <span className="sk-ui--mt-0.5 sk-ui-text-muted-foreground sk-ui-text-sm">{assetValue?.chain}</span>
+        <span className="sk-ui--mt-0.5 sk-ui-max-w-full sk-ui-truncate sk-ui-text-muted-foreground sk-ui-text-sm">
+          {subtitle}
+        </span>
       </div>
     </div>
   );

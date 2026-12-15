@@ -11,7 +11,7 @@ import { showModal, useModal } from "../../hooks/use-modal";
 import { useSwapTo } from "../../hooks/use-swap-to";
 import { useTokenPrices } from "../../hooks/use-token-prices";
 import { getChainName } from "../../lib/chain-catalog";
-import { isVerifiedAsset } from "../../lib/verified-tokens";
+import { getTokenName, isVerifiedAsset } from "../../lib/verified-tokens";
 import { useWalletsConfig } from "../../swapkit-config-context";
 import { ChainIcon } from "../simple/chain-icon";
 import { Button } from "../ui/button";
@@ -114,7 +114,7 @@ export function SwapAssetSelectTokenDialog({
   const modal = useModal();
   const assetFilter = useStore(assetFilterStore);
 
-  const { assets, filters, isLoadingSwapTo, isSearchingTokens, setFilters, tokenLogoUrls, verifiedTokens } =
+  const { assets, filters, isLoadingSwapTo, isSearchingTokens, setFilters, tokenLogoUrls, tokenNames, verifiedTokens } =
     usePickerAssets({ assetFilter, isOutputSelect, sellAsset });
   const { pricesByTokenId } = useTokenPrices();
   const { effectiveChains, isChainAllowed } = useWalletsConfig();
@@ -292,6 +292,7 @@ export function SwapAssetSelectTokenDialog({
                       isVerified={isVerifiedAsset(verifiedTokens, asset)}
                       key={`swap-asset-held-${asset.toString()}-${asset.chainId}`}
                       logoURI={tokenLogoUrls.get(asset.toString())}
+                      name={getTokenName(tokenNames, asset)}
                       onSelect={(identifier) => modal.resolve({ confirmed: true, data: identifier })}
                       priceUSD={pricesByTokenId?.get(asset.toString())?.priceUSD}
                     />
@@ -306,6 +307,7 @@ export function SwapAssetSelectTokenDialog({
                       isVerified={isVerifiedAsset(verifiedTokens, asset)}
                       key={`swap-asset-rest-${asset.toString()}-${asset.chainId}`}
                       logoURI={tokenLogoUrls.get(asset.toString())}
+                      name={getTokenName(tokenNames, asset)}
                       onSelect={(identifier) => modal.resolve({ confirmed: true, data: identifier })}
                       priceUSD={pricesByTokenId?.get(asset.toString())?.priceUSD}
                     />
@@ -335,12 +337,14 @@ function AssetRow({
   asset,
   isVerified,
   logoURI,
+  name,
   onSelect,
   priceUSD,
 }: {
   asset: ReturnType<typeof useFilteredSortedAssets>["assets"][number];
   isVerified: boolean;
   logoURI: string | undefined;
+  name: string | undefined;
   onSelect: (identifier: string) => void;
   priceUSD: number | undefined;
 }) {
@@ -353,7 +357,7 @@ function AssetRow({
       className="sk-ui-h-auto sk-ui-w-auto sk-ui-justify-between sk-ui-rounded-lg sk-ui-px-3 sk-ui-py-2"
       onClick={() => onSelect(identifier)}
       variant="ghost">
-      <SwapAssetItem asset={identifier} isVerified={isVerified} logoURI={logoURI} />
+      <SwapAssetItem asset={identifier} isVerified={isVerified} logoURI={logoURI} name={name} showName />
 
       {hasBalance && (
         <div className="sk-ui-flex sk-ui-flex-col sk-ui-items-end">

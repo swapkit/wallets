@@ -2,19 +2,25 @@ import { SwapKitApi } from "@swapkit/helpers";
 import { useApiConfig, useSwapKitQuery } from "../lib/query-client";
 import { verifiedTokenKey } from "../lib/verified-tokens";
 
-const NO_VERIFIED_TOKENS: ReadonlySet<string> = new Set();
+type VerifiedTokens = { names: ReadonlyMap<string, string>; verified: ReadonlySet<string> };
 
-async function fetchVerifiedTokens() {
+const NO_VERIFIED_TOKENS: VerifiedTokens = { names: new Map(), verified: new Set() };
+
+async function fetchVerifiedTokens(): Promise<VerifiedTokens> {
   const lists = await SwapKitApi.getTokenLists({ isVerified: true });
   const verified = new Set<string>();
+  const names = new Map<string, string>();
 
   for (const { tokens } of lists) {
-    for (const { identifier, isVerified } of tokens) {
-      if (isVerified) verified.add(verifiedTokenKey(identifier));
+    for (const { identifier, isVerified, name } of tokens) {
+      if (!isVerified) continue;
+      const key = verifiedTokenKey(identifier);
+      verified.add(key);
+      if (name) names.set(key, name);
     }
   }
 
-  return verified as ReadonlySet<string>;
+  return { names, verified };
 }
 
 export function useVerifiedTokens() {
