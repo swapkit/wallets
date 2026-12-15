@@ -1,0 +1,34 @@
+# Cloud Build config for per-PR widget previews (stage 1). The trigger
+# widget-preview-build in sk-ui-dev runs it for PRs into develop. The trigger
+# and the deploy that follows are defined in swapkit/devops
+# infrastructure/widget/previews.
+#
+# It builds the studio image, loads it in a browser (smoke/smoke.sh), and lets
+# Cloud Build push it through `images:`. The deploy step checks Cloud Build's
+# record of this build and refuses it unless these values are unchanged: the
+# image name, the timeout and the machine type. pubsubTopic is what starts the
+# deploy at all.
+steps:
+  - id: build
+    name: gcr.io/cloud-builders/docker@sha256:4af50b51722e82fc3455448de14935a8d9086d4df84260c51cc9ff98f3b4f72d
+    args:
+      - build
+      - -f
+      - playgrounds/vite-lite/Dockerfile
+      - -t
+      - us-central1-docker.pkg.dev/sk-ui-dev/ui-studio-preview/studio:pr-${_PR_NUMBER}-${COMMIT_SHA}
+      - .
+  - id: smoke
+    name: gcr.io/cloud-builders/docker@sha256:4af50b51722e82fc3455448de14935a8d9086d4df84260c51cc9ff98f3b4f72d
+    entrypoint: bash
+    args:
+      - playgrounds/vite-lite/smoke/smoke.sh
+      - us-central1-docker.pkg.dev/sk-ui-dev/ui-studio-preview/studio:pr-${_PR_NUMBER}-${COMMIT_SHA}
+      - /workspace/smoke-out
+images:
+  - us-central1-docker.pkg.dev/sk-ui-dev/ui-studio-preview/studio:pr-${_PR_NUMBER}-${COMMIT_SHA}
+timeout: 1200s
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: E2_HIGHCPU_32
+  pubsubTopic: projects/sk-ui-dev/topics/widget-preview-builds
