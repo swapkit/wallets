@@ -3,7 +3,7 @@
 import { AssetValue, type Chain, ChainToChainId, isUserRejectedRequest } from "@swapkit/helpers";
 import { type QuoteResponseRoute, SwapKitApi } from "@swapkit/helpers/api";
 import { Loader2Icon } from "lucide-react";
-import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { match, P } from "ts-pattern";
 import { useShallow } from "zustand/react/shallow";
 import { cn, formatCurrency, formatTokenAmount } from "../../../lib/utils";
@@ -32,7 +32,7 @@ import { getAssetChain } from "../../lib/asset-chain";
 import { exceedsBalance, findBalance } from "../../lib/balance";
 import { EVM_CHAINS } from "../../lib/chain-catalog";
 import { getErrorMessage } from "../../lib/error-message";
-import { emitHostEvent, type SwapKitWidgetQuoteEventDetail, useHostElement } from "../../lib/host-events";
+import { emitHostEvent, useHostElement } from "../../lib/host-events";
 import { isLedgerTronDataNotAllowedError, LEDGER_TRON_ALLOW_DATA_MESSAGE } from "../../lib/ledger-tron-errors";
 import { getMaxAmountOption } from "../../lib/max-amount";
 import { getGasAsset, getGasShortfall, isInsufficientNetworkFeeError } from "../../lib/network-fee";
@@ -117,48 +117,25 @@ export function SwapPanel({
   const isMaxActive = isMaxAmount && amount === maxAmountOption?.amount;
   const isSweep = isMaxActive && !!maxAmountOption?.enableSweep;
 
-  const { fetchSwapQuote, isFetchingQuote, selectedRoute, setSelectedRouteIndex, routes, reset } = useSwapQuote({
-    amount,
-    enableSweep: isSweep,
-    inputAsset,
-    outputAsset,
-    slippage: slippagePercent,
-  });
+  const { fetchSwapQuote, isFetchingQuote, quoteStatus, selectedRoute, setSelectedRouteIndex, routes, reset } =
+    useSwapQuote({ amount, enableSweep: isSweep, inputAsset, outputAsset, slippage: slippagePercent });
 
   const host = useHostElement();
-  const lastQuoteEvent = useRef<{ detailKey: string; formKey: string; status: string } | null>(null);
-  const quoteRoute = selectedRoute?.route;
+  const quoteRoute = quoteStatus === "ready" ? selectedRoute?.route : undefined;
+  const quoteSellAsset = quoteRoute?.sellAsset ?? (inputAsset || undefined);
+  const quoteBuyAsset = quoteRoute?.buyAsset ?? (outputAsset || undefined);
+  const quoteSellAmount = quoteRoute?.sellAmount;
+  const quoteExpectedBuyAmount = quoteRoute?.expectedBuyAmount;
 
   useEffect(() => {
-    if (!host) return;
-    const formKey = `${inputAsset}|${outputAsset}|${amount}`;
-    const last = lastQuoteEvent.current;
-    const status = isFetchingQuote
-      ? "loading"
-      : quoteRoute
-        ? "ready"
-        : last?.status === "loading" && last.formKey === formKey
-          ? "error"
-          : "idle";
-    // A refresh of an unchanged quote stays "ready" instead of flashing "loading".
-    if (status === "loading" && last?.status === "ready" && last.formKey === formKey) return;
-
-    const detail: Omit<SwapKitWidgetQuoteEventDetail, "version"> =
-      status === "ready" && quoteRoute
-        ? {
-            buyAsset: quoteRoute.buyAsset,
-            expectedBuyAmount: quoteRoute.expectedBuyAmount,
-            sellAmount: quoteRoute.sellAmount,
-            sellAsset: quoteRoute.sellAsset,
-            status,
-          }
-        : { buyAsset: outputAsset || undefined, sellAsset: inputAsset || undefined, status };
-    const detailKey = JSON.stringify(detail);
-    if (detailKey === last?.detailKey) return;
-
-    lastQuoteEvent.current = { detailKey, formKey, status };
-    emitHostEvent(host, "sk:quote", detail);
-  }, [host, isFetchingQuote, quoteRoute, inputAsset, outputAsset, amount]);
+    emitHostEvent(host, "sk:quote", {
+      buyAsset: quoteBuyAsset,
+      expectedBuyAmount: quoteExpectedBuyAmount,
+      sellAmount: quoteSellAmount,
+      sellAsset: quoteSellAsset,
+      status: quoteStatus,
+    });
+  }, [host, quoteStatus, quoteSellAsset, quoteBuyAsset, quoteSellAmount, quoteExpectedBuyAmount]);
 
   const handleAmountChange = useCallback(
     (nextAmount: string) => {
