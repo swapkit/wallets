@@ -29,3 +29,12 @@ playgrounds/vite-lite/smoke/smoke.sh studio-smoke
 On failure, `smoke-out/` holds a screenshot and the console log for each failed
 page. The Playwright version is the `playwright-core` devDependency in
 `package.json`; the test uses the browser image of that same version.
+
+## PR previews
+
+`preview-build.yaml` is the Cloud Build config for per-PR previews of the
+studio: it builds the image, runs the smoke test above, and pushes the image,
+and a deploy step then serves it behind IAP and links it on the PR. The
+infrastructure lives in swapkit/devops `infrastructure/widget/previews`. The
+deploy refuses a build whose image name, timeout or machine type differs from
+what that infrastructure expects, so change both together.
