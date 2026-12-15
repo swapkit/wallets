@@ -137,6 +137,26 @@ Add `sync-url` to read the selected assets and amount from the page URL (`input_
 
 Add `disable-telemetry` to stop the widget from sending error reports to SwapKit. Telemetry stays off for the rest of the page load even if the attribute is removed later.
 
+## Web component events
+
+The `<swapkit-widget>` element dispatches `CustomEvent`s (bubbling and composed) so the host page can react to what the widget is doing. Every `detail` carries `version: 1`.
+
+| Event | `detail` | When |
+| --- | --- | --- |
+| `sk:wallet-connected` | `{ chains }` | A wallet connects, or the set of connected chains changes. |
+| `sk:wallet-disconnected` | `{ chains: [] }` | The last wallet disconnects. |
+| `sk:quote` | `{ status, sellAsset?, buyAsset?, sellAmount?, expectedBuyAmount? }` | `status` is `idle`, `loading`, `ready` or `error` (failed or no routes). Amounts are sent on `ready`. Refreshing an unchanged quote does not emit `loading`. |
+| `sk:tx-status` | `{ id, type, status, hash, chainId, sellAsset?, buyAsset?, sellAmount?, buyAmount? }` | A transaction is submitted (`pending`) or its status changes to `completed` or `failed`. On load, transactions still pending are emitted once; finished history is not replayed. |
+
+```js
+const widget = document.querySelector("swapkit-widget");
+widget.addEventListener("sk:tx-status", (event) => {
+  if (event.detail.status === "completed") celebrate();
+});
+```
+
+The event detail types (`SwapKitWidgetEventMap`) are exported from `@swapkit/ui/react`, and importing them types `addEventListener` on HTML elements.
+
 ## Slippage tolerance
 
 The widget ships with a slippage tolerance control below the swap inputs: the
