@@ -5,6 +5,7 @@ import { formatTokenAmount } from "../../../lib/utils";
 import { useModal } from "../../hooks/use-modal";
 import type { useSwapQuote } from "../../hooks/use-swap-quote";
 import { getSafeExplorerAddressUrl } from "../../lib/explorer";
+import { getDisplayContractAddress } from "../../lib/token-contract";
 import { truncateMiddle } from "../../lib/truncate";
 import { SummaryList } from "../simple/summary-list";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../ui/accordion";
@@ -46,7 +47,7 @@ export const SwapConfirmDialog = ({
 
     const buyAsset = swapRoute.route?.buyAsset ? AssetValue.from({ asset: swapRoute.route.buyAsset }) : undefined;
     const buyTicker = buyAsset?.ticker ?? "";
-    const buyTokenAddress = buyAsset?.address;
+    const buyTokenAddress = getDisplayContractAddress(buyAsset);
     const buyTokenUrl = buyAsset ? getSafeExplorerAddressUrl(buyAsset.chain, buyTokenAddress) : undefined;
 
     const truncatedAddress = destinationAddress ? truncateMiddle(destinationAddress) : "";

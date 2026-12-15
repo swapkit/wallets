@@ -4,6 +4,7 @@ import { AssetValue } from "@swapkit/helpers";
 import { ChevronDownIcon, CircleDashedIcon } from "lucide-react";
 import type { Ref } from "react";
 import { cn } from "../../../lib/utils";
+import { getDisplayContractAddress } from "../../lib/token-contract";
 import { truncateMiddle } from "../../lib/truncate";
 import { AssetIcon } from "../simple/asset-icon";
 
@@ -19,6 +20,7 @@ export function SwapAssetItem({ asset, className, logoURI, ref, showAddress = fa
   if (!asset) return null;
 
   const assetValue = AssetValue.from({ asset });
+  const contractAddress = showAddress ? getDisplayContractAddress(assetValue) : undefined;
 
   return (
     <div className={cn("sk-ui-flex sk-ui-min-w-0 sk-ui-items-center sk-ui-gap-3", className)} ref={ref}>
@@ -31,8 +33,8 @@ export function SwapAssetItem({ asset, className, logoURI, ref, showAddress = fa
 
         <span className="sk-ui--mt-0.5 sk-ui-text-muted-foreground sk-ui-text-sm">
           {assetValue?.chain}
-          {showAddress && assetValue?.address ? (
-            <span className="sk-ui-font-mono sk-ui-text-xs"> · {truncateMiddle(assetValue.address)}</span>
+          {contractAddress ? (
+            <span className="sk-ui-font-mono sk-ui-text-xs"> · {truncateMiddle(contractAddress)}</span>
           ) : null}
         </span>
       </div>
