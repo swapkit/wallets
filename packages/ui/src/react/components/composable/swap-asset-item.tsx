@@ -4,7 +4,6 @@ import { AssetValue } from "@swapkit/helpers";
 import { BadgeCheckIcon, ChevronDownIcon, CircleDashedIcon } from "lucide-react";
 import type { Ref } from "react";
 import { cn } from "../../../lib/utils";
-import { getChainName } from "../../lib/chain-catalog";
 import { getDisplayContractAddress } from "../../lib/token-contract";
 import { truncateMiddle } from "../../lib/truncate";
 import { AssetIcon } from "../simple/asset-icon";
@@ -34,7 +33,8 @@ export function SwapAssetItem({
 
   const assetValue = AssetValue.from({ asset });
   const title = (showName && name) || assetValue?.ticker;
-  const subtitle = showName ? `${assetValue?.ticker} · ${getChainName(assetValue.chain)}` : assetValue?.chain;
+  // The icon's chain badge already names the network, so selector rows repeat only what the title hides.
+  const subtitle = showName ? (name ? assetValue?.ticker : undefined) : assetValue?.chain;
   const contractAddress = showAddress ? getDisplayContractAddress(assetValue) : undefined;
 
   return (
@@ -54,12 +54,15 @@ export function SwapAssetItem({
           )}
         </span>
 
-        <span className="sk-ui--mt-0.5 sk-ui-max-w-full sk-ui-truncate sk-ui-text-muted-foreground sk-ui-text-sm">
-          {subtitle}
-          {contractAddress ? (
-            <span className="sk-ui-font-mono sk-ui-text-xs"> · {truncateMiddle(contractAddress)}</span>
-          ) : null}
-        </span>
+        {subtitle || contractAddress ? (
+          <span className="sk-ui--mt-0.5 sk-ui-max-w-full sk-ui-truncate sk-ui-text-muted-foreground sk-ui-text-sm">
+            {subtitle}
+            {subtitle && contractAddress ? " · " : null}
+            {contractAddress ? (
+              <span className="sk-ui-font-mono sk-ui-text-xs">{truncateMiddle(contractAddress)}</span>
+            ) : null}
+          </span>
+        ) : null}
       </div>
     </div>
   );
