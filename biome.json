@@ -23,6 +23,8 @@
       "!**/playgrounds/nextjs/**/*",
       "!**/packages/ui/**/*.css",
       "!**/coverage",
+      "!**/playwright-report",
+      "!**/test-results",
       "!**/MsgCompiled.ts",
       "!*.lock",
       "!**/packages/ui/package.json"
