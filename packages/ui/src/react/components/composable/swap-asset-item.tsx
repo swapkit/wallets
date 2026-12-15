@@ -4,16 +4,18 @@ import { AssetValue } from "@swapkit/helpers";
 import { ChevronDownIcon, CircleDashedIcon } from "lucide-react";
 import type { Ref } from "react";
 import { cn } from "../../../lib/utils";
+import { truncateMiddle } from "../../lib/truncate";
 import { AssetIcon } from "../simple/asset-icon";
 
 type SwapAssetItemProps = {
   asset: string | null | undefined;
   className?: string;
   logoURI?: string;
+  showAddress?: boolean;
   ref?: Ref<HTMLDivElement>;
 };
 
-export function SwapAssetItem({ asset, className, logoURI, ref }: SwapAssetItemProps) {
+export function SwapAssetItem({ asset, className, logoURI, ref, showAddress = false }: SwapAssetItemProps) {
   if (!asset) return null;
 
   const assetValue = AssetValue.from({ asset });
@@ -27,7 +29,12 @@ export function SwapAssetItem({ asset, className, logoURI, ref }: SwapAssetItemP
           {assetValue?.ticker}
         </span>
 
-        <span className="sk-ui--mt-0.5 sk-ui-text-muted-foreground sk-ui-text-sm">{assetValue?.chain}</span>
+        <span className="sk-ui--mt-0.5 sk-ui-text-muted-foreground sk-ui-text-sm">
+          {assetValue?.chain}
+          {showAddress && assetValue?.address ? (
+            <span className="sk-ui-font-mono sk-ui-text-xs"> · {truncateMiddle(assetValue.address)}</span>
+          ) : null}
+        </span>
       </div>
     </div>
   );
