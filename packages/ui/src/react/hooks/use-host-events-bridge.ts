@@ -9,7 +9,6 @@ export function useHostEventsBridge() {
   const { connectedWallets } = useSwapKit();
   const chainsKey = [...connectedWallets.keys()].sort().join(",");
   const lastChainsKey = useRef("");
-  const lastTransactions = useRef<TransactionRecord[] | null>(null);
 
   useEffect(() => {
     if (!host || chainsKey === lastChainsKey.current) return;
@@ -21,14 +20,15 @@ export function useHostEventsBridge() {
   useEffect(() => {
     if (!host) return;
 
-    const emitChanges = (transactions: TransactionRecord[]) => {
-      for (const tx of getTransactionStatusChanges(lastTransactions.current, transactions)) {
+    const emitChanges = (previous: TransactionRecord[] | null, next: TransactionRecord[]) => {
+      for (const tx of getTransactionStatusChanges(previous, next)) {
         emitHostEvent(host, "sk:tx-status", toTxStatusDetail(tx));
       }
-      lastTransactions.current = transactions;
     };
 
-    emitChanges(useTransactionHistoryStore.getState().transactions);
-    return useTransactionHistoryStore.subscribe((state) => emitChanges(state.transactions));
+    emitChanges(null, useTransactionHistoryStore.getState().transactions);
+    return useTransactionHistoryStore.subscribe((state, previous) =>
+      emitChanges(previous.transactions, state.transactions),
+    );
   }, [host]);
 }
