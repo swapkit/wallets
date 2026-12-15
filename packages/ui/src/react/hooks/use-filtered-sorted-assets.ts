@@ -218,12 +218,13 @@ export function useFilteredSortedAssets(options?: {
     return merged as ReadonlySet<string>;
   }, [tokenSearchAssets, verifiedTokenList]);
 
-  // Static token lists have no names: they come from the verified list and from search results.
+  // Static token lists have no names. The verified list's name is a consensus across providers, so search only fills gaps.
   const tokenNames = useMemo(() => {
     if (tokenSearchAssets.length === 0) return verifiedTokenNames;
     const names = new Map(verifiedTokenNames);
     for (const { asset, name } of tokenSearchAssets) {
-      if (name) names.set(verifiedTokenKey(asset.toString()), name);
+      const key = verifiedTokenKey(asset.toString());
+      if (name && !names.has(key)) names.set(key, name);
     }
     return names as ReadonlyMap<string, string>;
   }, [tokenSearchAssets, verifiedTokenNames]);
