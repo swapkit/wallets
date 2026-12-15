@@ -357,7 +357,7 @@ function AssetRow({
       className="sk-ui-h-auto sk-ui-w-auto sk-ui-justify-between sk-ui-rounded-lg sk-ui-px-3 sk-ui-py-2"
       onClick={() => onSelect(identifier)}
       variant="ghost">
-      <SwapAssetItem asset={identifier} isVerified={isVerified} logoURI={logoURI} name={name} showName />
+      <SwapAssetItem asset={identifier} isVerified={isVerified} logoURI={logoURI} name={name} showAddress showName />
 
       {hasBalance && (
         <div className="sk-ui-flex sk-ui-flex-col sk-ui-items-end">
