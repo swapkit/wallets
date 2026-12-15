@@ -133,6 +133,8 @@ The web component accepts kebab-case equivalents for browser embeds:
 
 Theme and config attributes are observed, so updating attributes at runtime re-renders the widget.
 
+Add `sync-url` to read the selected assets and amount from the page URL (`input_asset`, `output_asset`, `amount`) and keep them in sync, so links can open the widget with a pair already selected.
+
 Add `disable-telemetry` to stop the widget from sending error reports to SwapKit. Telemetry stays off for the rest of the page load even if the attribute is removed later.
 
 ## Slippage tolerance
