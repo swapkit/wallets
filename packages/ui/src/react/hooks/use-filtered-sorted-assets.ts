@@ -1,11 +1,13 @@
 import { AssetValue, type Chain } from "@swapkit/helpers";
 import { useMemo, useState } from "react";
 import { canonicalAssetIdentifier } from "../lib/asset-aliases";
+import { sortVerifiedFirst, verifiedTokenKey } from "../lib/verified-tokens";
 import { useWalletsConfig } from "../swapkit-config-context";
 import { assetsByChain, assetsByNormalizedIdentifier, assetsMap, useSwapKit } from "../swapkit-context";
 import type { UseFilteredSortedAssetsFilters } from "../types";
 import { useDebouncedEffect } from "./use-debounced-effect";
 import { type TokenSearchAsset, useTokenSearch } from "./use-token-search";
+import { useVerifiedTokens } from "./use-verified-tokens";
 
 function resolveSwapToAssets(
   swapToAssets: { identifier: string }[],
@@ -122,6 +124,7 @@ export function filterAndSortAssets({
   selectedNetworks,
   swapToAssets,
   tokenSearchAssets = [],
+  verifiedTokens = new Set(),
 }: {
   assetsByChain: Map<Chain, AssetValue[]>;
   assetsMap?: Map<string, AssetValue>;
@@ -132,6 +135,7 @@ export function filterAndSortAssets({
   selectedNetworks: Chain[];
   swapToAssets: { identifier: string }[];
   tokenSearchAssets?: TokenSearchAsset[];
+  verifiedTokens?: ReadonlySet<string>;
 }) {
   const lowerSearchQuery = searchQuery.toLowerCase();
 
@@ -149,7 +153,9 @@ export function filterAndSortAssets({
     searchQuery: lowerSearchQuery,
   });
 
-  if (options?.filterBySwapTo || tokenSearchAssets.length === 0) return localResults;
+  if (options?.filterBySwapTo || tokenSearchAssets.length === 0) {
+    return sortVerifiedFirst(localResults, verifiedTokens, lowerSearchQuery);
+  }
 
   const seenIdentifiers = new Set(localResults.map((asset) => asset.toString()));
   const selectedNetworkSet = new Set(selectedNetworks);
@@ -166,7 +172,7 @@ export function filterAndSortAssets({
     apiOnlyResults.push(asset);
   }
 
-  return [...localResults, ...apiOnlyResults];
+  return sortVerifiedFirst([...localResults, ...apiOnlyResults], verifiedTokens, lowerSearchQuery);
 }
 
 const NO_SWAP_TO_ASSETS: { identifier: string }[] = [];
@@ -201,6 +207,16 @@ export function useFilteredSortedAssets(options?: {
     query: filters.searchQuery ?? "",
     selectedNetworks,
   });
+  const verifiedTokenList = useVerifiedTokens();
+
+  // Search results carry the flag too, which covers tokens verified after the list was fetched.
+  const verifiedTokens = useMemo(() => {
+    const flagged = tokenSearchAssets.filter(({ isVerified }) => isVerified);
+    if (flagged.length === 0) return verifiedTokenList;
+    const merged = new Set(verifiedTokenList);
+    for (const { asset } of flagged) merged.add(verifiedTokenKey(asset.toString()));
+    return merged as ReadonlySet<string>;
+  }, [tokenSearchAssets, verifiedTokenList]);
 
   const filteredAssets = useMemo(() => {
     // Intersect with isChainAllowed in both branches — when the user picks no
@@ -226,6 +242,7 @@ export function useFilteredSortedAssets(options?: {
       selectedNetworks: allowedNetworks,
       swapToAssets,
       tokenSearchAssets,
+      verifiedTokens,
     }).filter((asset) => isChainAllowed(asset.chain));
   }, [
     debouncedSearchQuery,
@@ -234,6 +251,7 @@ export function useFilteredSortedAssets(options?: {
     swapToFilterActive,
     swapToAssets,
     tokenSearchAssets,
+    verifiedTokens,
     isChainAllowed,
   ]);
 
@@ -246,8 +264,8 @@ export function useFilteredSortedAssets(options?: {
   }, [tokenSearchAssets]);
 
   return useMemo(
-    () => ({ assets: filteredAssets, filters, isSearchingTokens, setFilters, tokenLogoUrls }),
-    [filters, filteredAssets, isSearchingTokens, tokenLogoUrls],
+    () => ({ assets: filteredAssets, filters, isSearchingTokens, setFilters, tokenLogoUrls, verifiedTokens }),
+    [filters, filteredAssets, isSearchingTokens, tokenLogoUrls, verifiedTokens],
   );
 }
 

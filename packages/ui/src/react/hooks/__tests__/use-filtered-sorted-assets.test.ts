@@ -437,4 +437,58 @@ describe("filterAndSortAssets", () => {
       expect(result).toEqual([]);
     });
   });
+
+  describe("verified tokens", () => {
+    const USDC = "ETH.USDC-0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
+    const USDT = "ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7";
+    const USDCX = "ETH.USDCX-0x0000000000000000000000000000000000000001";
+
+    function apiToken(identifier: string, ticker: string) {
+      return { chainId: "eip155:1", decimals: 18, identifier, name: ticker, symbol: ticker, ticker };
+    }
+
+    test("lists verified tokens first, from the static list and from the api alike", () => {
+      const result = filterAndSortAssets({
+        assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
+        balanceLookup: new Map(),
+        options: { filterBySwapTo: false },
+        searchQuery: "",
+        selectedNetworks: [Chain.Ethereum],
+        swapToAssets: [],
+        tokenSearchAssets: resolveTokenSearchAssets([apiToken(SWAPTO_ONLY_IDENTIFIER, "UNI")]),
+        verifiedTokens: new Set([USDT.toLowerCase(), SWAPTO_ONLY_IDENTIFIER.toLowerCase()]),
+      });
+
+      expect(result.map((asset) => asset.toString())).toEqual([USDT, SWAPTO_ONLY_IDENTIFIER, "ETH.ETH", USDC]);
+    });
+
+    test("never lifts a verified partial match above an exact ticker match", () => {
+      const result = filterAndSortAssets({
+        assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
+        balanceLookup: new Map(),
+        options: { filterBySwapTo: false },
+        searchQuery: "usdc",
+        selectedNetworks: [Chain.Ethereum],
+        swapToAssets: [],
+        tokenSearchAssets: resolveTokenSearchAssets([apiToken(USDCX, "USDCX")]),
+        verifiedTokens: new Set([USDCX.toLowerCase()]),
+      });
+
+      expect(result.map((asset) => asset.toString())).toEqual([USDC, USDCX]);
+    });
+
+    test("orders swap-to results verified first too", () => {
+      const result = filterAndSortAssets({
+        assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
+        balanceLookup: new Map(),
+        options: { filterBySwapTo: true },
+        searchQuery: "",
+        selectedNetworks: [],
+        swapToAssets: [makeSwapToAsset(USDC), makeSwapToAsset(SWAPTO_ONLY_IDENTIFIER)],
+        verifiedTokens: new Set([SWAPTO_ONLY_IDENTIFIER.toLowerCase()]),
+      });
+
+      expect(result.map((asset) => asset.toString())).toEqual([SWAPTO_ONLY_IDENTIFIER, USDC]);
+    });
+  });
 });

@@ -7,7 +7,7 @@ import { useDebouncedEffect } from "./use-debounced-effect";
 type TokenSearchParams = Parameters<typeof SwapKitApi.searchTokens>[0];
 type TokenSearchResponseToken = Awaited<ReturnType<typeof SwapKitApi.searchTokens>>["tokens"][number];
 
-export type TokenSearchAsset = { asset: AssetValue; logoURI?: string; name: string };
+export type TokenSearchAsset = { asset: AssetValue; isVerified?: boolean; logoURI?: string; name: string };
 
 const NO_TOKEN_SEARCH_ASSETS: TokenSearchAsset[] = [];
 const NO_TOKEN_SEARCH_RESULT = { assets: NO_TOKEN_SEARCH_ASSETS, isSearching: false };
@@ -20,7 +20,12 @@ export function resolveTokenSearchAssets(tokens: TokenSearchResponseToken[]): To
     try {
       const normalizedAsset = AssetValue.from({ asset: token.identifier });
       const asset = new AssetValue({ decimal: token.decimals, identifier: normalizedAsset.toString(), value: 0 });
-      resolved.push({ asset, logoURI: token.logoURI, name: token.name ?? token.ticker ?? "" });
+      resolved.push({
+        asset,
+        isVerified: token.isVerified,
+        logoURI: token.logoURI,
+        name: token.name ?? token.ticker ?? "",
+      });
     } catch {}
   }
 

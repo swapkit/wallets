@@ -1,7 +1,7 @@
 "use client";
 
 import { AssetValue } from "@swapkit/helpers";
-import { ChevronDownIcon, CircleDashedIcon } from "lucide-react";
+import { BadgeCheckIcon, ChevronDownIcon, CircleDashedIcon } from "lucide-react";
 import type { Ref } from "react";
 import { cn } from "../../../lib/utils";
 import { AssetIcon } from "../simple/asset-icon";
@@ -9,11 +9,12 @@ import { AssetIcon } from "../simple/asset-icon";
 type SwapAssetItemProps = {
   asset: string | null | undefined;
   className?: string;
+  isVerified?: boolean;
   logoURI?: string;
   ref?: Ref<HTMLDivElement>;
 };
 
-export function SwapAssetItem({ asset, className, logoURI, ref }: SwapAssetItemProps) {
+export function SwapAssetItem({ asset, className, isVerified = false, logoURI, ref }: SwapAssetItemProps) {
   if (!asset) return null;
 
   const assetValue = AssetValue.from({ asset });
@@ -23,8 +24,18 @@ export function SwapAssetItem({ asset, className, logoURI, ref }: SwapAssetItemP
       <AssetIcon asset={asset} logoURI={logoURI} />
 
       <div className="sk-ui-flex sk-ui-min-w-0 sk-ui-flex-col sk-ui-items-start">
-        <span className="sk-ui-max-w-full sk-ui-truncate sk-ui-font-medium sk-ui-text-base sk-ui-text-foreground">
-          {assetValue?.ticker}
+        <span className="sk-ui-flex sk-ui-max-w-full sk-ui-items-center sk-ui-gap-1">
+          <span className="sk-ui-truncate sk-ui-font-medium sk-ui-text-base sk-ui-text-foreground">
+            {assetValue?.ticker}
+          </span>
+          {isVerified && (
+            <BadgeCheckIcon
+              aria-label="Verified token"
+              className="sk-ui-size-4 sk-ui-shrink-0 sk-ui-text-accent"
+              role="img">
+              <title>Verified token</title>
+            </BadgeCheckIcon>
+          )}
         </span>
 
         <span className="sk-ui--mt-0.5 sk-ui-text-muted-foreground sk-ui-text-sm">{assetValue?.chain}</span>
