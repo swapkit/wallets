@@ -39,4 +39,4 @@ infrastructure lives in swapkit/devops `infrastructure/widget/previews`. The
 deploy refuses a build whose image name, timeout or machine type differs from
 what that infrastructure expects, so change both together.
 
-<!-- preview race test: C -->
+<!-- preview race test: D -->
