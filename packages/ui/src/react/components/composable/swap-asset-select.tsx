@@ -16,6 +16,7 @@ import { useWalletsConfig } from "../../swapkit-config-context";
 import { ChainIcon } from "../simple/chain-icon";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
+import { FOCUS_RING } from "../ui/focus-ring";
 import { Input } from "../ui/input";
 import { ChainFilterPopover } from "./chain-filter-popover";
 import { ChainFilterSheet } from "./chain-filter-sheet";
@@ -353,20 +354,35 @@ function AssetRow({
   const hasBalance = heldAmount > 0;
 
   return (
-    <Button
-      className="sk-ui-h-auto sk-ui-w-auto sk-ui-justify-between sk-ui-rounded-lg sk-ui-px-3 sk-ui-py-2"
-      onClick={() => onSelect(identifier)}
-      variant="ghost">
-      <SwapAssetItem asset={identifier} isVerified={isVerified} logoURI={logoURI} name={name} showAddress showName />
+    <div className="sk-ui-relative sk-ui-flex sk-ui-items-center sk-ui-justify-between sk-ui-gap-2 sk-ui-rounded-lg sk-ui-px-3 sk-ui-py-2 hover:sk-ui-bg-bg-hover">
+      <button
+        aria-label={`${name || asset.ticker} on ${getChainName(asset.chain)}`}
+        className={cn(
+          "sk-ui-absolute sk-ui-inset-0 sk-ui-cursor-pointer sk-ui-rounded-lg sk-ui-border-0 sk-ui-bg-transparent",
+          FOCUS_RING,
+        )}
+        onClick={() => onSelect(identifier)}
+        type="button"
+      />
+
+      <SwapAssetItem
+        asset={identifier}
+        className="sk-ui-pointer-events-none"
+        isVerified={isVerified}
+        logoURI={logoURI}
+        name={name}
+        showAddress
+        showName
+      />
 
       {hasBalance && (
-        <div className="sk-ui-flex sk-ui-flex-col sk-ui-items-end">
+        <div className="sk-ui-pointer-events-none sk-ui-flex sk-ui-flex-col sk-ui-items-end">
           <span className="sk-ui-font-medium sk-ui-text-sm sk-ui-text-foreground">{asset.toSignificant(6)}</span>
           <span className="sk-ui--mt-0.5 sk-ui-text-muted-foreground sk-ui-text-xs">
             {priceUSD ? formatCurrency(priceUSD * heldAmount) : "\u00A0"}
           </span>
         </div>
       )}
-    </Button>
+    </div>
   );
 }
