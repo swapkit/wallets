@@ -108,6 +108,7 @@ export const walletconnectWallet = createWallet({
       const approvedChainAccounts = getApprovedChainAccounts(filteredChains, accounts);
 
       if (approvedChainAccounts.length === 0) {
+        await walletconnect.disconnect().catch(() => {});
         throw new SwapKitError("wallet_walletconnect_connection_not_established", {
           reason: "The wallet did not share an account for any of the requested chains",
         });
@@ -489,8 +490,8 @@ async function getWalletconnect(
   const chainIds = chains.map(chainToChainId).filter(Boolean);
   const supportedChainIds = allSupportedChains.map(chainToChainId).filter(Boolean);
   const { optionalNamespaces, requiredNamespaces } = getConnectionNamespaces({
-    optionalChains: supportedChainIds,
-    requiredChains: chainIds,
+    requestedChains: chainIds,
+    supportedChains: supportedChainIds,
   });
 
   try {
@@ -508,7 +509,6 @@ async function getWalletconnect(
     });
     Object.assign(client, { metadata });
 
-    // client.find() crashes when a stored session holds a namespace that is not in requiredNamespaces
     const existingSession = getPreferredSession(getSessionsCoveringChains(client.session.getAll(), chains));
     if (existingSession) {
       return createWalletconnectConnection({ client, session: existingSession });
@@ -623,8 +623,21 @@ function extractAccountsFromSession(session: SessionTypes.Struct) {
   return accounts;
 }
 
+// A session already proposed every requested chain, so asking again would get the same answer from the wallet
 export function getSessionsCoveringChains(sessions: SessionTypes.Struct[], chains: Chain[]) {
-  return sessions.filter((session) => chains.every((chain) => getSessionSigningSupport(chain, session)));
+  return sessions.filter(
+    (session) =>
+      chains.every((chain) => getProposedChainIds(session).has(chainToChainId(chain))) &&
+      chains.some((chain) => getSessionSigningSupport(chain, session)),
+  );
+}
+
+function getProposedChainIds(session: SessionTypes.Struct) {
+  const proposals = [
+    ...Object.values(session.requiredNamespaces ?? {}),
+    ...Object.values(session.optionalNamespaces ?? {}),
+  ];
+  return new Set(proposals.flatMap((proposal) => proposal.chains ?? []));
 }
 
 export function getPreferredSession(sessions: SessionTypes.Struct[]) {

@@ -6,7 +6,6 @@ import type { SessionTypes, SignClientTypes } from "@walletconnect/types";
 import {
   createWalletconnectConnection,
   DEFAULT_COSMOS_METHODS,
-  DEFAULT_EIP_155_EVENTS,
   DEFAULT_EIP155_METHODS,
   DEFAULT_NEAR_METHODS,
   DEFAULT_TRON_METHODS,
@@ -19,7 +18,6 @@ import {
 import { chainToChainId } from "../src/walletconnect/helpers";
 import {
   getConnectionNamespaces,
-  getOptionalNamespaces,
   getSupportedEventsByNamespace,
   getSupportedMethodsByNamespace,
 } from "../src/walletconnect/namespaces";
@@ -43,18 +41,20 @@ const makeSession = ({
     },
   },
   pairingTopic,
+  proposedChains = [],
   topic,
 }: {
   expiry: number;
   namespaces?: SessionTypes.Namespaces;
   pairingTopic?: string;
+  proposedChains?: string[];
   topic: string;
 }): SessionTypes.Struct => ({
   acknowledged: true,
   controller: "controller",
   expiry,
   namespaces,
-  optionalNamespaces: {},
+  optionalNamespaces: { proposed: { chains: proposedChains, events: [], methods: [] } },
   pairingTopic: pairingTopic ?? `pairing-${topic}`,
   peer: { metadata, publicKey: "peer-public-key" },
   relay: { protocol: "irn" },
@@ -106,33 +106,16 @@ const makeLifecycleClient = (storedSessions: SessionTypes.Struct[]) => {
 };
 
 describe("WalletConnect namespaces", () => {
-  it("includes namespaces introduced only by optional chains", () => {
-    const optionalChains = ["eip155:56", "cosmos:cosmoshub-4", "near:mainnet", "tron:0x2b6653dc"];
-    const optionalNamespaces = getOptionalNamespaces(["eip155:1"], optionalChains);
-
-    expect(Object.keys(optionalNamespaces)).toEqual(["eip155", "cosmos", "near", "tron"]);
-    expect(optionalNamespaces.eip155?.chains).toEqual(["eip155:56"]);
-    expect(optionalNamespaces.cosmos?.chains).toEqual(["cosmos:cosmoshub-4"]);
-    expect(optionalNamespaces.near?.chains).toEqual(["near:mainnet"]);
-    expect(optionalNamespaces.tron?.chains).toEqual(["tron:0x2b6653dc"]);
-
-    expect(optionalNamespaces.eip155?.methods).toEqual(Object.values(DEFAULT_EIP155_METHODS));
-    expect(optionalNamespaces.eip155?.events).toEqual(Object.values(DEFAULT_EIP_155_EVENTS));
-    expect(optionalNamespaces.cosmos?.methods).toEqual(Object.values(DEFAULT_COSMOS_METHODS));
-    expect(optionalNamespaces.cosmos?.events).toEqual([]);
-    expect(optionalNamespaces.near?.methods).toEqual(Object.values(DEFAULT_NEAR_METHODS));
-    expect(optionalNamespaces.near?.events).toEqual([]);
-    expect(optionalNamespaces.tron?.methods).toEqual(Object.values(DEFAULT_TRON_METHODS));
-    expect(optionalNamespaces.tron?.events).toEqual([]);
-  });
-
-  it("builds required and optional namespace sections", () => {
+  it("proposes every chain as optional so the wallet can approve only the ones it supports", () => {
     expect(
-      getConnectionNamespaces({ optionalChains: ["eip155:56", "near:mainnet"], requiredChains: ["eip155:1"] }),
+      getConnectionNamespaces({
+        requestedChains: ["eip155:1"],
+        supportedChains: ["eip155:1", "eip155:56", "near:mainnet"],
+      }),
     ).toEqual({
       optionalNamespaces: {
         eip155: {
-          chains: ["eip155:56"],
+          chains: ["eip155:1", "eip155:56"],
           events: getSupportedEventsByNamespace("eip155"),
           methods: getSupportedMethodsByNamespace("eip155"),
         },
@@ -142,13 +125,7 @@ describe("WalletConnect namespaces", () => {
           methods: getSupportedMethodsByNamespace("near"),
         },
       },
-      requiredNamespaces: {
-        eip155: {
-          chains: ["eip155:1"],
-          events: getSupportedEventsByNamespace("eip155"),
-          methods: getSupportedMethodsByNamespace("eip155"),
-        },
-      },
+      requiredNamespaces: {},
     });
   });
 });
@@ -299,35 +276,41 @@ describe("WalletConnect session reuse", () => {
 });
 
 describe("getSessionsCoveringChains", () => {
-  const session = makeSession({
-    expiry: now() + 60,
-    namespaces: {
-      cosmos: {
-        accounts: ["cosmos:cosmoshub-4:cosmos1abc"],
-        events: [],
-        methods: [DEFAULT_COSMOS_METHODS.COSMOS_SIGN_AMINO, DEFAULT_COSMOS_METHODS.COSMOS_GET_ACCOUNTS],
-      },
-      eip155: { accounts: ["eip155:1:0x123"], events: [], methods: [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION] },
-    },
-    topic: "multi-namespace",
+  const ethereum = chainToChainId(Chain.Ethereum);
+  const near = chainToChainId(Chain.Near);
+  const sendTransaction = { events: [], methods: [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION] };
+
+  it("reuses a session whose proposal asked for every requested chain, even if the wallet declined some", () => {
+    const session = makeSession({
+      expiry: now() + 60,
+      namespaces: { eip155: { accounts: [`${ethereum}:0x123`], ...sendTransaction } },
+      proposedChains: [ethereum, near],
+      topic: "declined-near",
+    });
+
+    expect(getSessionsCoveringChains([session], [Chain.Ethereum, Chain.Near])).toEqual([session]);
   });
 
-  it("reuses a session that also holds namespaces outside the requested chains", () => {
-    expect(getSessionsCoveringChains([session], [Chain.Ethereum])).toEqual([session]);
-  });
+  it("skips a session that never proposed one of the requested chains", () => {
+    const session = makeSession({
+      expiry: now() + 60,
+      namespaces: { eip155: { accounts: [`${ethereum}:0x123`], ...sendTransaction } },
+      proposedChains: [ethereum],
+      topic: "never-asked-near",
+    });
 
-  it("skips a session missing an account for a requested chain", () => {
     expect(getSessionsCoveringChains([session], [Chain.Ethereum, Chain.Near])).toEqual([]);
   });
 
-  it("skips a session that has the account but cannot send transactions", () => {
-    const personalSignOnly = makeSession({
+  it("skips a session that cannot sign on any requested chain", () => {
+    const session = makeSession({
       expiry: now() + 60,
-      namespaces: { eip155: { accounts: ["eip155:1:0x123"], events: [], methods: ["personal_sign"] } },
+      namespaces: { eip155: { accounts: [`${ethereum}:0x123`], events: [], methods: ["personal_sign"] } },
+      proposedChains: [ethereum],
       topic: "personal-sign-only",
     });
 
-    expect(getSessionsCoveringChains([personalSignOnly], [Chain.Ethereum])).toEqual([]);
+    expect(getSessionsCoveringChains([session], [Chain.Ethereum])).toEqual([]);
   });
 });
 
