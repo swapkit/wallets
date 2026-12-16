@@ -7,6 +7,7 @@ import React, { lazy, Suspense } from "react";
 import ReactDOM from "react-dom/client";
 import type { SwapKitThemeTokens } from "./components/config";
 import { WidgetErrorBoundary } from "./components/sentry-error-boundary";
+import { SwapKitHostElementContext } from "./lib/host-events";
 import { disableTelemetry, initSentry } from "./sentry";
 import type { ChainConfig, WalletConfig, WidgetMode, WidgetSdkConfig } from "./types";
 
@@ -59,6 +60,7 @@ class SwapKitWidgetElement extends HTMLElement {
     "output-asset",
     "logo-url",
     "show-logo",
+    "sync-url",
     "color-primary",
     "color-secondary",
     "color-bg-hover",
@@ -128,6 +130,7 @@ class SwapKitWidgetElement extends HTMLElement {
     const telemetryOff = this.getAttribute("disable-telemetry");
     const allowDerivation = this.getAttribute("allow-derivation-selection");
     const showExperimentalWallets = this.getAttribute("show-experimental-wallets");
+    const syncUrl = this.getAttribute("sync-url");
     const themeTokens = this.parseThemeTokens();
     const hasThemeTokens = Object.keys(themeTokens).length > 0;
 
@@ -148,6 +151,7 @@ class SwapKitWidgetElement extends HTMLElement {
       sentryDsn: this.getAttribute("sentry-dsn"),
       showExperimentalWallets: showExperimentalWallets === "true" || showExperimentalWallets === "",
       showLogo: this.getAttribute("show-logo") !== "false",
+      syncUrl: syncUrl === "true" || syncUrl === "",
       wallets: this.parseWallets(),
       widgetId: this.getAttribute("widget-id"),
       widgetKey: this.getAttribute("widget-key"),
@@ -288,32 +292,35 @@ class SwapKitWidgetElement extends HTMLElement {
 
     this.root.render(
       <React.StrictMode>
-        <NuqsAdapter>
-          <Suspense fallback={<WidgetSkeleton />}>
-            <WidgetErrorBoundary>
-              <SwapKitWidgetComponent
-                allowDerivationSelection={config.allowDerivationSelection}
-                apiBaseUrl={config.apiBaseUrl}
-                apiKey={config.apiKey ?? ""}
-                chains={config.chains}
-                colors={config.colors}
-                config={config.sdkConfig}
-                devApiUrl={config.devApiUrl ?? undefined}
-                developMode={config.developMode}
-                disableTelemetry={config.disableTelemetry}
-                inputAsset={config.inputAsset}
-                logoUrl={config.logoUrl}
-                modes={config.modes}
-                outputAsset={config.outputAsset}
-                showExperimentalWallets={config.showExperimentalWallets}
-                showLogo={config.showLogo}
-                wallets={config.wallets}
-                widgetId={config.widgetId ?? ""}
-                widgetKey={config.widgetKey ?? ""}
-              />
-            </WidgetErrorBoundary>
-          </Suspense>
-        </NuqsAdapter>
+        <SwapKitHostElementContext.Provider value={this}>
+          <NuqsAdapter>
+            <Suspense fallback={<WidgetSkeleton />}>
+              <WidgetErrorBoundary>
+                <SwapKitWidgetComponent
+                  allowDerivationSelection={config.allowDerivationSelection}
+                  apiBaseUrl={config.apiBaseUrl}
+                  apiKey={config.apiKey ?? ""}
+                  chains={config.chains}
+                  colors={config.colors}
+                  config={config.sdkConfig}
+                  devApiUrl={config.devApiUrl ?? undefined}
+                  developMode={config.developMode}
+                  disableTelemetry={config.disableTelemetry}
+                  inputAsset={config.inputAsset}
+                  logoUrl={config.logoUrl}
+                  modes={config.modes}
+                  outputAsset={config.outputAsset}
+                  showExperimentalWallets={config.showExperimentalWallets}
+                  showLogo={config.showLogo}
+                  syncUrl={config.syncUrl}
+                  wallets={config.wallets}
+                  widgetId={config.widgetId ?? ""}
+                  widgetKey={config.widgetKey ?? ""}
+                />
+              </WidgetErrorBoundary>
+            </Suspense>
+          </NuqsAdapter>
+        </SwapKitHostElementContext.Provider>
       </React.StrictMode>,
     );
   }

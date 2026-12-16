@@ -6,7 +6,7 @@ import type { TronSignedTransaction, TronSigner, TronTransaction } from "@swapki
 import { type ChainSigningSupport, createWallet, getWalletSupportedChains } from "@swapkit/wallet-core";
 import type { WalletConnectModal } from "@walletconnect/modal";
 import type SignClientClient from "@walletconnect/sign-client";
-import type { PairingTypes, ProposalTypes, SessionTypes, SignClientTypes } from "@walletconnect/types";
+import type { SessionTypes, SignClientTypes } from "@walletconnect/types";
 import type { Transaction } from "near-api-js";
 import {
   DEFAULT_APP_METADATA,
@@ -20,6 +20,7 @@ import {
 import { getEVMSigner } from "./evmSigner";
 import { chainToChainId, getAddressByChain } from "./helpers";
 import { getConnectionNamespaces } from "./namespaces";
+import type { ClientMetadata } from "./types";
 
 export * from "./constants";
 export * from "./types";
@@ -32,17 +33,17 @@ export interface Walletconnect {
 }
 
 const SIGNING_SUPPORT: ChainSigningSupport = {
-  [Chain.Arbitrum]: { direct: true },
-  [Chain.Aurora]: { direct: true },
-  [Chain.Avalanche]: { direct: true },
-  [Chain.Base]: { direct: true },
-  [Chain.Berachain]: { direct: true },
-  [Chain.BinanceSmartChain]: { direct: true },
-  [Chain.Ethereum]: { direct: true },
-  [Chain.Monad]: { direct: true },
-  [Chain.Optimism]: { direct: true },
-  [Chain.Polygon]: { direct: true },
-  [Chain.XLayer]: { direct: true },
+  [Chain.Arbitrum]: { direct: true, typedData: true },
+  [Chain.Aurora]: { direct: true, typedData: true },
+  [Chain.Avalanche]: { direct: true, typedData: true },
+  [Chain.Base]: { direct: true, typedData: true },
+  [Chain.Berachain]: { direct: true, typedData: true },
+  [Chain.BinanceSmartChain]: { direct: true, typedData: true },
+  [Chain.Ethereum]: { direct: true, typedData: true },
+  [Chain.Monad]: { direct: true, typedData: true },
+  [Chain.Optimism]: { direct: true, typedData: true },
+  [Chain.Polygon]: { direct: true, typedData: true },
+  [Chain.XLayer]: { direct: true, typedData: true },
   [Chain.Cosmos]: { direct: true },
   [Chain.Kujira]: { direct: true },
   [Chain.Maya]: { direct: true },
@@ -51,7 +52,21 @@ const SIGNING_SUPPORT: ChainSigningSupport = {
   [Chain.Tron]: { direct: true },
 };
 
-export function getSessionDirectSigningSupport(chain: Chain, session: SessionTypes.Struct | undefined): boolean {
+const REQUIRED_SESSION_METHODS: Record<"direct" | "typedData", Partial<Record<string, string[]>>> = {
+  direct: {
+    cosmos: [DEFAULT_COSMOS_METHODS.COSMOS_SIGN_AMINO, DEFAULT_COSMOS_METHODS.COSMOS_GET_ACCOUNTS],
+    eip155: [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION],
+    near: [DEFAULT_NEAR_METHODS.NEAR_SIGN_AND_SEND_TRANSACTION],
+    tron: [DEFAULT_TRON_METHODS.TRON_SIGN_TRANSACTION],
+  },
+  typedData: { eip155: [DEFAULT_EIP155_METHODS.ETH_SIGN_TYPED_DATA_V4] },
+};
+
+export function getSessionSigningSupport(
+  chain: Chain,
+  session: SessionTypes.Struct | undefined,
+  kind: "direct" | "typedData" = "direct",
+): boolean {
   if (!session) return false;
 
   const chainId = chainToChainId(chain);
@@ -64,23 +79,13 @@ export function getSessionDirectSigningSupport(chain: Chain, session: SessionTyp
   if (!accounts.some((account) => account.startsWith(`${chainId}:`))) return false;
 
   const methods = new Set([...(namespaceGrant?.methods ?? []), ...(chainGrant?.methods ?? [])]);
-  const requiredMethods = (() => {
-    switch (namespace) {
-      case "eip155":
-        return [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION];
-      case "cosmos":
-        return [DEFAULT_COSMOS_METHODS.COSMOS_SIGN_AMINO, DEFAULT_COSMOS_METHODS.COSMOS_GET_ACCOUNTS];
-      case "near":
-        return [DEFAULT_NEAR_METHODS.NEAR_SIGN_AND_SEND_TRANSACTION];
-      case "tron":
-        return [DEFAULT_TRON_METHODS.TRON_SIGN_TRANSACTION];
-      default:
-        return [];
-    }
-  })();
+  const requiredMethods = REQUIRED_SESSION_METHODS[kind][namespace] ?? [];
 
   return requiredMethods.length > 0 && requiredMethods.every((method) => methods.has(method));
 }
+
+export const getSessionDirectSigningSupport = (chain: Chain, session: SessionTypes.Struct | undefined) =>
+  getSessionSigningSupport(chain, session);
 
 export const walletconnectWallet = createWallet({
   connect: ({ addChain, supportedChains, walletType }) =>
@@ -113,8 +118,10 @@ export const walletconnectWallet = createWallet({
             disconnect: walletconnect.disconnect,
             signing: {
               ...SIGNING_SUPPORT[chain],
-              direct:
-                SIGNING_SUPPORT[chain]?.direct === true && getSessionDirectSigningSupport(chain, walletconnect.session),
+              direct: SIGNING_SUPPORT[chain]?.direct === true && getSessionSigningSupport(chain, walletconnect.session),
+              typedData:
+                SIGNING_SUPPORT[chain]?.typedData === true &&
+                getSessionSigningSupport(chain, walletconnect.session, "typedData"),
             },
             walletType: WalletOption.WALLETCONNECT,
           });
@@ -440,6 +447,32 @@ async function getToolbox<T extends (typeof WC_SUPPORTED_CHAINS)[number]>({
   }
 }
 
+const SIGN_CLIENTS_KEY = Symbol.for("swapkit.walletconnect.signClients");
+
+function getSignClientCache() {
+  const scope = globalThis as typeof globalThis & { [SIGN_CLIENTS_KEY]?: Map<string, Promise<SignClientClient>> };
+  scope[SIGN_CLIENTS_KEY] ??= new Map();
+  return scope[SIGN_CLIENTS_KEY];
+}
+
+export function getSharedSignClient(key: string, init: () => Promise<SignClientClient>) {
+  const cache = getSignClientCache();
+  const cached = cache.get(key);
+  if (cached) return cached;
+
+  const client = init().catch((error) => {
+    cache.delete(key);
+    throw error;
+  });
+  cache.set(key, client);
+  return client;
+}
+
+function getDefaultAppMetadata(): ClientMetadata {
+  const origin = globalThis.location?.origin;
+  return origin?.startsWith("http") ? { ...DEFAULT_APP_METADATA, url: origin } : DEFAULT_APP_METADATA;
+}
+
 async function getWalletconnect(
   chains: Chain[],
   allSupportedChains: Chain[],
@@ -455,22 +488,26 @@ async function getWalletconnect(
   });
 
   try {
-    const { SignClient } = await import("@walletconnect/sign-client");
-    const { WalletConnectModal } = await import("@walletconnect/modal");
-
-    const client = await SignClient.init({
-      logger: DEFAULT_LOGGER,
-      metadata: walletconnectOptions?.metadata || DEFAULT_APP_METADATA,
-      projectId: walletConnectProjectId,
-      relayUrl: DEFAULT_RELAY_URL,
-      ...walletconnectOptions?.core,
+    const metadata = walletconnectOptions?.metadata || getDefaultAppMetadata();
+    const clientKey = `${walletConnectProjectId}:${walletconnectOptions?.core?.customStoragePrefix ?? ""}`;
+    const client = await getSharedSignClient(clientKey, async () => {
+      const { SignClient } = await import("@walletconnect/sign-client");
+      return SignClient.init({
+        logger: DEFAULT_LOGGER,
+        metadata,
+        projectId: walletConnectProjectId,
+        relayUrl: DEFAULT_RELAY_URL,
+        ...walletconnectOptions?.core,
+      });
     });
+    Object.assign(client, { metadata });
 
     const existingSession = getPreferredSession(client.find({ requiredNamespaces }));
     if (existingSession) {
       return createWalletconnectConnection({ client, session: existingSession });
     }
 
+    const { WalletConnectModal } = await import("@walletconnect/modal");
     modal = new WalletConnectModal({
       logger: DEFAULT_LOGGER,
       projectId: walletConnectProjectId,
@@ -478,14 +515,10 @@ async function getWalletconnect(
       ...walletconnectOptions?.core,
     });
 
-    const session = await connectWithPairingFallback({
-      client,
-      onUri: (uri) => modal?.openModal({ uri }),
-      optionalNamespaces,
-      pairingTopic: getPreferredPairingTopic(client),
-      requiredNamespaces,
-    });
+    const { approval, uri } = await client.connect({ optionalNamespaces, requiredNamespaces });
+    if (uri) modal.openModal({ uri });
 
+    const session = await approval();
     if (!session) {
       throw new SwapKitError("wallet_walletconnect_connection_not_established");
     }
@@ -505,6 +538,10 @@ type WalletconnectLifecycleEvent = "session_delete" | "session_expire" | "sessio
 
 export interface WalletconnectLifecycleClient {
   disconnect: SignClientClient["disconnect"];
+  off<E extends WalletconnectLifecycleEvent>(
+    event: E,
+    listener: (args: SignClientTypes.EventArguments[E]) => void,
+  ): unknown;
   on<E extends WalletconnectLifecycleEvent>(
     event: E,
     listener: (args: SignClientTypes.EventArguments[E]) => void,
@@ -525,43 +562,46 @@ export function createWalletconnectConnection<Client extends WalletconnectLifecy
     accounts: extractAccountsFromSession(session),
     client,
     disconnect: async () => {
-      if (!walletconnect.session) return;
-      await client.disconnect({
-        reason: { code: 0, message: "User disconnected" },
-        topic: walletconnect.session.topic,
-      });
+      const currentSession = walletconnect.session;
+      if (!currentSession) return;
+      await client.disconnect({ reason: { code: 0, message: "User disconnected" }, topic: currentSession.topic });
+      endSession();
     },
     session,
   };
 
-  client.on("session_delete", ({ topic }: SignClientTypes.EventArguments["session_delete"]) => {
-    if (walletconnect.session?.topic !== topic) return;
+  const onSessionEnd = ({ topic }: { topic: string }) => {
+    if (walletconnect.session?.topic === topic) endSession();
+  };
 
-    walletconnect.accounts = [];
-    walletconnect.session = undefined;
-  });
-
-  client.on("session_expire", ({ topic }: SignClientTypes.EventArguments["session_expire"]) => {
-    if (walletconnect.session?.topic !== topic) return;
-
-    walletconnect.accounts = [];
-    walletconnect.session = undefined;
-  });
-
-  client.on("session_extend", ({ topic }: SignClientTypes.EventArguments["session_extend"]) => {
+  const onSessionExtend = ({ topic }: SignClientTypes.EventArguments["session_extend"]) => {
     if (walletconnect.session?.topic !== topic || !client.session.keys.includes(topic)) return;
 
     walletconnect.session = client.session.get(topic);
-  });
+  };
 
-  client.on("session_update", ({ topic, params }: SignClientTypes.EventArguments["session_update"]) => {
+  const onSessionUpdate = ({ topic, params }: SignClientTypes.EventArguments["session_update"]) => {
     const currentSession = walletconnect.session;
     if (!currentSession || currentSession.topic !== topic) return;
 
     const nextSession = { ...currentSession, namespaces: params.namespaces };
     walletconnect.session = nextSession;
     walletconnect.accounts = extractAccountsFromSession(nextSession);
-  });
+  };
+
+  function endSession() {
+    walletconnect.accounts = [];
+    walletconnect.session = undefined;
+    client.off("session_delete", onSessionEnd);
+    client.off("session_expire", onSessionEnd);
+    client.off("session_extend", onSessionExtend);
+    client.off("session_update", onSessionUpdate);
+  }
+
+  client.on("session_delete", onSessionEnd);
+  client.on("session_expire", onSessionEnd);
+  client.on("session_extend", onSessionExtend);
+  client.on("session_update", onSessionUpdate);
 
   return walletconnect;
 }
@@ -580,69 +620,6 @@ export function getPreferredSession(sessions: SessionTypes.Struct[]) {
   return sessions
     .filter((session) => !isExpired(session.expiry))
     .sort((sessionA, sessionB) => sessionB.expiry - sessionA.expiry)[0];
-}
-
-export interface PreferredPairingClient {
-  core: { pairing: { getPairings(): PairingTypes.Struct[] } };
-  session: { getAll(): SessionTypes.Struct[] };
-}
-
-export interface PairingConnectClient {
-  connect(params: {
-    optionalNamespaces: ProposalTypes.OptionalNamespaces;
-    pairingTopic?: string;
-    requiredNamespaces: ProposalTypes.RequiredNamespaces;
-  }): Promise<{ approval: () => Promise<SessionTypes.Struct>; uri?: string }>;
-}
-
-export async function connectWithPairingFallback({
-  client,
-  onUri,
-  optionalNamespaces,
-  pairingTopic,
-  requiredNamespaces,
-}: {
-  client: PairingConnectClient;
-  onUri: (uri: string) => void;
-  optionalNamespaces: ProposalTypes.OptionalNamespaces;
-  pairingTopic?: string;
-  requiredNamespaces: ProposalTypes.RequiredNamespaces;
-}) {
-  const connect = (topic?: string) => {
-    // @walletconnect/sign-client deprecates pairingTopic. Try a reusable pairing once for compatibility, then
-    // fall back to a fresh pairing so a stale relay topic cannot suppress the QR flow.
-    return client.connect({ optionalNamespaces, requiredNamespaces, ...(topic ? { pairingTopic: topic } : {}) });
-  };
-
-  let connection: Awaited<ReturnType<PairingConnectClient["connect"]>>;
-  try {
-    connection = await connect(pairingTopic);
-  } catch (error) {
-    if (!pairingTopic) throw error;
-    connection = await connect();
-  }
-
-  if (connection.uri) onUri(connection.uri);
-  return connection.approval();
-}
-
-export function getPreferredPairingTopic(client: PreferredPairingClient) {
-  const sessions = client.session
-    .getAll()
-    .filter((session) => !isExpired(session.expiry))
-    .sort((sessionA, sessionB) => sessionB.expiry - sessionA.expiry);
-
-  const pairings = client.core.pairing
-    .getPairings()
-    .filter((pairing) => pairing.active && !isExpired(pairing.expiry))
-    .sort((pairingA, pairingB) => pairingB.expiry - pairingA.expiry);
-
-  const sessionPairingTopic = sessions[0]?.pairingTopic;
-  if (sessionPairingTopic && pairings.some((pairing) => pairing.topic === sessionPairingTopic)) {
-    return sessionPairingTopic;
-  }
-
-  return pairings[0]?.topic;
 }
 
 function isExpired(expiry: number) {
