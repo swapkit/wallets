@@ -29,7 +29,7 @@ import {
 import type { BTCNetwork, PCZT, Transaction, ZcashPSBT, ZcashTransaction } from "@swapkit/utxo-signer";
 import { createWallet, getWalletSupportedChains, type HardwareExtendedPublicKeyInfo } from "@swapkit/wallet-core";
 
-import type { CoinSymbol } from "@trezor/connect-web";
+import type { CoinSymbol, PermissionRequest } from "@trezor/connect-web";
 
 import { applyMissingSpendingMetadata } from "../helpers/psbt";
 
@@ -52,6 +52,44 @@ type TrezorExtendedPublicKeyInfo = {
 
 const TREZOR_CORE_MODES = new Set<TrezorCoreMode>(["auto", "suite-desktop", "suite-web"]);
 const DEFAULT_TREZOR_CORE_MODE: TrezorCoreMode = "auto";
+// Chains whose Trezor coin is known, so Suite can ask for every permission in its first prompt
+const TREZOR_PERMISSION_COINS: Partial<Record<Chain, CoinSymbol>> = {
+  [Chain.Arbitrum]: "arb",
+  [Chain.Avalanche]: "avax",
+  [Chain.Base]: "base",
+  [Chain.BinanceSmartChain]: "bsc",
+  [Chain.Bitcoin]: "btc",
+  [Chain.BitcoinCash]: "bch",
+  [Chain.Cardano]: "ada",
+  [Chain.Dogecoin]: "doge",
+  [Chain.Ethereum]: "eth",
+  [Chain.Hyperevm]: "hype",
+  [Chain.Litecoin]: "ltc",
+  [Chain.Optimism]: "op",
+  [Chain.Polygon]: "pol",
+  [Chain.Ripple]: "xrp",
+  [Chain.Robinhood]: "rhc",
+  [Chain.Solana]: "sol",
+  [Chain.Stellar]: "xlm",
+  [Chain.Tron]: "trx",
+  [Chain.Zcash]: "zec",
+};
+const TREZOR_XPUB_COINS = new Set<CoinSymbol>(["ada", "bch", "btc", "doge", "ltc", "zec"]);
+const TREZOR_MESSAGE_COINS = new Set<CoinSymbol>([
+  "arb",
+  "avax",
+  "base",
+  "bch",
+  "bsc",
+  "btc",
+  "doge",
+  "eth",
+  "hype",
+  "ltc",
+  "op",
+  "pol",
+  "rhc",
+]);
 const DEFAULT_TREZOR_MANIFEST = { appName: "SwapKit", appUrl: "https://swapkit.dev", email: "support@swapkit.dev" };
 const BITCOIN_CASH_SIGHASH_ALL = 0x41;
 const trezorXpubCache = new Map<string, TrezorExtendedPublicKeyInfo>();
@@ -96,7 +134,19 @@ function getDefaultTrezorAppUrl() {
     : DEFAULT_TREZOR_MANIFEST.appUrl;
 }
 
-async function initTrezorConnect() {
+function getTrezorRequestedPermissions(chain?: Chain): PermissionRequest[] | undefined {
+  const coin = chain && TREZOR_PERMISSION_COINS[chain];
+  if (!coin) return undefined;
+
+  const permissions: PermissionRequest["permission"][] = ["sign"];
+  if (coin !== "ada") permissions.push("read_address");
+  if (TREZOR_XPUB_COINS.has(coin)) permissions.push("read_xpub");
+  if (TREZOR_MESSAGE_COINS.has(coin)) permissions.push("sign_message");
+
+  return permissions.map((permission) => ({ coin, permission }));
+}
+
+async function initTrezorConnect(chain?: Chain) {
   const TrezorConnect = (await import("@trezor/connect-web")).default;
 
   const trezorConfig = SKConfig.get("integrations").trezor as Record<string, unknown> | undefined;
@@ -119,7 +169,12 @@ async function initTrezorConnect() {
     await TrezorConnect.dispose();
   }
 
-  await TrezorConnect.init({ coreMode, debug: trezorConfig?.debug as boolean | undefined, manifest });
+  await TrezorConnect.init({
+    coreMode,
+    debug: trezorConfig?.debug as boolean | undefined,
+    manifest,
+    requestedPermissions: getTrezorRequestedPermissions(chain),
+  });
 
   return TrezorConnect;
 }
@@ -1483,7 +1538,7 @@ export async function getTrezorExtendedPublicKey(
     throw new SwapKitError({ errorKey: "wallet_chain_not_supported", info: { chain, wallet: WalletOption.TREZOR } });
   }
 
-  const TrezorConnect = await initTrezorConnect();
+  const TrezorConnect = await initTrezorConnect(chain);
   const utxoChain = chain as UTXOChain;
   const resolvedDerivationPath = derivationPath ?? (NetworkDerivationPath[chain] as DerivationPathArray);
   const coin = chain.toLowerCase() as CoinSymbol;
@@ -1539,7 +1594,7 @@ export const trezorWallet = createWallet({
         });
       }
 
-      await initTrezorConnect();
+      await initTrezorConnect(chain);
 
       const wallet = await getTrezorWallet({ address, chain, derivationPath });
 
