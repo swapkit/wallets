@@ -18,6 +18,7 @@ import { Toaster } from "./components/ui/sonner";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { type LimitFormPair, WidgetModesContext } from "./components/widget-modes-context";
 import { useDebouncedEffect } from "./hooks/use-debounced-effect";
+import { useHostEventsBridge } from "./hooks/use-host-events-bridge";
 import { ModalSpawner } from "./hooks/use-modal";
 import { useTokenPricesQuery } from "./hooks/use-token-prices";
 import { useApplyWidgetSKConfig } from "./hooks/use-widget-sk-config";
@@ -165,6 +166,7 @@ function SwapKitWidgetInner({
   syncUrl = false,
 }: Omit<SwapKitWidgetProps, "wallets">) {
   useEffect(() => startTransactionTracking(), []);
+  useHostEventsBridge();
 
   const isDev = useStore(swapKitConfigStore, (state) => state?.envs?.isDev ?? false);
   const modesKey = JSON.stringify(modesProp ?? null);

@@ -7,7 +7,7 @@ import type { SwapKitThemeTokens } from "../components/config";
 import { getThemeTokenCssVariables } from "../components/config";
 import { ALL_CONTROLLABLE_WALLETS } from "../components/ui/wallet-selection-field";
 import { normalizeApiUrl } from "../hooks/use-widget-sk-config";
-import { isDevToolingEnabled } from "../lib/node-env";
+import { isDevHost, isDevToolingEnabled } from "../lib/node-env";
 import {
   detectMissingWalletConfig,
   getDisallowedWallets,
@@ -106,7 +106,7 @@ const defaultValues: ControlsStoreFieldValues = {
   colorWarning: "48 96% 53%", // --sk-ui-warning-foreground
   devApiUrl: "",
 
-  developMode: typeof __SWAPKIT_IS_DEV__ !== "undefined" ? __SWAPKIT_IS_DEV__ : false,
+  developMode: typeof __SWAPKIT_IS_DEV__ !== "undefined" ? __SWAPKIT_IS_DEV__ : isDevHost(),
 
   enabledChains: "all" as const,
   enabledWalletOptions: "all" as const,
@@ -189,6 +189,9 @@ function withoutDeveloperOverrides(values: Record<string, unknown>) {
 // so the first API requests (e.g. price fetches) already carry the correct auth.
 function hydrateSkConfigFromLocalStorage() {
   if (typeof window === "undefined") return;
+
+  // Dev studios and PR previews start on the dev API before anything is saved
+  if (defaultValues.developMode) SKConfig.setEnv("isDev", true);
 
   try {
     const raw = localStorage.getItem("formValues");
