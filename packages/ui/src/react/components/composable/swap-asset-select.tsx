@@ -194,7 +194,7 @@ export function SwapAssetSelectTokenDialog({
         <div className="sk-ui-flex sk-ui-items-center sk-ui-gap-2">
           <div className="sk-ui-relative sk-ui-flex-1">
             <Input
-              className="sk-ui-h-10 sk-ui-bg-secondary sk-ui-pl-9 sk-ui-text-base sk-ui-text-foreground"
+              className="sk-ui-h-10 sk-ui-bg-secondary sk-ui-pl-9 sk-ui-text-base sk-ui-text-foreground focus-visible:sk-ui-ring-0 focus-visible:sk-ui-ring-offset-0"
               onChange={(e) => setFilters((f) => ({ ...f, searchQuery: e.target.value }))}
               placeholder="Search by name, symbol or address"
               value={searchQuery}
