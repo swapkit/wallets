@@ -715,9 +715,7 @@ async function getTrezorWallet<T extends Chain>({
           });
         }
 
-        const { payload } = result;
-
-        return payload.address;
+        return result.payload.address;
       };
 
       const address = providedAddress ?? (await getAddress());
@@ -891,13 +889,7 @@ async function getTrezorWallet<T extends Chain>({
           });
         }
 
-        const { payload } = result;
-
-        if (chain === Chain.BitcoinCash) {
-          return stripPrefix(payload.address);
-        }
-
-        return payload.address;
+        return chain === Chain.BitcoinCash ? stripPrefix(result.payload.address) : result.payload.address;
       };
 
       const address = providedAddress ?? (await getAddress());
@@ -1430,10 +1422,8 @@ async function getTrezorWallet<T extends Chain>({
           return [];
         }
 
-        const { payload } = bundleResult;
-
         const addresses = await Promise.all(
-          payload.map(async (result, i) => {
+          bundleResult.payload.map(async (result, i) => {
             let finalAddress = result.address;
             if (chain === Chain.BitcoinCash) {
               const bchToolbox = await getUtxoToolbox(chain as typeof Chain.BitcoinCash);

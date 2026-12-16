@@ -24,7 +24,9 @@ const TREZOR_SUITE_WEB_ERROR_DESCRIPTIONS: Readonly<Record<string, string>> = {
 
 function getTrezorSuiteWebDescription(error: object): string | undefined {
   const reason = (error as { info?: { error?: unknown } }).info?.error;
-  return typeof reason === "string" ? TREZOR_SUITE_WEB_ERROR_DESCRIPTIONS[reason] : undefined;
+  return typeof reason === "string" && Object.hasOwn(TREZOR_SUITE_WEB_ERROR_DESCRIPTIONS, reason)
+    ? TREZOR_SUITE_WEB_ERROR_DESCRIPTIONS[reason]
+    : undefined;
 }
 
 function getErrorKey(error: unknown): string | undefined {
