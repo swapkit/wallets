@@ -23,7 +23,7 @@ mock.module("@walletconnect/sign-client", () => ({
           connectCalls.push({ ...params, metadata: client.metadata });
           return Promise.resolve({ approval: () => Promise.reject(new Error("Proposal expired")), uri: "wc:fresh" });
         },
-        find: () => [],
+        session: { getAll: () => [] },
         metadata,
       };
       return Promise.resolve(client);
