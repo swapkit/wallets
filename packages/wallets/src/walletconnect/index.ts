@@ -18,7 +18,7 @@ import {
   DEFAULT_TRON_METHODS,
 } from "./constants";
 import { getEVMSigner } from "./evmSigner";
-import { chainToChainId, getAddressByChain } from "./helpers";
+import { chainToChainId, getApprovedChainAccounts } from "./helpers";
 import { getConnectionNamespaces } from "./namespaces";
 import type { ClientMetadata } from "./types";
 
@@ -105,10 +105,17 @@ export const walletconnectWallet = createWallet({
       );
 
       const { accounts } = walletconnect;
+      const approvedChainAccounts = getApprovedChainAccounts(filteredChains, accounts);
+
+      if (approvedChainAccounts.length === 0) {
+        await walletconnect.disconnect().catch(() => {});
+        throw new SwapKitError("wallet_walletconnect_connection_not_established", {
+          reason: "The wallet did not share an account for any of the requested chains",
+        });
+      }
 
       await Promise.all(
-        filteredChains.map(async (chain) => {
-          const address = getAddressByChain(chain, accounts || []);
+        approvedChainAccounts.map(async ({ address, chain }) => {
           const toolbox = await getToolbox({ address, chain, walletconnect });
 
           addChain({
@@ -480,12 +487,7 @@ async function getWalletconnect(
   walletconnectOptions?: SignClientTypes.Options,
 ) {
   let modal: WalletConnectModal | undefined;
-  const chainIds = chains.map(chainToChainId).filter(Boolean);
-  const supportedChainIds = allSupportedChains.map(chainToChainId).filter(Boolean);
-  const { optionalNamespaces, requiredNamespaces } = getConnectionNamespaces({
-    optionalChains: supportedChainIds,
-    requiredChains: chainIds,
-  });
+  const optionalNamespaces = getConnectionNamespaces(allSupportedChains.map(chainToChainId).filter(Boolean));
 
   try {
     const metadata = walletconnectOptions?.metadata || getDefaultAppMetadata();
@@ -502,7 +504,6 @@ async function getWalletconnect(
     });
     Object.assign(client, { metadata });
 
-    // client.find() crashes when a stored session holds a namespace that is not in requiredNamespaces
     const existingSession = getPreferredSession(getSessionsCoveringChains(client.session.getAll(), chains));
     if (existingSession) {
       return createWalletconnectConnection({ client, session: existingSession });
@@ -516,7 +517,7 @@ async function getWalletconnect(
       ...walletconnectOptions?.core,
     });
 
-    const { approval, uri } = await client.connect({ optionalNamespaces, requiredNamespaces });
+    const { approval, uri } = await client.connect({ optionalNamespaces });
     if (uri) modal.openModal({ uri });
 
     const session = await approval();
@@ -617,8 +618,9 @@ function extractAccountsFromSession(session: SessionTypes.Struct) {
   return accounts;
 }
 
+// The wallet already chose which chains to share, so proposing again would only show another QR code
 export function getSessionsCoveringChains(sessions: SessionTypes.Struct[], chains: Chain[]) {
-  return sessions.filter((session) => chains.every((chain) => getSessionSigningSupport(chain, session)));
+  return sessions.filter((session) => chains.some((chain) => getSessionSigningSupport(chain, session)));
 }
 
 export function getPreferredSession(sessions: SessionTypes.Struct[]) {
