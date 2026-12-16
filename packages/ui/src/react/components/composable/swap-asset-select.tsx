@@ -285,7 +285,7 @@ export function SwapAssetSelectTokenDialog({
             <button
               aria-selected={category === value}
               className={cn(
-                "sk-ui-relative sk-ui-cursor-pointer sk-ui-border-0 sk-ui-bg-transparent sk-ui-px-0 sk-ui-pb-2 sk-ui-font-medium sk-ui-text-[13px] sk-ui-leading-4 sk-ui-transition-colors",
+                "sk-ui-relative sk-ui--mb-px sk-ui-cursor-pointer sk-ui-border-0 sk-ui-bg-transparent sk-ui-px-0 sk-ui-pb-2.5 sk-ui-font-medium sk-ui-text-[13px] sk-ui-leading-4 sk-ui-transition-colors",
                 category === value
                   ? "sk-ui-text-foreground"
                   : "sk-ui-text-muted-foreground hover:sk-ui-text-foreground",
@@ -298,7 +298,7 @@ export function SwapAssetSelectTokenDialog({
               {category === value && (
                 <span
                   aria-hidden="true"
-                  className="sk-ui-absolute sk-ui-inset-x-0 sk-ui--bottom-px sk-ui-h-0.5 sk-ui-rounded-full sk-ui-bg-foreground"
+                  className="sk-ui-absolute sk-ui-inset-x-0 sk-ui-bottom-0 sk-ui-h-0.5 sk-ui-rounded-full sk-ui-bg-foreground"
                 />
               )}
             </button>
