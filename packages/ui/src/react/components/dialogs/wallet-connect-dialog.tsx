@@ -803,7 +803,6 @@ function WalletConnectButton({
           if (result === "connected") modal.resolve({ confirmed: true, data: wallet.walletOption });
         });
     } catch (error) {
-      // Keep the list open so a rejected or failed connection can be retried with another wallet
       toastWalletConnectError(error);
     } finally {
       setIsPressed(false);
