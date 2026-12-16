@@ -15,11 +15,11 @@
         "@cosmjs/proto-signing": "0.39.0",
         "@cosmjs/stargate": "0.39.0",
         "@scure/bip32": "2.2.0",
-        "@swapkit/core": "^6.0.0",
-        "@swapkit/helpers": "^6.9.0",
+        "@swapkit/core": "^6.0.1",
+        "@swapkit/helpers": "^6.10.0",
         "@swapkit/plugins": "^6.0.0",
         "@swapkit/server": "^7.0.0",
-        "@swapkit/toolboxes": "^7.0.0",
+        "@swapkit/toolboxes": "^7.1.0",
         "@swapkit/wallet-core": "^5.1.9",
         "@swapkit/wallet-keystore": "^7.0.0",
         "@types/bun": "1.4.5",
@@ -37,11 +37,11 @@
       "version": "6.0.1",
       "dependencies": {
         "@stricahq/typhonjs": "3.1.0",
-        "@swapkit/core": "^6.0.0",
-        "@swapkit/helpers": "^6.9.0",
+        "@swapkit/core": "^6.0.1",
+        "@swapkit/helpers": "^6.10.0",
         "@swapkit/plugins": "^6.0.0",
         "@swapkit/server": "^7.0.0",
-        "@swapkit/toolboxes": "^7.0.0",
+        "@swapkit/toolboxes": "^7.1.0",
         "@swapkit/wallet-core": "^5.1.9",
         "@swapkit/wallet-keystore": "^7.0.0",
         "@swapkit/wallets": "workspace:*",
@@ -96,10 +96,10 @@
         "@stricahq/bip32ed25519": "1.1.2",
         "@stricahq/cbors": "1.0.4",
         "@stricahq/typhonjs": "3.1.0",
-        "@swapkit/core": "^6.0.0",
-        "@swapkit/helpers": "^6.9.0",
+        "@swapkit/core": "^6.0.1",
+        "@swapkit/helpers": "^6.10.0",
         "@swapkit/plugins": "^6.0.0",
-        "@swapkit/toolboxes": "^7.0.0",
+        "@swapkit/toolboxes": "^7.1.0",
         "@swapkit/wallet-keystore": "^7.0.0",
         "@swapkit/wallets": "workspace:*",
         "@tanstack/react-query": "5.104.1",
@@ -156,9 +156,9 @@
         "@scure/base": "~2.2.0",
         "@solana/web3.js": "~1.98.4",
         "@stellar/stellar-sdk": "~16.1.0",
-        "@swapkit/helpers": "^6.9.0",
-        "@swapkit/toolboxes": "^7.0.0",
-        "@swapkit/utxo-signer": "^3.4.1",
+        "@swapkit/helpers": "^6.10.0",
+        "@swapkit/toolboxes": "^7.1.0",
+        "@swapkit/utxo-signer": "^3.5.0",
         "@swapkit/wallet-core": "^5.1.9",
         "@ton/core": "~0.63.1",
         "@wallet-standard/app": "^1.1.1",
@@ -221,9 +221,9 @@
         "@scure/bip32": "2.2.0",
         "@solana/web3.js": "~1.98.4",
         "@stellar/stellar-sdk": "~16.1.0",
-        "@swapkit/helpers": "^6.9.0",
-        "@swapkit/toolboxes": "^7.0.0",
-        "@swapkit/utxo-signer": "^3.4.1",
+        "@swapkit/helpers": "^6.10.0",
+        "@swapkit/toolboxes": "^7.1.0",
+        "@swapkit/utxo-signer": "^3.5.0",
         "@swapkit/wallet-core": "^5.1.9",
         "@ton-community/ton-ledger": "~7.3.0",
         "@ton/core": "~0.63.1",
@@ -284,8 +284,8 @@
       "name": "@swapkit/wallet-mobile",
       "version": "4.3.36",
       "dependencies": {
-        "@swapkit/helpers": "^6.9.0",
-        "@swapkit/toolboxes": "^7.0.0",
+        "@swapkit/helpers": "^6.10.0",
+        "@swapkit/toolboxes": "^7.1.0",
         "@swapkit/wallet-core": "^5.1.9",
       },
     },
@@ -313,9 +313,9 @@
         "@scure/base": "~2.2.0",
         "@scure/bip39": "~2.2.0",
         "@solana/web3.js": "~1.98.4",
-        "@swapkit/helpers": "^6.9.0",
-        "@swapkit/toolboxes": "^7.0.0",
-        "@swapkit/utxo-signer": "^3.4.1",
+        "@swapkit/helpers": "^6.10.0",
+        "@swapkit/toolboxes": "^7.1.0",
+        "@swapkit/utxo-signer": "^3.5.0",
         "@swapkit/wallet-core": "^5.1.9",
         "@swapkit/wallet-extensions": "workspace:*",
         "@swapkit/wallet-hardware": "workspace:*",
@@ -1399,35 +1399,35 @@
 
     "@swapkit/contracts": ["@swapkit/contracts@5.0.0", "", {}, "sha512-iqHjDIYr5dWiQRld7ks2sh/bxPQfkPrw96UpF135xePZJgcjufYPH4OBCoh6aY9JX0n5mr0QyIoe0PDrcBWWKw=="],
 
-    "@swapkit/core": ["@swapkit/core@6.0.0", "", { "dependencies": { "@swapkit/helpers": "6.9.0", "@swapkit/plugins": "6.0.0", "@swapkit/toolboxes": "7.0.0", "@swapkit/wallet-core": "5.1.9" }, "peerDependencies": { "@stricahq/typhonjs": "3.1.0", "@ton/core": "0.63.1", "cosmjs-types": "0.11.0", "ts-pattern": "5.9.0" } }, "sha512-deAOhbOXi/YzY08H4Vfp84aHYYksY066ANwjQGAZPBAgsDXkIbhA0wqH8r+XV2WJbSJ0QGKUQrA1Mz6umQqIiQ=="],
+    "@swapkit/core": ["@swapkit/core@6.0.1", "", { "dependencies": { "@swapkit/helpers": "6.10.0", "@swapkit/plugins": "6.0.1", "@swapkit/toolboxes": "7.1.0", "@swapkit/wallet-core": "5.1.10" }, "peerDependencies": { "@stricahq/typhonjs": "3.1.0", "@ton/core": "0.63.1", "cosmjs-types": "0.11.0", "ts-pattern": "5.9.0" } }, "sha512-42GGn6jUtKPRM0c8I6MQrXfoYXx4SWozSvqxdm7lvvdQhp/p1MKHjzjpGF5icUiB1l9gu28MMTosmIoCz4G0Hw=="],
 
     "@swapkit/cosmos-signer": ["@swapkit/cosmos-signer@0.2.0", "", { "peerDependencies": { "@noble/curves": "2.2.0", "@noble/hashes": "2.2.0", "@scure/base": "2.2.0", "@scure/bip32": "2.2.0", "@scure/bip39": "2.2.0", "cosmjs-types": "0.11.0" } }, "sha512-++NFJuxvIzD9zZsbr69asbtZOgTsnuXHZm5/iKKup8SGdl0WeNlXk2LMDY8YNtEyNYwzzj3jTcAbVvDZQWzLmQ=="],
 
-    "@swapkit/helpers": ["@swapkit/helpers@6.9.0", "", { "dependencies": { "@noble/hashes": "2.2.0", "@swapkit/contracts": "5.0.0", "@swapkit/tokens": "5.0.24", "@swapkit/types": "2.3.0" }, "peerDependencies": { "ts-pattern": "5.9.0", "zod": "4.4.3", "zustand": "5.0.13" } }, "sha512-gBdZEJzAH4XbYQl8p3r7qtwfASeFDiiepxSbyMCSNAOHqa3NWfUTHpEQlj0XVL8KVG24065uv0y407UR3HrrHg=="],
+    "@swapkit/helpers": ["@swapkit/helpers@6.10.0", "", { "dependencies": { "@noble/hashes": "2.2.0", "@swapkit/contracts": "5.0.0", "@swapkit/tokens": "5.0.25", "@swapkit/types": "2.3.0" }, "peerDependencies": { "ts-pattern": "5.9.0", "zod": "4.4.3", "zustand": "5.0.13" } }, "sha512-YKNDlCxjKdc7bKc6vSXjSsUTE3CUXOJd8XQFoBoV2659GY5JOzrPCMFyFce+CjQtfidJkv/hpyTzRuvcXC91Zg=="],
 
-    "@swapkit/plugins": ["@swapkit/plugins@6.0.0", "", { "dependencies": { "@swapkit/helpers": "6.9.0", "@swapkit/toolboxes": "7.0.0", "@swapkit/utxo-signer": "3.4.1" }, "peerDependencies": { "@mysten/sui": "2.17.0", "@noble/hashes": "2.2.0", "@scure/base": "2.2.0", "@solana/web3.js": "1.98.4", "@stellar/stellar-sdk": "16.1.0", "ethers": "6.16.0", "near-api-js": "7.5.3", "ts-pattern": "5.9.0" } }, "sha512-5NanHYD21KTnEMDhQWigF+FCnGMtez/aCj3IsWVbbv5U1zyhyU6ZN8cvkujSbI9iU/mNDVA8TrdBvj7tcF/bqA=="],
+    "@swapkit/plugins": ["@swapkit/plugins@6.0.1", "", { "dependencies": { "@swapkit/helpers": "6.10.0", "@swapkit/toolboxes": "7.1.0", "@swapkit/utxo-signer": "3.5.0" }, "peerDependencies": { "@mysten/sui": "2.17.0", "@noble/hashes": "2.2.0", "@scure/base": "2.2.0", "@solana/web3.js": "1.98.4", "@stellar/stellar-sdk": "16.1.0", "ethers": "6.16.0", "near-api-js": "7.5.3", "ts-pattern": "5.9.0" } }, "sha512-64KGB4yJZWfUlW60hl6K455hmWFRlhzHBmT0NJy4UWYOOHigC82VuK0WzUaOj5Jxs/1CDbraZEto+vvyxgvhLg=="],
 
     "@swapkit/sdk": ["@swapkit/sdk@workspace:packages/sdk"],
 
-    "@swapkit/server": ["@swapkit/server@7.0.0", "", { "dependencies": { "@swapkit/helpers": "6.9.0", "@swapkit/tokens": "5.0.24", "@swapkit/toolboxes": "7.0.0", "@swapkit/wallet-keystore": "7.0.0" }, "peerDependencies": { "ts-pattern": "5.9.0" } }, "sha512-XOuQZlaX/fPqOZYlNeBRrQRvyy6EoOlysrQNOBRLrMCztiuQ1bGaksKsYtuPPg/Tx2dGzDXuTvRzii+BklEOKQ=="],
+    "@swapkit/server": ["@swapkit/server@7.1.0", "", { "dependencies": { "@swapkit/helpers": "6.10.0", "@swapkit/tokens": "5.0.25", "@swapkit/toolboxes": "7.1.0", "@swapkit/wallet-keystore": "7.0.1" }, "peerDependencies": { "ts-pattern": "5.9.0" } }, "sha512-6zlyN7K6JFNN1aYOsVfYG6XU5yuThSIxoM3sfkmk6ina3ibYh6BaSHR6MtFDedpUXjYC1J+FG7eaSa6rbDE5Fw=="],
 
-    "@swapkit/tokens": ["@swapkit/tokens@5.0.24", "", { "peerDependencies": { "ts-pattern": "5.9.0" } }, "sha512-gu/8XdKwKEBb5Di4mm+qkaEZAN/7mBVpoZ1H+aO4IyA7lv+cDnKF4mxC2dLPJSDk1arPEkoP6R9IYCGqrlk6SQ=="],
+    "@swapkit/tokens": ["@swapkit/tokens@5.0.25", "", { "peerDependencies": { "ts-pattern": "5.9.0" } }, "sha512-ft9uagGt1oAHXG9FQXDdhDY9fcGSia3xLclTLrmDP31O8oARhOMONFPFdPi8ckELKWnYhsuSrOK67fN3RLLCVA=="],
 
-    "@swapkit/toolboxes": ["@swapkit/toolboxes@7.0.0", "", { "dependencies": { "@swapkit/helpers": "6.9.0", "@swapkit/utxo-signer": "3.4.1" }, "peerDependencies": { "@aptos-labs/ts-sdk": "7.0.1", "@lightsparkdev/lightspark-sdk": "1.9.19", "@mysten/sui": "2.17.0", "@noble/curves": "2.2.0", "@noble/hashes": "2.2.0", "@noble/post-quantum": "0.6.1", "@polkadot/api": "16.5.6", "@polkadot/keyring": "14.0.3", "@polkadot/rpc-provider": "16.5.6", "@polkadot/types": "16.5.6", "@polkadot/util": "14.0.3", "@polkadot/util-crypto": "14.0.3", "@provablehq/sdk": "0.11.3", "@radixdlt/babylon-gateway-api-sdk": "1.10.1", "@radixdlt/radix-dapp-toolkit": "2.3.0", "@scure/base": "2.2.0", "@scure/bip32": "2.2.0", "@scure/bip39": "2.2.0", "@solana/spl-memo": "0.2.5", "@solana/spl-token": "0.4.14", "@solana/web3.js": "1.98.4", "@stellar/stellar-sdk": "16.1.0", "@stricahq/bip32ed25519": "1.1.2", "@stricahq/cbors": "1.0.4", "@stricahq/typhonjs": "3.1.0", "@swapkit/cosmos-signer": "0.2.0", "@ton/core": "0.63.1", "@ton/crypto": "3.3.0", "@ton/ton": "16.2.4", "bignumber.js": "9.3.1", "cosmjs-types": "0.11.0", "ethers": "6.16.0", "micro-key-producer": "0.8.6", "near-api-js": "7.5.3", "near-seed-phrase": "0.2.1", "protobufjs": "8.0.3", "ripple-address-codec": "5.0.1", "starknet": "10.0.2", "ts-pattern": "5.9.0", "xrpl": "4.6.0" }, "optionalPeers": ["@lightsparkdev/lightspark-sdk"] }, "sha512-4wXA8bLmW+4tvCBZFTGWT9+YsOaXE8+L6Qaa93UBR3JBWdEBp+HxCb6CIsq0uk4cP3TZU+BqIc5/1vO/rOR7mw=="],
+    "@swapkit/toolboxes": ["@swapkit/toolboxes@7.1.0", "", { "dependencies": { "@swapkit/helpers": "6.10.0", "@swapkit/utxo-signer": "3.5.0" }, "peerDependencies": { "@aptos-labs/ts-sdk": "7.0.1", "@lightsparkdev/lightspark-sdk": "1.9.19", "@mysten/sui": "2.17.0", "@noble/curves": "2.2.0", "@noble/hashes": "2.2.0", "@noble/post-quantum": "0.6.1", "@polkadot/api": "16.5.6", "@polkadot/keyring": "14.0.3", "@polkadot/rpc-provider": "16.5.6", "@polkadot/types": "16.5.6", "@polkadot/util": "14.0.3", "@polkadot/util-crypto": "14.0.3", "@provablehq/sdk": "0.11.3", "@radixdlt/babylon-gateway-api-sdk": "1.10.1", "@radixdlt/radix-dapp-toolkit": "2.3.0", "@scure/base": "2.2.0", "@scure/bip32": "2.2.0", "@scure/bip39": "2.2.0", "@solana/spl-memo": "0.2.5", "@solana/spl-token": "0.4.14", "@solana/web3.js": "1.98.4", "@stellar/stellar-sdk": "16.1.0", "@stricahq/bip32ed25519": "1.1.2", "@stricahq/cbors": "1.0.4", "@stricahq/typhonjs": "3.1.0", "@swapkit/cosmos-signer": "0.2.0", "@ton/core": "0.63.1", "@ton/crypto": "3.3.0", "@ton/ton": "16.2.4", "bignumber.js": "9.3.1", "cosmjs-types": "0.11.0", "ethers": "6.16.0", "micro-key-producer": "0.8.6", "near-api-js": "7.5.3", "near-seed-phrase": "0.2.1", "protobufjs": "8.0.3", "ripple-address-codec": "5.0.1", "starknet": "10.0.2", "ts-pattern": "5.9.0", "xrpl": "4.6.0" }, "optionalPeers": ["@lightsparkdev/lightspark-sdk"] }, "sha512-6oCUuVrtRztcHJ+AI+vqdlgiAV5iGneoIhkDyopmqCplbt0N4i4YHBTlDjA2UxzNr+Z2K2EFo8SmJf0w3xIwSg=="],
 
     "@swapkit/types": ["@swapkit/types@2.3.0", "", {}, "sha512-U2L/NBibwXDrwEnXF/5jxQljwzHspvzBDDcnlFpMqZHeUuocyTqQHLs6cVLRioA4WDHpsdnKxPPtred1wWDt1w=="],
 
     "@swapkit/ui": ["@swapkit/ui@workspace:packages/ui"],
 
-    "@swapkit/utxo-signer": ["@swapkit/utxo-signer@3.4.1", "", { "peerDependencies": { "@noble/curves": "2.2.0", "@noble/hashes": "2.2.0", "@scure/base": "2.2.0", "micro-packed": "0.9.0" } }, "sha512-jYkx0PQQWpgUvsvQ1JPD21AsMMso7D96apR9wfAxEpgqFl7U157SxmxkYGYmngpu99AGFMbdNEiHjud3ymUFOg=="],
+    "@swapkit/utxo-signer": ["@swapkit/utxo-signer@3.5.0", "", { "peerDependencies": { "@noble/curves": "2.2.0", "@noble/hashes": "2.2.0", "@scure/base": "2.2.0", "micro-packed": "0.9.0" } }, "sha512-NyZ3+zT2axPM/3qAFUEflr4NG+5jjRn5tS4P5n+jc/qiw1ih8YOzQZ9kU9IYWNlC68YWNTrFUfAmzrHJCNkJGQ=="],
 
-    "@swapkit/wallet-core": ["@swapkit/wallet-core@5.1.9", "", { "dependencies": { "@swapkit/helpers": "6.9.0" } }, "sha512-aL2IcqGyIR8RKxvXgvZskCUtppzKewaN+WQ2rnhJo7eWUlYbwznKn6It45j29yy8dcH5qr5nZm55FGWfYtJ5LQ=="],
+    "@swapkit/wallet-core": ["@swapkit/wallet-core@5.1.10", "", { "dependencies": { "@swapkit/helpers": "6.10.0" } }, "sha512-KP7uBqS0pH2TjPiAWnocfbuZWKqQBSW961fdtkcCfI5n3mEwx0757+xGIEmudB6PaoRnxcm3N3XbJ0kC3kj5bw=="],
 
     "@swapkit/wallet-extensions": ["@swapkit/wallet-extensions@workspace:packages/wallet-extensions"],
 
     "@swapkit/wallet-hardware": ["@swapkit/wallet-hardware@workspace:packages/wallet-hardware"],
 
-    "@swapkit/wallet-keystore": ["@swapkit/wallet-keystore@7.0.0", "", { "dependencies": { "@swapkit/helpers": "6.9.0", "@swapkit/toolboxes": "7.0.0", "@swapkit/wallet-core": "5.1.9" }, "peerDependencies": { "@noble/hashes": "2.2.0", "@scure/bip39": "2.2.0" } }, "sha512-oDl0ILpNUJ0cyhAe2mJVl6NtFqSkHsKrxWmheGH6g9FBq1zXm3Jh38CtXRmWx7vnTTUaGuwoFgukKQsJIFI1nQ=="],
+    "@swapkit/wallet-keystore": ["@swapkit/wallet-keystore@7.0.1", "", { "dependencies": { "@swapkit/helpers": "6.10.0", "@swapkit/toolboxes": "7.1.0", "@swapkit/wallet-core": "5.1.10" }, "peerDependencies": { "@noble/hashes": "2.2.0", "@scure/bip39": "2.2.0" } }, "sha512-GeWpjZhiaPcp2Z0oIe52PWsf3HBc1+vAYkV+bBz1r5ROw+GREL4P9y5Z9bNUlgsBctvlOgUKYZSaSdbWsbaSJw=="],
 
     "@swapkit/wallet-mobile": ["@swapkit/wallet-mobile@workspace:packages/wallet-mobile"],
 
