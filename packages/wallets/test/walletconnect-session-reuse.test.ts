@@ -12,6 +12,7 @@ import {
   DEFAULT_TRON_METHODS,
   getPreferredSession,
   getSessionSigningSupport,
+  getSessionsCoveringChains,
   getSharedSignClient,
   type WalletconnectLifecycleClient,
 } from "../src/walletconnect";
@@ -294,6 +295,25 @@ describe("WalletConnect session reuse", () => {
 
     expect(getPreferredSession([earlier, expired, later])).toBe(later);
     expect(getPreferredSession([expired])).toBeUndefined();
+  });
+});
+
+describe("getSessionsCoveringChains", () => {
+  const session = makeSession({
+    expiry: now() + 60,
+    namespaces: {
+      cosmos: { accounts: ["cosmos:cosmoshub-4:cosmos1abc"], events: [], methods: ["cosmos_signAmino"] },
+      eip155: { accounts: ["eip155:1:0x123"], events: [], methods: ["eth_sendTransaction"] },
+    },
+    topic: "multi-namespace",
+  });
+
+  it("reuses a session that also holds namespaces outside the requested chains", () => {
+    expect(getSessionsCoveringChains([session], ["eip155:1"])).toEqual([session]);
+  });
+
+  it("skips a session missing an account for a requested chain", () => {
+    expect(getSessionsCoveringChains([session], ["eip155:1", "near:mainnet"])).toEqual([]);
   });
 });
 
