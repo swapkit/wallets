@@ -1,5 +1,18 @@
 # @swapkit-dev/wallet-hardware
 
+## 7.0.2
+
+### Patch Changes
+
+- [#294](https://github.com/swapkit/wallets/pull/294) [`5f52380`](https://github.com/swapkit/wallets/commit/5f523804b6ae80d8d625657e782af94c0e90f63c) Thanks [@github-actions](https://github.com/apps/github-actions)! - Update SwapKit SDK dependencies:
+
+  - [#582](https://github.com/swapkit/sdk/pull/582) Trezor integrations can set an app name and icon (via @swapkit/helpers@6.10.0)
+  - [#583](https://github.com/swapkit/sdk/pull/583) [Bot] Update Token List (via @swapkit/helpers@6.10.0)
+  - [#584](https://github.com/swapkit/sdk/pull/584) Accept the new post-quantum Zcash addresses (via @swapkit/toolboxes@7.1.0)
+  - [#585](https://github.com/swapkit/sdk/pull/585) Keep Zcash transfers working after the NU8 network upgrade (via @swapkit/toolboxes@7.1.0)
+
+- [#282](https://github.com/swapkit/wallets/pull/282) [`8bd0948`](https://github.com/swapkit/wallets/commit/8bd094835b9209fb28473c49c61780c99e856194) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Ledger Zcash signing accepts transactions built for the NU8 network upgrade.
+
 ## 7.0.1
 
 ### Patch Changes
