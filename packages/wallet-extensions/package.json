@@ -162,13 +162,24 @@
       "types": "./dist/types/vultisig/register.d.ts"
     }
   },
-  "files": ["dist/", "src/"],
+  "files": [
+    "dist/",
+    "src/"
+  ],
   "homepage": "https://github.com/swapkit/wallets",
   "license": "SEE LICENSE IN LICENSE",
   "name": "@swapkit/wallet-extensions",
-  "peerDependencies": { "near-api-js": "^7.5.3" },
-  "peerDependenciesMeta": { "near-api-js": { "optional": true } },
-  "publishConfig": { "access": "public" },
+  "peerDependencies": {
+    "near-api-js": "^7.5.3"
+  },
+  "peerDependenciesMeta": {
+    "near-api-js": {
+      "optional": true
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  },
   "repository": {
     "directory": "packages/wallet-extensions",
     "type": "git",
@@ -182,5 +193,5 @@
     "type-check:go": "tsgo"
   },
   "type": "module",
-  "version": "5.0.1"
+  "version": "5.0.2"
 }

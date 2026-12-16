@@ -1,5 +1,18 @@
 # @swapkit-dev/wallets
 
+## 7.1.0
+
+### Minor Changes
+
+- [#266](https://github.com/swapkit/wallets/pull/266) [`304bb46`](https://github.com/swapkit/wallets/commit/304bb4622b2c5c6c70928c307eb438bd621b350b) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - WalletConnect shows a new QR code instead of silently waiting on an old pairing; reconnecting with the same networks still reuses the existing session. Approvals and swaps signed in the wallet after reconnecting are no longer left waiting in the app, and the wallet sees the real page address instead of swapkit.dev. `connectWithPairingFallback` and `getPreferredPairingTopic` are removed, and `WalletconnectLifecycleClient` now requires `off`.
+- [#258](https://github.com/swapkit/wallets/pull/258) [`1f5152b`](https://github.com/swapkit/wallets/commit/1f5152bdd332838bec192bd154e4ffd7db43cf12) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - WalletConnect signs EIP-712 typed data on its EVM chains with `eth_signTypedData_v4`, so it can place and cancel NEAR limit orders there. A chain declares `typedData` only when the session granted that method, and the signature is refused unless it recovers to the connected address, so smart contract wallets such as Safe are not supported.
+- [#280](https://github.com/swapkit/wallets/pull/280) [`a80e586`](https://github.com/swapkit/wallets/commit/a80e5864195cccff59cb574361c8aaf4925a7c3c) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The keystore wallet at `@swapkit/wallets/keystore` is now the one published as `@swapkit/wallet-keystore`, so both always behave the same. It gains the option to connect a named NEAR account such as `alice.near`.
+- [#294](https://github.com/swapkit/wallets/pull/294) [`5f52380`](https://github.com/swapkit/wallets/commit/5f523804b6ae80d8d625657e782af94c0e90f63c) Thanks [@github-actions](https://github.com/apps/github-actions)! - Update SwapKit SDK dependencies:
+- [#299](https://github.com/swapkit/wallets/pull/299) [`6a3266b`](https://github.com/swapkit/wallets/commit/6a3266b1a4cf3e2537e79b38f03672c277a6e487) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Fix WalletConnect reconnection failing when the saved session also covers chains from other networks.
+- [#300](https://github.com/swapkit/wallets/pull/300) [`e181594`](https://github.com/swapkit/wallets/commit/e1815947c23dbf96d59f9019d114a8039111eda9) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - WalletConnect now proposes every chain as optional, so wallets approve the chains they support instead of rejecting the connection, and only those chains show up as connected. A saved session is reused when it can sign on any requested chain, instead of showing a new QR code on every reconnect. Connecting fails with `wallet_walletconnect_connection_not_established`, and the session is closed, when the wallet approves none of the requested chains.
+- [#295](https://github.com/swapkit/wallets/pull/295) [`6bfca31`](https://github.com/swapkit/wallets/commit/6bfca315855c3e81a807c6c425ac6594fdc61f2a) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Align the Aptos SDK version with the one required by SwapKit toolboxes. (via @swapkit/wallet-extensions@5.0.2)
+- [#282](https://github.com/swapkit/wallets/pull/282) [`8bd0948`](https://github.com/swapkit/wallets/commit/8bd094835b9209fb28473c49c61780c99e856194) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Ledger Zcash signing accepts transactions built for the NU8 network upgrade. (via @swapkit/wallet-hardware@7.0.2)
+
 ## 7.0.1
 
 ### Patch Changes
