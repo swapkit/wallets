@@ -32,6 +32,16 @@ bun run lint         # biome check --fix
 bun run playground:vite-lite:start   # browser playground
 ```
 
+## PR previews
+
+Every PR into `develop` gets a preview of the widget studio: a bot comment on
+the PR links it and says which commit it shows. Opening it needs a sign-in
+from the reviewers group. PRs from authors without write access build only
+after a writer comments `/gcbrun`. A closed PR's preview is removed within
+the hour. The build config is
+[`playgrounds/vite-lite/preview-build.yaml`](playgrounds/vite-lite/preview-build.yaml);
+how it runs is in swapkit/devops, `infrastructure/widget/previews`.
+
 ## Adding a wallet
 
 See [docs/adding-a-wallet.md](docs/adding-a-wallet.md) — covers the connector
