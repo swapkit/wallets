@@ -11,7 +11,15 @@ import { SignTransactionTask } from "@ledgerhq/device-signer-kit-zcash/internal/
 import type Transport from "@ledgerhq/hw-transport";
 import { hex } from "@scure/base";
 import type { UTXOType } from "@swapkit/toolboxes/utxo";
-import { utils, ZcashConsensusBranchId, ZcashTransaction, ZcashVersionGroupId } from "@swapkit/utxo-signer";
+import {
+  utils,
+  ZCASH_IRONWOOD_ACTIVATION_HEIGHT,
+  ZCASH_NU7_ACTIVATION_HEIGHT,
+  ZCASH_NU8_ACTIVATION_HEIGHT,
+  ZcashConsensusBranchId,
+  ZcashTransaction,
+  ZcashVersionGroupId,
+} from "@swapkit/utxo-signer";
 import { from, map, of } from "rxjs";
 
 const addressCalls: Array<{ options?: { checkOnDevice?: boolean }; path: string }> = [];
@@ -241,9 +249,10 @@ function emulatedZcashApp(trustedOutpoints: Uint8Array[]) {
 }
 
 const EXPIRY_HEIGHTS: Record<number, number> = {
-  [ZcashConsensusBranchId.IRONWOOD]: 3_428_200,
+  [ZcashConsensusBranchId.IRONWOOD]: ZCASH_IRONWOOD_ACTIVATION_HEIGHT + 100,
   [ZcashConsensusBranchId.NU6_2]: 3_364_701,
-  [ZcashConsensusBranchId.NU7]: 3_543_500,
+  [ZcashConsensusBranchId.NU7]: ZCASH_NU7_ACTIVATION_HEIGHT + 100,
+  [ZcashConsensusBranchId.NU8]: ZCASH_NU8_ACTIVATION_HEIGHT + 100,
 };
 
 function targetTransaction(consensusBranchId: number = ZcashConsensusBranchId.NU6_2) {
@@ -339,7 +348,7 @@ describe("Ledger Zcash Device Signer Kit client", () => {
     expect(signCalls).toHaveLength(1);
     expect(signCalls[0]).toMatchObject({
       associatedKeysets: ["44'/133'/4'/0/2", "44'/133'/4'/1/9"],
-      blockHeight: 3_428_143,
+      blockHeight: ZCASH_IRONWOOD_ACTIVATION_HEIGHT,
     });
   });
 
@@ -348,8 +357,24 @@ describe("Ledger Zcash Device Signer Kit client", () => {
 
     await client.signTransaction({ inputUtxos: [inputUtxo()], tx: targetTransaction(ZcashConsensusBranchId.NU7) });
 
-    expect(signCalls[0]).toMatchObject({ blockHeight: 3_543_405 });
-    expect((signCalls[0] as LegacyCreateTransactionArg).inputs.map((input) => input[4])).toEqual([3_543_405]);
+    expect(signCalls[0]).toMatchObject({ blockHeight: ZCASH_NU7_ACTIVATION_HEIGHT });
+    expect((signCalls[0] as LegacyCreateTransactionArg).inputs.map((input) => input[4])).toEqual([
+      ZCASH_NU7_ACTIVATION_HEIGHT,
+    ]);
+  });
+
+  it("uses the NU8 activation height for a transaction built under NU8", async () => {
+    const client = ZcashLedger({ dmkSession });
+
+    await client.signTransaction({ inputUtxos: [inputUtxo()], tx: targetTransaction(ZcashConsensusBranchId.NU8) });
+
+    expect(signCalls[0]).toMatchObject({
+      blockHeight: ZCASH_NU8_ACTIVATION_HEIGHT,
+      nu8ActivationHeight: ZCASH_NU8_ACTIVATION_HEIGHT,
+    });
+    expect((signCalls[0] as LegacyCreateTransactionArg).inputs.map((input) => input[4])).toEqual([
+      ZCASH_NU8_ACTIVATION_HEIGHT,
+    ]);
   });
 
   it("refuses a branch id the kit cannot map to an activation height", async () => {

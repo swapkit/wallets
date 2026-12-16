@@ -202,11 +202,11 @@
         "@cosmjs/crypto": "0.39.0",
         "@keepkey/keepkey-sdk": "~0.2.62",
         "@ledgerhq/context-module": "~2.8.0",
-        "@ledgerhq/device-management-kit": "~1.11.0",
+        "@ledgerhq/device-management-kit": "~1.14.0",
         "@ledgerhq/device-signer-kit-bitcoin": "~1.3.3",
         "@ledgerhq/device-signer-kit-cosmos": "~1.0.1",
         "@ledgerhq/device-signer-kit-ethereum": "~1.18.2",
-        "@ledgerhq/device-signer-kit-zcash": "~0.9.0",
+        "@ledgerhq/device-signer-kit-zcash": "~0.12.0",
         "@ledgerhq/device-transport-kit-web-hid": "~1.2.4",
         "@ledgerhq/hw-app-btc": "~10.22.1",
         "@ledgerhq/hw-app-cosmos": "~6.36.7",
@@ -242,11 +242,11 @@
         "@cosmjs/crypto": "0.39.0",
         "@keepkey/keepkey-sdk": "0.2.62",
         "@ledgerhq/context-module": "2.8.0",
-        "@ledgerhq/device-management-kit": "1.11.0",
+        "@ledgerhq/device-management-kit": "1.14.0",
         "@ledgerhq/device-signer-kit-bitcoin": "1.3.3",
         "@ledgerhq/device-signer-kit-cosmos": "1.0.1",
         "@ledgerhq/device-signer-kit-ethereum": "1.18.2",
-        "@ledgerhq/device-signer-kit-zcash": "0.9.0",
+        "@ledgerhq/device-signer-kit-zcash": "0.12.0",
         "@ledgerhq/device-transport-kit-web-hid": "1.2.4",
         "@ledgerhq/hw-app-btc": "10.22.1",
         "@ledgerhq/hw-app-cosmos": "6.36.7",
@@ -733,7 +733,7 @@
 
     "@ledgerhq/device-contacts-kit": ["@ledgerhq/device-contacts-kit@0.5.0", "", { "dependencies": { "@ledgerhq/signer-utils": "^1.3.0", "inversify": "7.5.1", "purify-ts": "2.1.0", "reflect-metadata": "0.2.2", "semver": "7.7.2", "xstate": "5.19.2" }, "peerDependencies": { "@ledgerhq/device-management-kit": "^1.9.1" } }, "sha512-i8K0NSKalvIfg1mwrrOFEK00a5tPPFOqQBIHuSeTUUXWGH8VdnNulmTmAjNsw64Q+vskUs0+cd9DswAbtHHv9A=="],
 
-    "@ledgerhq/device-management-kit": ["@ledgerhq/device-management-kit@1.11.0", "", { "dependencies": { "@noble/hashes": "^1.8.0", "@sentry/minimal": "6.19.7", "inversify": "7.5.1", "isomorphic-ws": "^5.0.0", "purify-ts": "2.1.0", "reflect-metadata": "0.2.2", "semver": "7.7.2", "uuid": "11.0.3", "ws": "^8.18.0", "xstate": "5.19.2" }, "peerDependencies": { "rxjs": "7.8.2" } }, "sha512-1KAC6tmtLZz+9X0KQY0lukzEAXgIDoMM3LP0pTRh9/Rab/NmZv5+74R9coL2mYTnDQTp8EfR41uJLJ5FylRCug=="],
+    "@ledgerhq/device-management-kit": ["@ledgerhq/device-management-kit@1.14.0", "", { "dependencies": { "@noble/hashes": "^1.8.0", "inversify": "7.5.1", "isomorphic-ws": "^5.0.0", "purify-ts": "2.1.0", "reflect-metadata": "0.2.2", "semver": "7.7.2", "uuid": "11.0.3", "ws": "^8.22.0", "xstate": "5.19.2" }, "peerDependencies": { "rxjs": "7.8.2" } }, "sha512-SGVRkVDEzQ9qOm+VW1RvkQMuaFk/AjzJ4muMjlLX3vrmWs7gBccfv5vEBvEpuN5INO9o9D9pJe+pHxEzDDR++A=="],
 
     "@ledgerhq/device-signer-kit-bitcoin": ["@ledgerhq/device-signer-kit-bitcoin@1.3.3", "", { "dependencies": { "@ledgerhq/signer-utils": "^1.3.0", "@types/crypto-js": "^4.2.0", "crypto-js": "^4.2.0", "inversify": "7.5.1", "purify-ts": "2.1.0", "reflect-metadata": "0.2.2", "xstate": "5.19.2" }, "peerDependencies": { "@ledgerhq/device-management-kit": "^1.7.1", "bitcoinjs-lib": "^6.1.6" } }, "sha512-jLdZsq3eQKli7zOYsP4NxETY40FzA3WlMP7aMWsrajOShVNJmj/p8RLoURA77zM8Fxhr88qMz8ziJm3XuzIjkA=="],
 
@@ -743,7 +743,7 @@
 
     "@ledgerhq/device-signer-kit-solana": ["@ledgerhq/device-signer-kit-solana@1.13.3", "", { "dependencies": { "@ledgerhq/context-module": "^2.6.0", "@ledgerhq/signer-utils": "^1.3.0", "@solana/transaction-messages": "^8.3.0", "@solana/web3.js": "^1.98.2", "bs58": "^6.0.0", "buffer": "^6.0.3", "inversify": "7.5.1", "purify-ts": "2.1.0", "reflect-metadata": "0.2.2", "semver": "7.7.2", "xstate": "5.19.2" }, "peerDependencies": { "@ledgerhq/device-management-kit": "^1.10.0" } }, "sha512-3njwO5/n2Pgtc/RCPpLFMraQDJUDlZqSuNfYLwwy9mQejOCx8AUlN/rVq6Z01dryRrQXXoyt/j5ec7KEHzeAWg=="],
 
-    "@ledgerhq/device-signer-kit-zcash": ["@ledgerhq/device-signer-kit-zcash@0.9.0", "", { "dependencies": { "@ledgerhq/signer-utils": "^1.3.0", "@noble/hashes": "^1.8.0", "inversify": "7.5.1", "purify-ts": "2.1.0", "reflect-metadata": "0.2.2", "xstate": "5.19.2" }, "peerDependencies": { "@ledgerhq/device-management-kit": "^1.11.0" } }, "sha512-BedRJ8oTGjt7wGCaYw/Vu6zQJP1WqcafZUA6eay2SIRDYuf3atxTVCK+2Z9/XVfKODj1aNRlhk2cBxUVBdfdJw=="],
+    "@ledgerhq/device-signer-kit-zcash": ["@ledgerhq/device-signer-kit-zcash@0.12.0", "", { "dependencies": { "@ledgerhq/signer-utils": "^1.3.1", "@noble/hashes": "^1.8.0", "inversify": "7.5.1", "purify-ts": "2.1.0", "reflect-metadata": "0.2.2", "xstate": "5.19.2" }, "peerDependencies": { "@ledgerhq/device-management-kit": "^1.14.0" } }, "sha512-ZfxqN5YGOnCNOnVZ/axc/okL7x7Tm0DMXRi07ZbvNXoPgwYdXps18dBMm55FYSZQrFrTRvzcgqKdrQAOITJLWg=="],
 
     "@ledgerhq/device-transport-kit-web-ble": ["@ledgerhq/device-transport-kit-web-ble@1.3.2", "", { "dependencies": { "@sentry/minimal": "6.19.7", "purify-ts": "2.1.0", "uuid": "11.0.3" }, "peerDependencies": { "@ledgerhq/device-management-kit": "^1.0.0", "rxjs": "7.8.2" } }, "sha512-qzp0Dxszd0gzV7mV0qHpUVWdg+a0RZEKEzQGfNFezAGQn653S31IgTiWj13wZrlX1ocWCZT3VBUGrVkKfZ5wAA=="],
 
@@ -3069,6 +3069,8 @@
 
     "@ledgerhq/device-management-kit/uuid": ["uuid@11.0.3", "", { "bin": { "uuid": "dist/esm/bin/uuid" } }, "sha512-d0z310fCWv5dJwnX1Y/MncBAqGMKEzlBb1AOf7z9K8ALnd0utBX/msg/fA0+sbyN1ihbMsLhrBlnl1ak7Wa0rg=="],
 
+    "@ledgerhq/device-management-kit/ws": ["ws@8.23.2", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g=="],
+
     "@ledgerhq/device-signer-kit-ethereum/ethers": ["ethers@6.14.1", "", { "dependencies": { "@adraffy/ens-normalize": "1.10.1", "@noble/curves": "1.2.0", "@noble/hashes": "1.3.2", "@types/node": "22.7.5", "aes-js": "4.0.0-beta.5", "tslib": "2.7.0", "ws": "8.17.1" } }, "sha512-JnFiPFi3sK2Z6y7jZ3qrafDMwiXmU+6cNZ0M+kPq+mTy9skqEzwqAdFW3nb/em2xjlIVXX6Lz8ID6i3LmS4+fQ=="],
 
     "@ledgerhq/device-signer-kit-ethereum/semver": ["semver@7.7.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-RF0Fw+rO5AMf9MAyaRXI4AV0Ulj5lMHqVxxdSgiVbixSCXoEmmX/jk0CuJw4+3SqroYO9VoUh+HcuJivvtJemA=="],
@@ -3076,6 +3078,8 @@
     "@ledgerhq/device-signer-kit-solana/bs58": ["bs58@6.0.0", "", { "dependencies": { "base-x": "^5.0.0" } }, "sha512-PD0wEnEYg6ijszw/u8s+iI3H17cTymlrwkKhDhPZq+Sokl3AU4htyBFTjAeNAlCCmg0f53g6ih3jATyCKftTfw=="],
 
     "@ledgerhq/device-signer-kit-solana/semver": ["semver@7.7.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-RF0Fw+rO5AMf9MAyaRXI4AV0Ulj5lMHqVxxdSgiVbixSCXoEmmX/jk0CuJw4+3SqroYO9VoUh+HcuJivvtJemA=="],
+
+    "@ledgerhq/device-signer-kit-zcash/@ledgerhq/signer-utils": ["@ledgerhq/signer-utils@1.3.1", "", { "dependencies": { "semver": "7.7.2" }, "peerDependencies": { "@ledgerhq/device-management-kit": "^1.14.0" } }, "sha512-38xTHAO8fzWi8GzGzEHx2Paj5y3WGYOaTKUDgHYkSmhv3CGjkOuHSEwTOPE/AyeIcquLs/BfW52zKZJFztnJJg=="],
 
     "@ledgerhq/device-signer-kit-zcash/@noble/hashes": ["@noble/hashes@1.8.0", "", {}, "sha512-jCs9ldd7NwzpgXDIf6P3+NrHh9/sD6CQdxHyjQI+h/6rDNo88ypBxxz45UDuZHz9r3tNz7N/VInSVoVdtXEI4A=="],
 
@@ -3890,6 +3894,8 @@
     "@ledgerhq/device-signer-kit-ethereum/ethers/@types/node": ["@types/node@22.7.5", "", { "dependencies": { "undici-types": "~6.19.2" } }, "sha512-jML7s2NAzMWc//QSJ1a3prpk78cOPchGvXJsC3C6R6PSMoooztvRVQEz89gmBTBY1SPMaqo5teB4uNHPdetShQ=="],
 
     "@ledgerhq/device-signer-kit-ethereum/ethers/ws": ["ws@8.17.1", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-6XQFvXTkbfUOZOKKILFG1PDK2NDQs4azKQl26T0YS5CxqWLgXajbPZ+h4gZekJyRqFU8pvnbAbbs/3TgRPy+GQ=="],
+
+    "@ledgerhq/device-signer-kit-zcash/@ledgerhq/signer-utils/semver": ["semver@7.7.2", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-RF0Fw+rO5AMf9MAyaRXI4AV0Ulj5lMHqVxxdSgiVbixSCXoEmmX/jk0CuJw4+3SqroYO9VoUh+HcuJivvtJemA=="],
 
     "@ledgerhq/hw-app-btc/@ledgerhq/hw-transport/@ledgerhq/devices": ["@ledgerhq/devices@8.14.2", "", { "dependencies": { "@ledgerhq/errors": "^6.34.1", "@ledgerhq/logs": "^6.17.0", "rxjs": "7.8.2", "semver": "7.7.3" } }, "sha512-T3pnfrsQEC/eJU0XHIqWI6qww+CL1k3NumR2XGWlMz8lVpoZ9HhcuGoCkMevp+8SWmymgyNIIFue3jlNA5KiMw=="],
 
