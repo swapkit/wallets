@@ -487,12 +487,7 @@ async function getWalletconnect(
   walletconnectOptions?: SignClientTypes.Options,
 ) {
   let modal: WalletConnectModal | undefined;
-  const chainIds = chains.map(chainToChainId).filter(Boolean);
-  const supportedChainIds = allSupportedChains.map(chainToChainId).filter(Boolean);
-  const { optionalNamespaces, requiredNamespaces } = getConnectionNamespaces({
-    requestedChains: chainIds,
-    supportedChains: supportedChainIds,
-  });
+  const optionalNamespaces = getConnectionNamespaces(allSupportedChains.map(chainToChainId).filter(Boolean));
 
   try {
     const metadata = walletconnectOptions?.metadata || getDefaultAppMetadata();
@@ -522,7 +517,7 @@ async function getWalletconnect(
       ...walletconnectOptions?.core,
     });
 
-    const { approval, uri } = await client.connect({ optionalNamespaces, requiredNamespaces });
+    const { approval, uri } = await client.connect({ optionalNamespaces });
     if (uri) modal.openModal({ uri });
 
     const session = await approval();
@@ -623,21 +618,9 @@ function extractAccountsFromSession(session: SessionTypes.Struct) {
   return accounts;
 }
 
-// A session already proposed every requested chain, so asking again would get the same answer from the wallet
+// The wallet already chose which chains to share, so proposing again would only show another QR code
 export function getSessionsCoveringChains(sessions: SessionTypes.Struct[], chains: Chain[]) {
-  return sessions.filter(
-    (session) =>
-      chains.every((chain) => getProposedChainIds(session).has(chainToChainId(chain))) &&
-      chains.some((chain) => getSessionSigningSupport(chain, session)),
-  );
-}
-
-function getProposedChainIds(session: SessionTypes.Struct) {
-  const proposals = [
-    ...Object.values(session.requiredNamespaces ?? {}),
-    ...Object.values(session.optionalNamespaces ?? {}),
-  ];
-  return new Set(proposals.flatMap((proposal) => proposal.chains ?? []));
+  return sessions.filter((session) => chains.some((chain) => getSessionSigningSupport(chain, session)));
 }
 
 export function getPreferredSession(sessions: SessionTypes.Struct[]) {

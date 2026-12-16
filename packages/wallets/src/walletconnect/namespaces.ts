@@ -64,7 +64,8 @@ export const getSupportedEventsByNamespace = (namespace: string): string[] => {
   }
 };
 
-export const getProposalNamespaces = (chains: string[]): ProposalTypes.OptionalNamespaces =>
+// Every chain is optional so the wallet approves the ones it supports instead of rejecting the whole proposal
+export const getConnectionNamespaces = (chains: string[]): ProposalTypes.OptionalNamespaces =>
   Object.fromEntries(
     getNamespacesFromChains(chains).map((namespace) => [
       namespace,
@@ -75,15 +76,3 @@ export const getProposalNamespaces = (chains: string[]): ProposalTypes.OptionalN
       },
     ]),
   );
-
-// Every chain is optional so the wallet approves the ones it supports instead of rejecting the whole proposal
-export const getConnectionNamespaces = ({
-  requestedChains,
-  supportedChains,
-}: {
-  requestedChains: string[];
-  supportedChains: string[];
-}) => ({
-  optionalNamespaces: getProposalNamespaces([...new Set([...requestedChains, ...supportedChains])]),
-  requiredNamespaces: {},
-});

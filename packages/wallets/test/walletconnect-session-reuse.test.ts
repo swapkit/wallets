@@ -6,6 +6,7 @@ import type { SessionTypes, SignClientTypes } from "@walletconnect/types";
 import {
   createWalletconnectConnection,
   DEFAULT_COSMOS_METHODS,
+  DEFAULT_EIP_155_EVENTS,
   DEFAULT_EIP155_METHODS,
   DEFAULT_NEAR_METHODS,
   DEFAULT_TRON_METHODS,
@@ -16,11 +17,7 @@ import {
   type WalletconnectLifecycleClient,
 } from "../src/walletconnect";
 import { chainToChainId } from "../src/walletconnect/helpers";
-import {
-  getConnectionNamespaces,
-  getSupportedEventsByNamespace,
-  getSupportedMethodsByNamespace,
-} from "../src/walletconnect/namespaces";
+import { getConnectionNamespaces } from "../src/walletconnect/namespaces";
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -41,20 +38,18 @@ const makeSession = ({
     },
   },
   pairingTopic,
-  proposedChains = [],
   topic,
 }: {
   expiry: number;
   namespaces?: SessionTypes.Namespaces;
   pairingTopic?: string;
-  proposedChains?: string[];
   topic: string;
 }): SessionTypes.Struct => ({
   acknowledged: true,
   controller: "controller",
   expiry,
   namespaces,
-  optionalNamespaces: { proposed: { chains: proposedChains, events: [], methods: [] } },
+  optionalNamespaces: {},
   pairingTopic: pairingTopic ?? `pairing-${topic}`,
   peer: { metadata, publicKey: "peer-public-key" },
   relay: { protocol: "irn" },
@@ -106,26 +101,17 @@ const makeLifecycleClient = (storedSessions: SessionTypes.Struct[]) => {
 };
 
 describe("WalletConnect namespaces", () => {
-  it("proposes every chain as optional so the wallet can approve only the ones it supports", () => {
-    expect(
-      getConnectionNamespaces({
-        requestedChains: ["eip155:1"],
-        supportedChains: ["eip155:1", "eip155:56", "near:mainnet"],
-      }),
-    ).toEqual({
-      optionalNamespaces: {
-        eip155: {
-          chains: ["eip155:1", "eip155:56"],
-          events: getSupportedEventsByNamespace("eip155"),
-          methods: getSupportedMethodsByNamespace("eip155"),
-        },
-        near: {
-          chains: ["near:mainnet"],
-          events: getSupportedEventsByNamespace("near"),
-          methods: getSupportedMethodsByNamespace("near"),
-        },
+  it("proposes every supported chain as optional with each namespace's methods and events", () => {
+    const namespaces = getConnectionNamespaces(["eip155:1", "eip155:56", "cosmos:cosmoshub-4", "tron:0x2b6653dc"]);
+
+    expect(namespaces).toEqual({
+      cosmos: { chains: ["cosmos:cosmoshub-4"], events: [], methods: Object.values(DEFAULT_COSMOS_METHODS) },
+      eip155: {
+        chains: ["eip155:1", "eip155:56"],
+        events: Object.values(DEFAULT_EIP_155_EVENTS),
+        methods: Object.values(DEFAULT_EIP155_METHODS),
       },
-      requiredNamespaces: {},
+      tron: { chains: ["tron:0x2b6653dc"], events: [], methods: Object.values(DEFAULT_TRON_METHODS) },
     });
   });
 });
@@ -277,40 +263,31 @@ describe("WalletConnect session reuse", () => {
 
 describe("getSessionsCoveringChains", () => {
   const ethereum = chainToChainId(Chain.Ethereum);
-  const near = chainToChainId(Chain.Near);
-  const sendTransaction = { events: [], methods: [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION] };
 
-  it("reuses a session whose proposal asked for every requested chain, even if the wallet declined some", () => {
+  it("reuses a session that signs on a requested chain, even if the wallet declined others", () => {
     const session = makeSession({
       expiry: now() + 60,
-      namespaces: { eip155: { accounts: [`${ethereum}:0x123`], ...sendTransaction } },
-      proposedChains: [ethereum, near],
-      topic: "declined-near",
+      namespaces: {
+        [ethereum]: {
+          accounts: [`${ethereum}:0x123`],
+          events: [],
+          methods: [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION],
+        },
+      },
+      topic: "chain-keyed-ethereum",
     });
 
     expect(getSessionsCoveringChains([session], [Chain.Ethereum, Chain.Near])).toEqual([session]);
   });
 
-  it("skips a session that never proposed one of the requested chains", () => {
-    const session = makeSession({
-      expiry: now() + 60,
-      namespaces: { eip155: { accounts: [`${ethereum}:0x123`], ...sendTransaction } },
-      proposedChains: [ethereum],
-      topic: "never-asked-near",
-    });
-
-    expect(getSessionsCoveringChains([session], [Chain.Ethereum, Chain.Near])).toEqual([]);
-  });
-
   it("skips a session that cannot sign on any requested chain", () => {
-    const session = makeSession({
+    const personalSignOnly = makeSession({
       expiry: now() + 60,
       namespaces: { eip155: { accounts: [`${ethereum}:0x123`], events: [], methods: ["personal_sign"] } },
-      proposedChains: [ethereum],
       topic: "personal-sign-only",
     });
 
-    expect(getSessionsCoveringChains([session], [Chain.Ethereum])).toEqual([]);
+    expect(getSessionsCoveringChains([personalSignOnly], [Chain.Ethereum, Chain.Near])).toEqual([]);
   });
 });
 

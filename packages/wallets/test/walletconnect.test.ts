@@ -125,7 +125,7 @@ describe("WalletConnect connect", () => {
       addChain: ({ address, chain }: { address: string; chain: Chain }) => added.push({ address, chain }),
     })([Chain.Ethereum, Chain.Avalanche, Chain.THORChain, Chain.Near]);
 
-    expect(connectCalls[0]?.requiredNamespaces).toEqual({});
+    expect(connectCalls[0]).not.toHaveProperty("requiredNamespaces");
     expect(added.sort((a, b) => a.chain.localeCompare(b.chain))).toEqual([
       { address: "0x1111111111111111111111111111111111111111", chain: Chain.Ethereum },
       { address: "thor1approved", chain: Chain.THORChain },
