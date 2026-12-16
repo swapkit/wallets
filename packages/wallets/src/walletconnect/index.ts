@@ -502,7 +502,8 @@ async function getWalletconnect(
     });
     Object.assign(client, { metadata });
 
-    const existingSession = getPreferredSession(client.find({ requiredNamespaces }));
+    // client.find() crashes when a stored session holds a namespace that is not in requiredNamespaces
+    const existingSession = getPreferredSession(getSessionsCoveringChains(client.session.getAll(), chainIds));
     if (existingSession) {
       return createWalletconnectConnection({ client, session: existingSession });
     }
@@ -614,6 +615,13 @@ function extractAccountsFromSession(session: SessionTypes.Struct) {
   }
 
   return accounts;
+}
+
+export function getSessionsCoveringChains(sessions: SessionTypes.Struct[], chainIds: string[]) {
+  return sessions.filter((session) => {
+    const accounts = Object.values(session.namespaces ?? {}).flatMap((namespace) => namespace?.accounts ?? []);
+    return chainIds.every((chainId) => accounts.some((account) => account.startsWith(`${chainId}:`)));
+  });
 }
 
 export function getPreferredSession(sessions: SessionTypes.Struct[]) {
