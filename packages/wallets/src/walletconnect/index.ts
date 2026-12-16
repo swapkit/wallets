@@ -18,7 +18,7 @@ import {
   DEFAULT_TRON_METHODS,
 } from "./constants";
 import { getEVMSigner } from "./evmSigner";
-import { chainToChainId, getAddressByChain } from "./helpers";
+import { chainToChainId, getAddressByChain, getApprovedChains } from "./helpers";
 import { getConnectionNamespaces } from "./namespaces";
 import type { ClientMetadata } from "./types";
 
@@ -105,9 +105,16 @@ export const walletconnectWallet = createWallet({
       );
 
       const { accounts } = walletconnect;
+      const approvedChains = getApprovedChains(filteredChains, accounts || []);
+
+      if (approvedChains.length === 0) {
+        throw new SwapKitError("wallet_walletconnect_connection_not_established", {
+          reason: "The wallet did not share an account for any of the requested chains",
+        });
+      }
 
       await Promise.all(
-        filteredChains.map(async (chain) => {
+        approvedChains.map(async (chain) => {
           const address = getAddressByChain(chain, accounts || []);
           const toolbox = await getToolbox({ address, chain, walletconnect });
 

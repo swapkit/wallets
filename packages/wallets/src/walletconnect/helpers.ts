@@ -30,6 +30,9 @@ export const getAddressByChain = (
   return address || "";
 };
 
+export const getApprovedChains = <T extends Parameters<typeof getAddressByChain>[0]>(chains: T[], accounts: string[]) =>
+  chains.filter((chain) => getAddressByChain(chain, accounts) !== "");
+
 export const chainToChainId = (chain: Chain) => {
   switch (chain) {
     case Chain.Avalanche:
