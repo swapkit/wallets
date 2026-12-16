@@ -141,6 +141,7 @@ export function NearAccountFlow({
           </label>
           <div className="sk-ui-relative">
             <Input
+              aria-describedby={issue ? `${nameId}-issue` : undefined}
               aria-invalid={issue !== null}
               autoCapitalize="none"
               autoComplete="off"
@@ -161,7 +162,7 @@ export function NearAccountFlow({
             </span>
           </div>
           {issue && (
-            <span className="sk-ui-text-error-foreground sk-ui-text-xs" role="alert">
+            <span className="sk-ui-text-error-foreground sk-ui-text-xs" id={`${nameId}-issue`} role="alert">
               {issue}
             </span>
           )}

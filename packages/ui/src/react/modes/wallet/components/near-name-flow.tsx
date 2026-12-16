@@ -61,7 +61,7 @@ export function NearNameFlow({
 
   const register = async () => {
     const sender = swapKit?.getAddress(Chain.Near);
-    if (!(swapKit && sender && label) || issue || isSigning) return;
+    if (!(swapKit && sender && label) || issue || isSigning || !hasEnoughBalance) return;
 
     const registeredName = `${label}.near`;
     setSubmittedName(registeredName);
