@@ -302,18 +302,32 @@ describe("getSessionsCoveringChains", () => {
   const session = makeSession({
     expiry: now() + 60,
     namespaces: {
-      cosmos: { accounts: ["cosmos:cosmoshub-4:cosmos1abc"], events: [], methods: ["cosmos_signAmino"] },
-      eip155: { accounts: ["eip155:1:0x123"], events: [], methods: ["eth_sendTransaction"] },
+      cosmos: {
+        accounts: ["cosmos:cosmoshub-4:cosmos1abc"],
+        events: [],
+        methods: [DEFAULT_COSMOS_METHODS.COSMOS_SIGN_AMINO, DEFAULT_COSMOS_METHODS.COSMOS_GET_ACCOUNTS],
+      },
+      eip155: { accounts: ["eip155:1:0x123"], events: [], methods: [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION] },
     },
     topic: "multi-namespace",
   });
 
   it("reuses a session that also holds namespaces outside the requested chains", () => {
-    expect(getSessionsCoveringChains([session], ["eip155:1"])).toEqual([session]);
+    expect(getSessionsCoveringChains([session], [Chain.Ethereum])).toEqual([session]);
   });
 
   it("skips a session missing an account for a requested chain", () => {
-    expect(getSessionsCoveringChains([session], ["eip155:1", "near:mainnet"])).toEqual([]);
+    expect(getSessionsCoveringChains([session], [Chain.Ethereum, Chain.Near])).toEqual([]);
+  });
+
+  it("skips a session that has the account but cannot send transactions", () => {
+    const personalSignOnly = makeSession({
+      expiry: now() + 60,
+      namespaces: { eip155: { accounts: ["eip155:1:0x123"], events: [], methods: ["personal_sign"] } },
+      topic: "personal-sign-only",
+    });
+
+    expect(getSessionsCoveringChains([personalSignOnly], [Chain.Ethereum])).toEqual([]);
   });
 });
 
