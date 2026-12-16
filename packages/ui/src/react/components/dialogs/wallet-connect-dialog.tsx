@@ -650,7 +650,7 @@ async function connectNonKeystoreWallet({
   wallet: WalletDescriptor;
   showExperimental: boolean;
   allowDerivationSelection: boolean;
-}): Promise<"connected" | "cancelled" | "idle"> {
+}): Promise<"connected" | "idle"> {
   const walletAppLink = getWalletAppLink(wallet.walletOption);
   if (walletAppLink) {
     openWalletApp(walletAppLink);
@@ -706,7 +706,7 @@ async function connectNonKeystoreWallet({
       <WalletDeriveAddressDialog chain={singleChain} wallet={wallet} />,
     );
 
-    if (!confirmed) return "cancelled";
+    if (!confirmed) return "idle";
 
     if (data) {
       await connectWallet(wallet.walletOption, chains, {
@@ -765,7 +765,6 @@ function WalletConnectButton({
           description: "Please try a different wallet.",
           toasterId: SWAPKIT_WIDGET_TOASTER_ID,
         });
-        modal.resolve({ confirmed: false });
         return;
       }
 
@@ -778,17 +777,17 @@ function WalletConnectButton({
         .with({ keystoreMethod: "create", walletOption: WalletOption.KEYSTORE }, async () => {
           const { WalletKeystoreCreateDialog } = await import("./wallet-keystore-create-dialog");
           const { confirmed } = await showModal(<WalletKeystoreCreateDialog selectedChains={finalChains} />);
-          modal.resolve(confirmed ? { confirmed: true, data: WalletOption.KEYSTORE } : { confirmed: false });
+          if (confirmed) modal.resolve({ confirmed: true, data: WalletOption.KEYSTORE });
         })
         .with({ keystoreMethod: "import", walletOption: WalletOption.KEYSTORE }, async () => {
           const { WalletKeystorePhraseDialog } = await import("./wallet-keystore-phrase-dialog");
           const { confirmed } = await showModal(<WalletKeystorePhraseDialog selectedChains={finalChains} />);
-          modal.resolve(confirmed ? { confirmed: true, data: WalletOption.KEYSTORE } : { confirmed: false });
+          if (confirmed) modal.resolve({ confirmed: true, data: WalletOption.KEYSTORE });
         })
         .with({ walletOption: WalletOption.KEYSTORE }, async () => {
           const { WalletKeystoreConnectDialog } = await import("./wallet-keystore-connect-dialog");
           const { confirmed } = await showModal(<WalletKeystoreConnectDialog selectedChains={finalChains} />);
-          modal.resolve(confirmed ? { confirmed: true, data: WalletOption.KEYSTORE } : { confirmed: false });
+          if (confirmed) modal.resolve({ confirmed: true, data: WalletOption.KEYSTORE });
         })
         .otherwise(async () => {
           const result = await connectNonKeystoreWallet({
@@ -802,11 +801,10 @@ function WalletConnectButton({
           });
 
           if (result === "connected") modal.resolve({ confirmed: true, data: wallet.walletOption });
-          if (result === "cancelled") modal.resolve({ confirmed: false });
         });
     } catch (error) {
+      // Keep the list open so a rejected or failed connection can be retried with another wallet
       toastWalletConnectError(error);
-      modal.resolve({ confirmed: false });
     } finally {
       setIsPressed(false);
     }
