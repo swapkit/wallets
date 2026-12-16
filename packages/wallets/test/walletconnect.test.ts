@@ -13,6 +13,7 @@ import {
 const connectCalls: Record<string, unknown>[] = [];
 const openedUris: string[] = [];
 let signClientInits = 0;
+let approvedNamespaces: Record<string, { accounts: string[]; events: string[]; methods: string[] }> | undefined;
 
 mock.module("@walletconnect/sign-client", () => ({
   SignClient: {
@@ -21,10 +22,21 @@ mock.module("@walletconnect/sign-client", () => ({
       const client = {
         connect: (params: Record<string, unknown>) => {
           connectCalls.push({ ...params, metadata: client.metadata });
-          return Promise.resolve({ approval: () => Promise.reject(new Error("Proposal expired")), uri: "wc:fresh" });
+          const approval = () =>
+            approvedNamespaces
+              ? Promise.resolve({
+                  expiry: Math.floor(Date.now() / 1000) + 60,
+                  namespaces: approvedNamespaces,
+                  topic: "t",
+                })
+              : Promise.reject(new Error("Proposal expired"));
+          return Promise.resolve({ approval, uri: "wc:fresh" });
         },
+        disconnect: () => Promise.resolve(),
         find: () => [],
         metadata,
+        off: () => {},
+        on: () => {},
       };
       return Promise.resolve(client);
     },
@@ -63,6 +75,7 @@ describe("WalletConnect connect", () => {
     connectCalls.length = 0;
     openedUris.length = 0;
     signClientInits = 0;
+    approvedNamespaces = undefined;
   });
 
   it("proposes over a fresh pairing and shows its QR code", async () => {
@@ -85,6 +98,15 @@ describe("WalletConnect connect", () => {
 
     expect(signClientInits).toBe(1);
     expect(connectCalls.map(({ metadata }) => metadata)).toEqual([appA, appB]);
+  });
+
+  it("fails when the wallet approves none of the requested chains", async () => {
+    SKConfig.set({ apiKeys: { walletConnectProjectId: "no-approved-chains-project" } });
+    approvedNamespaces = { near: { accounts: ["near:mainnet:alice.near"], events: [], methods: [] } };
+
+    await expect(connect()).rejects.toMatchObject({
+      info: { reason: "The wallet did not share an account for any of the requested chains" },
+    });
   });
 });
 
