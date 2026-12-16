@@ -33,10 +33,10 @@ mock.module("@walletconnect/sign-client", () => ({
           return Promise.resolve({ approval, uri: "wc:fresh" });
         },
         disconnect: () => Promise.resolve(),
-        find: () => [],
         metadata,
         off: () => {},
         on: () => {},
+        session: { getAll: () => [] },
       };
       return Promise.resolve(client);
     },
