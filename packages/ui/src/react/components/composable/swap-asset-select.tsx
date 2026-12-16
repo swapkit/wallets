@@ -1,7 +1,7 @@
 "use client";
 
 import { Chain } from "@swapkit/helpers";
-import { ChevronDownIcon, InfoIcon, ListFilterIcon, Loader2Icon, SearchIcon } from "lucide-react";
+import { ChevronDownIcon, ListFilterIcon, Loader2Icon, SearchIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createStore, type StoreApi, useStore } from "zustand";
 import { cn } from "../../../lib/utils";
@@ -171,13 +171,14 @@ export function SwapAssetSelectTokenDialog({
 
   // Split into held vs rest. `assets` from the hook is already sorted balance-first,
   // but the visual grouping requires explicit partitioning.
+  // Balances are never cut by the 100-row cap, which applies to the rest of the list.
   const { held, rest } = useMemo(() => {
-    const limited = assets?.slice(0, 100) ?? [];
-    const h: typeof limited = [];
-    const r: typeof limited = [];
-    for (const a of limited) {
+    const all = assets ?? [];
+    const h: typeof all = [];
+    const r: typeof all = [];
+    for (const a of all) {
       if ((a?.getValue?.("number") ?? 0) > 0) h.push(a);
-      else r.push(a);
+      else if (r.length < 100) r.push(a);
     }
     return { held: h, rest: r };
   }, [assets]);
@@ -303,18 +304,6 @@ export function SwapAssetSelectTokenDialog({
             </button>
           ))}
         </div>
-
-        {category === "rwa" && (
-          <div
-            className="sk-ui-flex sk-ui-gap-2 sk-ui-rounded-lg sk-ui-bg-bg-hover sk-ui-px-2.5 sk-ui-py-2 sk-ui-text-muted-foreground sk-ui-text-xs sk-ui-leading-4"
-            role="note">
-            <InfoIcon aria-hidden="true" className="sk-ui-mt-px sk-ui-size-3.5 sk-ui-shrink-0" />
-            <span>
-              Tokenized stocks and other real-world assets can't be swapped from some countries. If yours is one of
-              them, you'll see it when you ask for a quote.
-            </span>
-          </div>
-        )}
 
         {/* Scrollable grouped list. DialogContent is a fixed height on desktop (620px), so flex-1 here fills the remaining space. */}
         <div className="sk-ui--mx-6 sk-ui--mb-4 sk-ui-relative sk-ui-flex sk-ui-min-h-0 sk-ui-flex-1 sk-ui-flex-col sk-ui-overflow-auto sk-ui-px-6 sk-ui-pb-6">

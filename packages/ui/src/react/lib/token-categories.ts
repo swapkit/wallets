@@ -3,12 +3,10 @@ import { verifiedTokenKey } from "./verified-tokens";
 
 export const TOKEN_CATEGORY_TABS: { label: string; value: TokenCategory }[] = [
   { label: "All", value: "all" },
-  { label: "Crypto", value: "crypto" },
   { label: "Stablecoins", value: "stablecoin" },
   { label: "RWA", value: "rwa" },
 ];
 
-// Crypto is everything that is not a real-world asset, stablecoins included, as the tokens endpoint defines it.
 export function matchesTokenCategory({
   asset,
   category,
@@ -21,9 +19,7 @@ export function matchesTokenCategory({
   stablecoinKeys: ReadonlySet<string>;
 }) {
   if (category === "all") return true;
-  const key = verifiedTokenKey(asset.toString());
-  if (category === "crypto") return !rwaKeys.has(key);
-  return (category === "rwa" ? rwaKeys : stablecoinKeys).has(key);
+  return (category === "rwa" ? rwaKeys : stablecoinKeys).has(verifiedTokenKey(asset.toString()));
 }
 
 export function getCategoryGroupTitle(category: TokenCategory, chainName?: string) {
@@ -32,13 +28,6 @@ export function getCategoryGroupTitle(category: TokenCategory, chainName?: strin
 }
 
 export function getCategoryEmptyTitle(category: TokenCategory, query: string) {
-  const noun =
-    category === "stablecoin"
-      ? "stablecoins"
-      : category === "rwa"
-        ? "real-world assets"
-        : category === "crypto"
-          ? "crypto tokens"
-          : "tokens";
+  const noun = category === "stablecoin" ? "stablecoins" : category === "rwa" ? "real-world assets" : "tokens";
   return `No ${noun} match “${query}”`;
 }

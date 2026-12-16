@@ -13,11 +13,6 @@ const matches = (asset: AssetValue, category: Parameters<typeof matchesTokenCate
   matchesTokenCategory({ asset, category, rwaKeys, stablecoinKeys });
 
 describe("matchesTokenCategory", () => {
-  test("crypto keeps stablecoins and drops real-world assets", () => {
-    expect(matches(usdc, "crypto")).toBe(true);
-    expect(matches(stock, "crypto")).toBe(false);
-  });
-
   test("stablecoin and rwa only keep their own members", () => {
     expect(matches(usdc, "stablecoin")).toBe(true);
     expect(matches(stock, "stablecoin")).toBe(false);
