@@ -104,8 +104,11 @@ describe("WalletConnect connect", () => {
     SKConfig.set({ apiKeys: { walletConnectProjectId: "no-approved-chains-project" } });
     approvedNamespaces = { near: { accounts: ["near:mainnet:alice.near"], events: [], methods: [] } };
 
-    await expect(connect()).rejects.toMatchObject({
-      info: { reason: "The wallet did not share an account for any of the requested chains" },
+    const error = await connect().catch((error: unknown) => error);
+
+    expect(error).toBeInstanceOf(SwapKitError);
+    expect((error as SwapKitError).cause).toEqual({
+      reason: "The wallet did not share an account for any of the requested chains",
     });
   });
 });
