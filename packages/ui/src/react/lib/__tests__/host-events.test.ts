@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { ChainId } from "@swapkit/helpers";
+import { AssetValue, Chain, ChainId } from "@swapkit/helpers";
 import type { TransactionRecord, TransactionStatus } from "../../stores/transaction-history-store";
-import { getTransactionStatusChanges, toTxStatusDetail } from "../host-events";
+import type { BalanceDetails } from "../../types";
+import { getTransactionStatusChanges, toBalances, toTxStatusDetail } from "../host-events";
 
 const record = (
   hash: string,
@@ -68,5 +69,26 @@ describe("toTxStatusDetail", () => {
       status: "pending",
       type: "approval",
     });
+  });
+});
+
+describe("toBalances", () => {
+  test("sends token-unit amounts with the wallet address, in a stable order", () => {
+    const wallet = (chain: Chain, address: string) => ({ address, chain }) as BalanceDetails["wallet"];
+    const detail = (chain: Chain, identifier: string, amount: string, address: string): BalanceDetails => ({
+      balance: AssetValue.from({ asset: identifier, value: amount }),
+      chain,
+      identifier,
+      wallet: wallet(chain, address),
+    });
+    const balances = new Map<Chain, BalanceDetails[]>([
+      [Chain.Ethereum, [detail(Chain.Ethereum, "ETH.ETH", "1.5", "0xabc")]],
+      [Chain.Bitcoin, [detail(Chain.Bitcoin, "BTC.BTC", "0.00012345", "bc1q")]],
+    ]);
+
+    expect(toBalances(balances)).toEqual([
+      { address: "bc1q", amount: "0.00012345", chain: Chain.Bitcoin, identifier: "BTC.BTC" },
+      { address: "0xabc", amount: "1.5", chain: Chain.Ethereum, identifier: "ETH.ETH" },
+    ]);
   });
 });

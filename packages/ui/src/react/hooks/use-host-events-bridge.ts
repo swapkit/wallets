@@ -4,6 +4,7 @@ import {
   emitHostEvent,
   getTransactionStatusChanges,
   type SwapKitWidgetQuoteStatus,
+  toBalances,
   toTxStatusDetail,
   useHostElement,
 } from "../lib/host-events";
@@ -12,9 +13,12 @@ import { useSwapKit } from "../swapkit-context";
 
 export function useHostEventsBridge() {
   const host = useHostElement();
-  const { connectedWallets } = useSwapKit();
+  const { balancesByChain, connectedWallets } = useSwapKit();
   const chainsKey = [...connectedWallets.keys()].sort().join(",");
   const lastChainsKey = useRef("");
+  const balances = toBalances(balancesByChain);
+  const balancesKey = JSON.stringify(balances);
+  const lastBalancesKey = useRef("[]");
 
   useEffect(() => {
     if (!host || chainsKey === lastChainsKey.current) return;
@@ -22,6 +26,13 @@ export function useHostEventsBridge() {
     const chains = chainsKey ? (chainsKey.split(",") as Chain[]) : [];
     emitHostEvent(host, chains.length ? "sk:wallet-connected" : "sk:wallet-disconnected", { chains });
   }, [host, chainsKey]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: balancesKey tracks the balances content
+  useEffect(() => {
+    if (!host || balancesKey === lastBalancesKey.current) return;
+    lastBalancesKey.current = balancesKey;
+    emitHostEvent(host, "sk:balances", { balances });
+  }, [host, balancesKey]);
 
   useEffect(() => {
     if (!host) return;
