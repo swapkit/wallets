@@ -438,6 +438,46 @@ describe("filterAndSortAssets", () => {
     });
   });
 
+  describe("searching by name", () => {
+    test("in a swap-to list, a name match from the api only counts when the pair is routable", () => {
+      const tokenSearchAssets = resolveTokenSearchAssets([
+        {
+          decimals: 6,
+          identifier: "ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7",
+          name: "Tether USD",
+          ticker: "USDT",
+        },
+        { decimals: 18, identifier: SWAPTO_ONLY_IDENTIFIER, name: "Tether Lookalike", ticker: "UNI" },
+      ]);
+
+      const result = filterAndSortAssets({
+        assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
+        balanceLookup: new Map(),
+        options: { filterBySwapTo: true },
+        searchQuery: "tether",
+        selectedNetworks: [],
+        swapToAssets: [makeSwapToAsset("ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7")],
+        tokenSearchAssets,
+      });
+
+      expect(result.map((asset) => asset.toString())).toEqual(["ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7"]);
+    });
+
+    test("finds static tokens by the name the verified list gives them", () => {
+      const result = filterAndSortAssets({
+        assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
+        balanceLookup: new Map(),
+        options: { filterBySwapTo: false },
+        searchQuery: "tether",
+        selectedNetworks: [],
+        swapToAssets: [],
+        tokenNames: new Map([["eth.usdt-0xdac17f958d2ee523a2206206994597c13d831ec7", "Tether USD"]]),
+      });
+
+      expect(result.map((asset) => asset.toString())).toEqual(["ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7"]);
+    });
+  });
+
   describe("verified tokens", () => {
     const USDC = "ETH.USDC-0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
     const USDT = "ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7";

@@ -67,6 +67,7 @@ function applySearchAndBalance(
   assets: AssetValue[],
   searchQuery: string,
   balanceLookup: Map<string, AssetValue>,
+  tokenNames?: ReadonlyMap<string, string>,
 ): AssetValue[] {
   const results: AssetValue[] = [];
   const seenIdentifiers = new Set<string>();
@@ -79,7 +80,10 @@ function applySearchAndBalance(
 
     if (searchQuery.length >= 1) {
       const identifier = assetIdentifier.toLowerCase();
-      const matchesSearch = identifier.includes(searchQuery) || asset.symbol?.toLowerCase()?.includes(searchQuery);
+      const matchesSearch =
+        identifier.includes(searchQuery) ||
+        asset.symbol?.toLowerCase()?.includes(searchQuery) ||
+        tokenNames?.get(verifiedTokenKey(assetIdentifier))?.toLowerCase().includes(searchQuery);
 
       if (!matchesSearch) continue;
     }
@@ -125,6 +129,7 @@ export function filterAndSortAssets({
   searchQuery,
   selectedNetworks,
   swapToAssets,
+  tokenNames,
   tokenSearchAssets = [],
   verifiedTokens = new Set(),
 }: {
@@ -136,6 +141,7 @@ export function filterAndSortAssets({
   searchQuery: string;
   selectedNetworks: Chain[];
   swapToAssets: { identifier: string }[];
+  tokenNames?: ReadonlyMap<string, string>;
   tokenSearchAssets?: TokenSearchAsset[];
   verifiedTokens?: ReadonlySet<string>;
 }) {
@@ -151,21 +157,26 @@ export function filterAndSortAssets({
   });
 
   const localResults = sortAssets({
-    assets: applySearchAndBalance(assetsToFilter, lowerSearchQuery, balanceLookup),
+    assets: applySearchAndBalance(assetsToFilter, lowerSearchQuery, balanceLookup, tokenNames),
     searchQuery: lowerSearchQuery,
   });
 
-  if (options?.filterBySwapTo || tokenSearchAssets.length === 0) {
+  if (tokenSearchAssets.length === 0) {
     return sortVerifiedFirst(localResults, verifiedTokens, lowerSearchQuery);
   }
 
   const seenIdentifiers = new Set(localResults.map((asset) => asset.toString()));
   const selectedNetworkSet = new Set(selectedNetworks);
+  // With a swap-to list, search results only count when the pair is routable.
+  const swapToKeys = options?.filterBySwapTo
+    ? new Set(assetsToFilter.map((asset) => verifiedTokenKey(asset.toString())))
+    : undefined;
   const apiOnlyResults: AssetValue[] = [];
-  const matchingTokenSearchAssets =
-    selectedNetworks.length > 0
-      ? tokenSearchAssets.filter(({ asset }) => selectedNetworkSet.has(asset.chain))
-      : tokenSearchAssets;
+  const matchingTokenSearchAssets = tokenSearchAssets.filter(
+    ({ asset }) =>
+      (selectedNetworks.length === 0 || selectedNetworkSet.has(asset.chain)) &&
+      (!swapToKeys || swapToKeys.has(verifiedTokenKey(asset.toString()))),
+  );
 
   for (const asset of applyTokenSearchAndBalance(matchingTokenSearchAssets, lowerSearchQuery, balanceLookup)) {
     const identifier = asset.toString();
@@ -211,7 +222,6 @@ export function useFilteredSortedAssets(options?: {
   );
   const { assets: tokenSearchAssets, isSearching: isSearchingTokens } = useTokenSearch({
     category,
-    enabled: !swapToFilterActive,
     query: filters.searchQuery ?? "",
     selectedNetworks,
   });
@@ -276,6 +286,7 @@ export function useFilteredSortedAssets(options?: {
       searchQuery: debouncedSearchQuery,
       selectedNetworks: allowedNetworks,
       swapToAssets,
+      tokenNames,
       tokenSearchAssets,
       verifiedTokens,
     }).filter(
@@ -293,6 +304,7 @@ export function useFilteredSortedAssets(options?: {
     balancesByChain,
     swapToFilterActive,
     swapToAssets,
+    tokenNames,
     tokenSearchAssets,
     verifiedTokens,
     isChainAllowed,
