@@ -381,7 +381,7 @@ describe("loadSwapKit", () => {
     async (_, startAndReplaceClient) => {
       const { connecting, rebuilt } = await startAndReplaceClient();
 
-      await expect(connecting).rejects.toThrow("please connect again");
+      await expect(connecting).rejects.toThrow("Please connect again");
       await wait();
 
       expect(hook.swapKit).toBe(rebuilt);
@@ -416,7 +416,7 @@ describe("loadSwapKit", () => {
       await connectBitcoinKeystore();
 
       approval.release();
-      await expect(connecting).rejects.toThrow("please connect again");
+      await expect(connecting).rejects.toThrow("Please connect again");
       await wait();
 
       expect(hook.swapKit).toBe(rebuilt);
@@ -435,7 +435,7 @@ describe("loadSwapKit", () => {
       expect(useSwapKitStore.getState().isConnectingWallet).toBe(true);
 
       approval.release();
-      await expect(connecting).rejects.toThrow("please connect again");
+      await expect(connecting).rejects.toThrow("Please connect again");
       await wait();
       expect(useSwapKitStore.getState().isConnectingWallet).toBe(true);
 
@@ -457,7 +457,7 @@ describe("loadSwapKit", () => {
 
       await expect(
         connectWallet(WalletOption.EIP6963, [Chain.Ethereum], { eip6963Provider: extensionProvider() }),
-      ).rejects.toThrow("please connect again");
+      ).rejects.toThrow("Please connect again");
       await wait();
 
       expectBitcoinKeystoreConnected();
