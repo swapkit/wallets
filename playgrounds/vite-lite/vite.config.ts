@@ -33,7 +33,16 @@ export default defineConfig({
     // Aleo SDK's browser build — serve it as native ESM so WebAssembly loads.
     exclude: ["@provablehq/sdk"],
     // CJS dependencies of the excluded package still need pre-bundling to ESM.
-    include: ["@provablehq/sdk > core-js/proposals/json-parse-with-source.js"],
+    include: [
+      "@provablehq/sdk > core-js/proposals/json-parse-with-source.js",
+      // Lazily imported CJS deps of pre-bundled packages only get Vite's named-export interop when listed here.
+      "@swapkit/toolboxes > @stricahq/bip32ed25519",
+      "@swapkit/toolboxes > @stricahq/cbors",
+      "@swapkit/toolboxes > @stricahq/typhonjs",
+      "@swapkit/toolboxes > @ton/crypto",
+      "@swapkit/toolboxes > near-seed-phrase",
+      "@swapkit/wallets > @metamask/connect-multichain > @metamask/mobile-wallet-protocol-core",
+    ],
   },
 
   plugins: [
