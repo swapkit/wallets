@@ -42,13 +42,23 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
         );
       }
 
+      // A chain that fails to connect is left out so it does not take down the chains already approved
+      let firstFailure: unknown;
+      let failed = 0;
       for (const chain of filteredChains.filter((chain) => !isEvmChain(chain))) {
-        const walletMethods = getNonEvmWalletMethods(chain);
-        if (walletMethods) addChain({ ...(await walletMethods), chain, walletType });
-        else missing.push(chain);
+        try {
+          const walletMethods = getNonEvmWalletMethods(chain);
+          if (walletMethods) addChain({ ...(await walletMethods), chain, walletType });
+          else missing.push(chain);
+        } catch (error) {
+          firstFailure ??= error;
+          failed += 1;
+        }
       }
 
-      if (missing.length > 0 && missing.length === filteredChains.length) throw providersNotFoundError(missing);
+      const connected = filteredChains.length - missing.length - failed;
+      if (connected === 0 && firstFailure) throw firstFailure;
+      if (connected === 0 && missing.length > 0) throw providersNotFoundError(missing);
 
       return true;
     },

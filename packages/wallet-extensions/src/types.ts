@@ -27,7 +27,8 @@ export type TonConnectBridge = {
     protocolVersion: number,
     request: { manifestUrl: string; items: { name: string }[] },
   ) => Promise<TonConnectEvent>;
-  restoreConnection: () => Promise<TonConnectEvent>;
+  // Trust Wallet's mobile app browser injects a bridge without it
+  restoreConnection?: () => Promise<TonConnectEvent>;
   send: (request: {
     id: string;
     method: string;
