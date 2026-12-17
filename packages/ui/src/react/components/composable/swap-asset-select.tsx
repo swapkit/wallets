@@ -265,7 +265,7 @@ export function SwapAssetSelectTokenDialog({
               <button
                 aria-pressed={isOn}
                 className={cn(
-                  "sk-ui-inline-flex sk-ui-items-center sk-ui-gap-1.5 sk-ui-rounded-full sk-ui-border sk-ui-px-2.5 sk-ui-py-1 sk-ui-text-xs sk-ui-font-medium sk-ui-leading-none sk-ui-transition-colors",
+                  "sk-ui-inline-flex sk-ui-items-center sk-ui-gap-1.5 sk-ui-rounded-full sk-ui-border sk-ui-px-2.5 sk-ui-py-1.5 sk-ui-font-medium sk-ui-text-[13px] sk-ui-leading-none sk-ui-transition-colors",
                   isOn
                     ? "sk-ui-border-accent/40 sk-ui-bg-bg-active sk-ui-text-foreground"
                     : "sk-ui-border-border sk-ui-bg-transparent sk-ui-text-muted-foreground hover:sk-ui-bg-bg-hover hover:sk-ui-text-foreground",
@@ -277,7 +277,7 @@ export function SwapAssetSelectTokenDialog({
                   );
                 }}
                 type="button">
-                <ChainIcon chain={chain} className="sk-ui-block sk-ui-size-3 sk-ui-shrink-0" />
+                <ChainIcon chain={chain} className="sk-ui-block sk-ui-size-4 sk-ui-shrink-0 sk-ui-rounded-full" />
                 {getChainName(chain)}
               </button>
             );
