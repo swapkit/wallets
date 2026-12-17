@@ -16,8 +16,6 @@ export function useHostEventsBridge() {
   const { balancesByChain, connectedWallets } = useSwapKit();
   const chainsKey = [...connectedWallets.keys()].sort().join(",");
   const lastChainsKey = useRef("");
-  const balances = toBalances(balancesByChain);
-  const balancesKey = JSON.stringify(balances);
   const lastBalancesKey = useRef("[]");
 
   useEffect(() => {
@@ -27,12 +25,14 @@ export function useHostEventsBridge() {
     emitHostEvent(host, chains.length ? "sk:wallet-connected" : "sk:wallet-disconnected", { chains });
   }, [host, chainsKey]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: balancesKey tracks the balances content
   useEffect(() => {
-    if (!host || balancesKey === lastBalancesKey.current) return;
+    if (!host) return;
+    const balances = toBalances(balancesByChain);
+    const balancesKey = JSON.stringify(balances);
+    if (balancesKey === lastBalancesKey.current) return;
     lastBalancesKey.current = balancesKey;
     emitHostEvent(host, "sk:balances", { balances });
-  }, [host, balancesKey]);
+  }, [host, balancesByChain]);
 
   useEffect(() => {
     if (!host) return;
