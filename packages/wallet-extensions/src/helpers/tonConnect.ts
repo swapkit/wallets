@@ -17,7 +17,7 @@ type TonConnectWalletParams = {
 
 // TON Connect needs the integrator's manifest, so without one TON is not offered even when the wallet injects a bridge
 export function canConnectTon(bridge: TonConnectBridge | undefined): bridge is TonConnectBridge {
-  return typeof bridge?.connect === "function" && !!SKConfig.get("integrations").tonConnect?.manifestUrl;
+  return !!bridge && !!SKConfig.get("integrations").tonConnect?.manifestUrl;
 }
 
 export async function getTonConnectWallet({
