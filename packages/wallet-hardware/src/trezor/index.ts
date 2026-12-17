@@ -53,43 +53,28 @@ type TrezorExtendedPublicKeyInfo = {
 const TREZOR_CORE_MODES = new Set<TrezorCoreMode>(["auto", "suite-desktop", "suite-web"]);
 const DEFAULT_TREZOR_CORE_MODE: TrezorCoreMode = "auto";
 // Chains whose Trezor coin is known, so Suite can ask for every permission in its first prompt
-const TREZOR_PERMISSION_COINS: Partial<Record<Chain, CoinSymbol>> = {
-  [Chain.Arbitrum]: "arb",
-  [Chain.Avalanche]: "avax",
-  [Chain.Base]: "base",
-  [Chain.BinanceSmartChain]: "bsc",
-  [Chain.Bitcoin]: "btc",
-  [Chain.BitcoinCash]: "bch",
-  [Chain.Cardano]: "ada",
-  [Chain.Dogecoin]: "doge",
-  [Chain.Ethereum]: "eth",
-  [Chain.Hyperevm]: "hype",
-  [Chain.Litecoin]: "ltc",
-  [Chain.Optimism]: "op",
-  [Chain.Polygon]: "pol",
-  [Chain.Ripple]: "xrp",
-  [Chain.Robinhood]: "rhc",
-  [Chain.Solana]: "sol",
-  [Chain.Stellar]: "xlm",
-  [Chain.Tron]: "trx",
-  [Chain.Zcash]: "zec",
-};
-const TREZOR_XPUB_COINS = new Set<CoinSymbol>(["ada", "bch", "btc", "doge", "ltc", "zec"]);
-const TREZOR_MESSAGE_COINS = new Set<CoinSymbol>([
-  "arb",
-  "avax",
-  "base",
-  "bch",
-  "bsc",
-  "btc",
-  "doge",
-  "eth",
-  "hype",
-  "ltc",
-  "op",
-  "pol",
-  "rhc",
-]);
+const TREZOR_PERMISSIONS: Partial<Record<Chain, { coin: CoinSymbol; permissions: PermissionRequest["permission"][] }>> =
+  {
+    [Chain.Arbitrum]: { coin: "arb", permissions: ["sign", "read_address", "sign_message"] },
+    [Chain.Avalanche]: { coin: "avax", permissions: ["sign", "read_address", "sign_message"] },
+    [Chain.Base]: { coin: "base", permissions: ["sign", "read_address", "sign_message"] },
+    [Chain.BinanceSmartChain]: { coin: "bsc", permissions: ["sign", "read_address", "sign_message"] },
+    [Chain.Bitcoin]: { coin: "btc", permissions: ["sign", "read_address", "read_xpub", "sign_message"] },
+    [Chain.BitcoinCash]: { coin: "bch", permissions: ["sign", "read_address", "read_xpub", "sign_message"] },
+    [Chain.Cardano]: { coin: "ada", permissions: ["sign", "read_xpub"] },
+    [Chain.Dogecoin]: { coin: "doge", permissions: ["sign", "read_address", "read_xpub", "sign_message"] },
+    [Chain.Ethereum]: { coin: "eth", permissions: ["sign", "read_address", "sign_message"] },
+    [Chain.Hyperevm]: { coin: "hype", permissions: ["sign", "read_address", "sign_message"] },
+    [Chain.Litecoin]: { coin: "ltc", permissions: ["sign", "read_address", "read_xpub", "sign_message"] },
+    [Chain.Optimism]: { coin: "op", permissions: ["sign", "read_address", "sign_message"] },
+    [Chain.Polygon]: { coin: "pol", permissions: ["sign", "read_address", "sign_message"] },
+    [Chain.Ripple]: { coin: "xrp", permissions: ["sign", "read_address"] },
+    [Chain.Robinhood]: { coin: "rhc", permissions: ["sign", "read_address", "sign_message"] },
+    [Chain.Solana]: { coin: "sol", permissions: ["sign", "read_address"] },
+    [Chain.Stellar]: { coin: "xlm", permissions: ["sign", "read_address"] },
+    [Chain.Tron]: { coin: "trx", permissions: ["sign", "read_address"] },
+    [Chain.Zcash]: { coin: "zec", permissions: ["sign", "read_address", "read_xpub"] },
+  };
 const DEFAULT_TREZOR_MANIFEST = { appName: "SwapKit", appUrl: "https://swapkit.dev", email: "support@swapkit.dev" };
 const BITCOIN_CASH_SIGHASH_ALL = 0x41;
 const trezorXpubCache = new Map<string, TrezorExtendedPublicKeyInfo>();
@@ -134,19 +119,12 @@ function getDefaultTrezorAppUrl() {
     : DEFAULT_TREZOR_MANIFEST.appUrl;
 }
 
-function getTrezorRequestedPermissions(chain?: Chain): PermissionRequest[] | undefined {
-  const coin = chain && TREZOR_PERMISSION_COINS[chain];
-  if (!coin) return undefined;
-
-  const permissions: PermissionRequest["permission"][] = ["sign"];
-  if (coin !== "ada") permissions.push("read_address");
-  if (TREZOR_XPUB_COINS.has(coin)) permissions.push("read_xpub");
-  if (TREZOR_MESSAGE_COINS.has(coin)) permissions.push("sign_message");
-
-  return permissions.map((permission) => ({ coin, permission }));
+function getTrezorRequestedPermissions(chain: Chain): PermissionRequest[] | undefined {
+  const entry = TREZOR_PERMISSIONS[chain];
+  return entry?.permissions.map((permission) => ({ coin: entry.coin, permission }));
 }
 
-async function initTrezorConnect(chain?: Chain) {
+async function initTrezorConnect(chain: Chain) {
   const TrezorConnect = (await import("@trezor/connect-web")).default;
 
   const trezorConfig = SKConfig.get("integrations").trezor as Record<string, unknown> | undefined;
@@ -766,7 +744,7 @@ async function getTrezorWallet<T extends Chain>({
         if (!result.success) {
           throw new SwapKitError({
             errorKey: "wallet_trezor_failed_to_get_address",
-            info: { chain, error: result.error.message || "Unknown error" },
+            info: { chain, code: result.error.code, error: result.error.message },
           });
         }
 
@@ -940,7 +918,7 @@ async function getTrezorWallet<T extends Chain>({
         if (!result.success) {
           throw new SwapKitError({
             errorKey: "wallet_trezor_failed_to_get_address",
-            info: { chain, error: result.error.message || "Unknown error" },
+            info: { chain, code: result.error.code, error: result.error.message },
           });
         }
 
@@ -962,7 +940,7 @@ async function getTrezorWallet<T extends Chain>({
             if (!result.success) {
               throw new SwapKitError({
                 errorKey: "toolbox_utxo_message_signing_failed",
-                info: { chain, error: result.error.message || "Unknown error" },
+                info: { chain, code: result.error.code, error: result.error.message },
               });
             }
 
@@ -1020,7 +998,7 @@ async function getTrezorWallet<T extends Chain>({
 
         throw new SwapKitError({
           errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain, code: result.error.code ?? "unknown", error: result.error.message ?? "unknown" },
+          info: { chain, code: result.error.code, error: result.error.message },
         });
       };
 
@@ -1127,7 +1105,7 @@ async function getTrezorWallet<T extends Chain>({
         if (!result.success) {
           throw new SwapKitError({
             errorKey: "wallet_trezor_failed_to_sign_transaction",
-            info: { chain, code: result.error.code ?? "unknown", error: result.error.message ?? "unknown" },
+            info: { chain, code: result.error.code, error: result.error.message },
           });
         }
 
@@ -1202,7 +1180,7 @@ async function getTrezorWallet<T extends Chain>({
 
         throw new SwapKitError({
           errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain, code: result.error.code ?? "unknown", error: result.error.message ?? "unknown" },
+          info: { chain, code: result.error.code, error: result.error.message },
         });
       };
 
@@ -1260,7 +1238,7 @@ async function getTrezorWallet<T extends Chain>({
 
         throw new SwapKitError({
           errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain, error: result.error.message },
+          info: { chain, code: result.error.code, error: result.error.message },
         });
       };
 
@@ -1374,7 +1352,7 @@ async function getTrezorWallet<T extends Chain>({
         if (!result.success) {
           throw new SwapKitError({
             errorKey: "wallet_trezor_failed_to_get_public_key",
-            info: { chain, error: result.error.message || "Unknown error" },
+            info: { chain, code: result.error.code, error: result.error.message },
           });
         }
 
@@ -1558,7 +1536,7 @@ export async function getTrezorExtendedPublicKey(
   if (!result.success) {
     throw new SwapKitError({
       errorKey: "wallet_trezor_failed_to_get_public_key",
-      info: { chain, error: result.error.message || "Unknown error" },
+      info: { chain, code: result.error.code, error: result.error.message },
     });
   }
 
