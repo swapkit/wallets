@@ -16,7 +16,7 @@ async function fetchCategoryTokens(category: "rwa" | "stablecoin"): Promise<Cate
 function useCategoryTokens(category: "rwa" | "stablecoin") {
   const apiConfig = useApiConfig();
 
-  const { data } = useSwapKitQuery({
+  const { data, isLoading } = useSwapKitQuery({
     enabled: apiConfig.hasAuth && apiConfig.settled,
     meta: { category: "api", extra: { category }, tags: { endpoint: "categoryTokens" } },
     queryFn: () => fetchCategoryTokens(category),
@@ -24,7 +24,7 @@ function useCategoryTokens(category: "rwa" | "stablecoin") {
     staleTime: 60 * 60 * 1000,
   });
 
-  return data ?? NO_CATEGORY_TOKENS;
+  return { ...(data ?? NO_CATEGORY_TOKENS), isLoading };
 }
 
 // Both lists are small (hundreds of tokens), so they are fetched up front: the RWA tag and the Crypto tab need the RWA set.

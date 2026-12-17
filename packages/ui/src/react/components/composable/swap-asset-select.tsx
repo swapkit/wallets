@@ -9,7 +9,9 @@ import { useFilteredSortedAssets } from "../../hooks/use-filtered-sorted-assets"
 import { useMediaQuery } from "../../hooks/use-media-query";
 import { showModal, useModal } from "../../hooks/use-modal";
 import { useSwapTo } from "../../hooks/use-swap-to";
+import { useTokenCategories } from "../../hooks/use-token-categories";
 import { useTokenPrices } from "../../hooks/use-token-prices";
+import { useVerifiedTokens } from "../../hooks/use-verified-tokens";
 import { getChainName } from "../../lib/chain-catalog";
 import { getCategoryEmptyTitle, getCategoryGroupTitle, TOKEN_CATEGORY_TABS } from "../../lib/token-categories";
 import { getTokenName, isVerifiedAsset, verifiedTokenKey } from "../../lib/verified-tokens";
@@ -75,6 +77,9 @@ export const SwapAssetSelect = memo(function SwapAssetSelect({
   assetFilter?: AssetPickerFilter;
 }) {
   const [assetFilterStore] = useState(() => createStore<AssetPickerFilter | undefined>(() => assetFilter));
+  // Warm the token metadata so the dialog opens with its final order.
+  useVerifiedTokens();
+  useTokenCategories();
 
   useEffect(() => {
     assetFilterStore.setState(assetFilter, true);
@@ -120,7 +125,8 @@ export function SwapAssetSelectTokenDialog({
   const {
     assets,
     filters,
-    isLoadingSwapTo,
+    isLoadingSwapTo: isLoadingSwapToPairs,
+    isLoadingTokenData,
     isSearchingTokens,
     rwaTokens,
     setFilters,
@@ -128,6 +134,7 @@ export function SwapAssetSelectTokenDialog({
     tokenNames,
     verifiedTokens,
   } = usePickerAssets({ assetFilter, isOutputSelect, sellAsset });
+  const isLoadingSwapTo = isLoadingSwapToPairs || isLoadingTokenData;
   const { pricesByTokenId } = useTokenPrices();
   const { effectiveChains, isChainAllowed } = useWalletsConfig();
   const filterChains = assetFilter?.chains;
@@ -310,7 +317,9 @@ export function SwapAssetSelectTokenDialog({
           {isLoadingSwapTo && (
             <div className="sk-ui-flex sk-ui-flex-1 sk-ui-items-center sk-ui-justify-center sk-ui-gap-2 sk-ui-py-10 sk-ui-text-muted-foreground">
               <Loader2Icon className="sk-ui-size-4 sk-ui-animate-spin" />
-              <span className="sk-ui-text-sm">Finding available pairs…</span>
+              <span className="sk-ui-text-sm">
+                {isLoadingSwapToPairs ? "Finding available pairs…" : "Loading tokens…"}
+              </span>
             </div>
           )}
 

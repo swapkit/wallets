@@ -225,9 +225,15 @@ export function useFilteredSortedAssets(options?: {
     query: filters.searchQuery ?? "",
     selectedNetworks,
   });
-  const { names: verifiedTokenNames, verified: verifiedTokenList } = useVerifiedTokens();
+  const {
+    isLoading: isLoadingVerifiedTokens,
+    names: verifiedTokenNames,
+    verified: verifiedTokenList,
+  } = useVerifiedTokens();
   const { rwa: rwaTokens, stablecoin: stablecoinTokens } = useTokenCategories();
   const categoryTokens = category === "rwa" ? rwaTokens : category === "stablecoin" ? stablecoinTokens : undefined;
+  // Showing the list before these arrive makes it reorder under the user's eyes.
+  const isLoadingTokenData = isLoadingVerifiedTokens || rwaTokens.isLoading || Boolean(categoryTokens?.isLoading);
   const categoryApiAssets = useMemo(
     () => [...rwaTokens.assets, ...stablecoinTokens.assets],
     [rwaTokens.assets, stablecoinTokens.assets],
@@ -322,6 +328,7 @@ export function useFilteredSortedAssets(options?: {
     () => ({
       assets: filteredAssets,
       filters,
+      isLoadingTokenData,
       isSearchingTokens,
       rwaTokens: rwaTokens.keys,
       setFilters,
@@ -329,7 +336,16 @@ export function useFilteredSortedAssets(options?: {
       tokenNames,
       verifiedTokens,
     }),
-    [filters, filteredAssets, isSearchingTokens, rwaTokens.keys, tokenLogoUrls, tokenNames, verifiedTokens],
+    [
+      filters,
+      filteredAssets,
+      isLoadingTokenData,
+      isSearchingTokens,
+      rwaTokens.keys,
+      tokenLogoUrls,
+      tokenNames,
+      verifiedTokens,
+    ],
   );
 }
 

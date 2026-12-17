@@ -14,7 +14,7 @@ async function fetchVerifiedTokens(): Promise<VerifiedTokens> {
 export function useVerifiedTokens() {
   const apiConfig = useApiConfig();
 
-  const { data } = useSwapKitQuery({
+  const { data, isLoading } = useSwapKitQuery({
     enabled: apiConfig.hasAuth && apiConfig.settled,
     meta: { category: "api", tags: { endpoint: "verifiedTokens" } },
     queryFn: fetchVerifiedTokens,
@@ -22,5 +22,5 @@ export function useVerifiedTokens() {
     staleTime: 60 * 60 * 1000,
   });
 
-  return data ?? NO_VERIFIED_TOKENS;
+  return { ...(data ?? NO_VERIFIED_TOKENS), isLoading };
 }
