@@ -1,5 +1,6 @@
 import { Chain } from "@swapkit/helpers";
-import { isNamedNearAccount, NearAccountFlow } from "../components/near-account-flow";
+import { NearAccountFlow } from "../components/near-account-flow";
+import { isNamedNearAccount } from "../lib/near-name";
 import type { MoreAction } from "./types";
 
 export const nearAccountAction: MoreAction = {

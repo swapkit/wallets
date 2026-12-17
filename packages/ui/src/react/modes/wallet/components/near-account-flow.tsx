@@ -3,20 +3,16 @@
 import { Chain } from "@swapkit/helpers";
 import { Check } from "lucide-react";
 import { useId, useState } from "react";
-import { cn } from "../../../../lib/utils";
 import { Button } from "../../../components/ui/button";
 import { Input } from "../../../components/ui/input";
 import { connectErrorMessage } from "../../../lib/keystore-connect-error";
 import { useSwapKit } from "../../../swapkit-context";
-import { getNearAccountSwitchError, getNearNameIssue, normalizeNearName } from "../lib/near-name";
+import { getNearAccountSwitchError, getNearNameIssue, isNamedNearAccount, normalizeNearName } from "../lib/near-name";
 import { FormNotice, StatusMessage } from "./drawer-feedback";
 import { DrawerScreen } from "./drawer-layout";
+import { NearNameInput } from "./near-name-input";
 
 const LABEL = "sk-ui-text-muted-foreground sk-ui-text-xs sk-ui-leading-4";
-
-export function isNamedNearAccount(address?: string) {
-  return !!address?.endsWith(".near");
-}
 
 export function NearAccountFlow({
   initialName = "",
@@ -139,33 +135,16 @@ export function NearAccountFlow({
           <label className={LABEL} htmlFor={nameId}>
             Name
           </label>
-          <div className="sk-ui-relative">
-            <Input
-              aria-describedby={issue ? `${nameId}-issue` : undefined}
-              aria-invalid={issue !== null}
-              autoCapitalize="none"
-              autoComplete="off"
-              autoFocus={!initialName}
-              className={cn("sk-ui-h-11 sk-ui-pr-14 sk-ui-font-mono", issue && "sk-ui-border-error-foreground")}
-              id={nameId}
-              onChange={(event) => {
-                setInput(event.target.value.toLowerCase());
-                setError(null);
-              }}
-              placeholder="name"
-              spellCheck={false}
-              value={input}
-              variant="filled"
-            />
-            <span className="sk-ui-pointer-events-none sk-ui-absolute sk-ui-inset-y-0 sk-ui-right-3 sk-ui-flex sk-ui-items-center sk-ui-font-mono sk-ui-text-muted-foreground sk-ui-text-sm">
-              .near
-            </span>
-          </div>
-          {issue && (
-            <span className="sk-ui-text-error-foreground sk-ui-text-xs" id={`${nameId}-issue`} role="alert">
-              {issue}
-            </span>
-          )}
+          <NearNameInput
+            autoFocus={!initialName}
+            id={nameId}
+            issue={issue}
+            onChange={(value) => {
+              setInput(value);
+              setError(null);
+            }}
+            value={input}
+          />
         </div>
 
         <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-1.5">

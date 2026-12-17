@@ -21,6 +21,14 @@ export function getNearNameRequiredBalance() {
   return AssetValue.from({ chain: Chain.Near, value: NEAR_NAME_REQUIRED_BALANCE });
 }
 
+export function getNearNameInsufficientMessage() {
+  return `You need about ${NEAR_NAME_REQUIRED_BALANCE} NEAR available. NEAR holds the maximum network fee upfront and refunds what isn’t used.`;
+}
+
+export function isNamedNearAccount(address?: string) {
+  return !!address?.endsWith(".near");
+}
+
 export function normalizeNearName(input: string) {
   return input
     .trim()
@@ -89,10 +97,7 @@ export function getNearNameFailure(error: unknown, accountId: string): NearNameF
   }
 
   if (errorKey?.includes("insufficient") || INSUFFICIENT_PATTERN.test(getErrorMessage(error))) {
-    return {
-      kind: "form",
-      message: `You need about ${NEAR_NAME_REQUIRED_BALANCE} NEAR available. NEAR holds the maximum network fee upfront and refunds what isn’t used.`,
-    };
+    return { kind: "form", message: getNearNameInsufficientMessage() };
   }
 
   return { kind: "failed", text: getErrorMessage(error), title: "Name not registered" };

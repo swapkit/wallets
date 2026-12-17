@@ -3,10 +3,8 @@
 import { Chain } from "@swapkit/helpers";
 import { Check, CircleAlert, Loader2, ShieldCheck, X } from "lucide-react";
 import { useId, useState } from "react";
-import { cn } from "../../../../lib/utils";
 import { TxHashLink } from "../../../components/simple/tx-hash-link";
 import { Button } from "../../../components/ui/button";
-import { Input } from "../../../components/ui/input";
 import { getErrorKey } from "../../../lib/api-errors";
 import { formatTokenAmountWithTicker } from "../../../lib/format-token-amount-exact";
 import { addSentryBreadcrumb, captureWidgetError } from "../../../sentry";
@@ -15,6 +13,7 @@ import type { BalanceDetails } from "../../../types";
 import {
   getNearNameFailure,
   getNearNameInitialBalance,
+  getNearNameInsufficientMessage,
   getNearNameIssue,
   getNearNameRequiredBalance,
   type NearNameFailure,
@@ -25,6 +24,7 @@ import { FormNotice, StatusMessage } from "./drawer-feedback";
 import { DrawerScreen } from "./drawer-layout";
 import { Row, RowGroup } from "./drawer-rows";
 import { NearAccountFlow } from "./near-account-flow";
+import { NearNameInput } from "./near-name-input";
 import { CardLine, SendCard } from "./send-card";
 
 type Outcome = { kind: "registered"; txHash: string } | Exclude<NearNameFailure, { kind: "form" }>;
@@ -101,19 +101,21 @@ export function NearNameFlow({
   }
 
   if (outcome?.kind === "registered") {
+    const canUseName = canSwitchKeystoreDerivation(Chain.Near);
+
     return (
       <DrawerScreen
         footer={
           <>
-            {canSwitchKeystoreDerivation(Chain.Near) && (
+            {canUseName && (
               <Button autoFocus onClick={() => setIsUsingName(true)} size="block" variant="primary">
                 {`Use ${submittedName} in this wallet`}
               </Button>
             )}
             <Button
               onClick={onExit}
-              size={canSwitchKeystoreDerivation(Chain.Near) ? "block-sm" : "block"}
-              variant={canSwitchKeystoreDerivation(Chain.Near) ? "ghost-strong" : "primary"}>
+              size={canUseName ? "block-sm" : "block"}
+              variant={canUseName ? "ghost-strong" : "primary"}>
               Done
             </Button>
           </>
@@ -212,37 +214,17 @@ export function NearNameFlow({
         <label className="sk-ui-text-muted-foreground sk-ui-text-xs sk-ui-leading-4" htmlFor={id}>
           Name
         </label>
-        <div className="sk-ui-relative">
-          <Input
-            aria-describedby={`${id}-help`}
-            aria-invalid={issue !== null}
-            autoCapitalize="none"
-            autoComplete="off"
-            autoFocus
-            className={cn("sk-ui-h-11 sk-ui-pr-14 sk-ui-font-mono", issue && "sk-ui-border-error-foreground")}
-            id={id}
-            onChange={(event) => {
-              setInput(event.target.value.toLowerCase());
-              setFormError(null);
-            }}
-            placeholder="name"
-            spellCheck={false}
-            value={input}
-            variant="filled"
-          />
-          <span className="sk-ui-pointer-events-none sk-ui-absolute sk-ui-inset-y-0 sk-ui-right-3 sk-ui-flex sk-ui-items-center sk-ui-font-mono sk-ui-text-muted-foreground sk-ui-text-sm">
-            .near
-          </span>
-        </div>
-        {issue ? (
-          <span className="sk-ui-text-error-foreground sk-ui-text-xs" id={`${id}-help`} role="alert">
-            {issue}
-          </span>
-        ) : (
-          <span className="sk-ui-break-all sk-ui-text-muted-foreground sk-ui-text-xs sk-ui-leading-4" id={`${id}-help`}>
-            {label ? `You’ll get ${accountId}` : "Lowercase letters and numbers, separated by - or _."}
-          </span>
-        )}
+        <NearNameInput
+          autoFocus
+          help={label ? `You’ll get ${accountId}` : "Lowercase letters and numbers, separated by - or _."}
+          id={id}
+          issue={issue}
+          onChange={(value) => {
+            setInput(value);
+            setFormError(null);
+          }}
+          value={input}
+        />
       </form>
 
       <RowGroup>
@@ -258,9 +240,7 @@ export function NearNameFlow({
           {`This creates a new account, ${accountId}, with ${initialBalanceText} from your wallet. It's controlled by the same key as this wallet. NEAR holds up to ~${requiredBalanceText} for the network fee while registering and refunds what isn't used.`}
         </FormNotice>
       ) : (
-        <FormNotice tone="error">
-          {`You need about ${requiredBalanceText} available. NEAR holds the maximum network fee upfront and refunds what isn't used.`}
-        </FormNotice>
+        <FormNotice tone="error">{getNearNameInsufficientMessage()}</FormNotice>
       )}
     </DrawerScreen>
   );
