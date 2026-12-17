@@ -6,6 +6,11 @@ import type { SuiChainSigner } from "@swapkit/toolboxes/sui";
 import type { TronSigner } from "@swapkit/toolboxes/tron";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Transaction as NearTransaction } from "near-api-js";
+import {
+  createBitcoinMessageSigner,
+  createSolanaMessageSigner,
+  createTronMessageSigner,
+} from "../helpers/messageSigning";
 import { getTonConnectWallet } from "../helpers/tonConnect";
 import { getUtxoScriptTypeParams } from "../helpers/utxoScriptType";
 
@@ -65,15 +70,28 @@ async function getBitcoinWalletMethods() {
     signer,
   });
 
-  return { ...toolbox, address };
+  const signMessage = await createBitcoinMessageSigner({
+    address,
+    sign: (message: string) => wallet.signMessage(message, "ecdsa"),
+    wallet: WalletOption.ONEKEY,
+  });
+
+  return { ...toolbox, address, signing: { message: !!signMessage }, signMessage };
 }
 
 async function getSolanaWalletMethods() {
   const provider = getProvider("solana", Chain.Solana);
   const { getSolanaToolbox } = await import("@swapkit/toolboxes/solana");
   const { publicKey } = await provider.connect();
+  const address = publicKey.toString();
+  const signMessage = createSolanaMessageSigner({
+    address,
+    sign:
+      provider.signMessage && (async (bytes: Uint8Array) => (await provider.signMessage?.(bytes, "utf8"))?.signature),
+    wallet: WalletOption.ONEKEY,
+  });
 
-  return { ...getSolanaToolbox({ signer: provider }), address: publicKey.toString() };
+  return { ...getSolanaToolbox({ signer: provider }), address, signing: { message: !!signMessage }, signMessage };
 }
 
 async function getEvmWalletMethods(chain: EVMChain) {
@@ -132,8 +150,17 @@ async function getTronWalletMethods() {
 
   const { getTronToolbox } = await import("@swapkit/toolboxes/tron");
 
+  // Sends the UTF-8 bytes as hex, as OneKey's own signMessageV2 does, without going through its injected tronWeb
+  const signMessage = createTronMessageSigner({
+    address,
+    signMessageV2: (message: string) =>
+      provider.request({ method: "signMessageV2", params: [hex.encode(new TextEncoder().encode(message))] }),
+    wallet: WalletOption.ONEKEY,
+  });
+
   const signer: TronSigner = {
     getAddress: () => Promise.resolve(address),
+    signMessage,
     signTransaction: async (transaction) => {
       // The provider only sees a copy, so the check and the result use the transaction that was requested
       const requested = structuredClone(transaction);
@@ -152,7 +179,7 @@ async function getTronWalletMethods() {
     },
   };
 
-  return { ...getTronToolbox({ signer }), address };
+  return { ...getTronToolbox({ signer }), address, signing: { message: !!signMessage } };
 }
 
 async function getStellarWalletMethods() {
