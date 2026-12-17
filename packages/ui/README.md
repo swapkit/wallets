@@ -145,6 +145,7 @@ The `<swapkit-widget>` element dispatches `CustomEvent`s (bubbling and composed)
 | --- | --- | --- |
 | `sk:wallet-connected` | `{ chains }` | A wallet connects, or the set of connected chains changes. |
 | `sk:wallet-disconnected` | `{ chains: [] }` | The last wallet disconnects. |
+| `sk:balances` | `{ balances: [{ chain, address, identifier, amount }] }` | Balances of the connected wallets load or change. `amount` is a decimal string in token units (`"1.5"`). Sent with an empty list after the last wallet disconnects. |
 | `sk:quote` | `{ status, sellAsset?, buyAsset?, sellAmount?, expectedBuyAmount? }` | `status` is `idle`, `loading`, `ready` or `error` (failed or no routes). Amounts are sent on `ready`. Refreshing an unchanged quote does not emit `loading`. |
 | `sk:tx-status` | `{ id, type, status, hash, chainId, sellAsset?, buyAsset?, sellAmount?, buyAmount? }` | A transaction is submitted (`pending`) or its status changes to `completed` or `failed`. On load, transactions still pending are emitted once; finished history is not replayed. |
 
