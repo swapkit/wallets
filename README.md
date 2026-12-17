@@ -55,7 +55,10 @@ Versioning goes through [changesets](https://github.com/changesets/changesets):
 every user-facing change ships a `.changeset/*.md` entry, and `@swapkit/*`
 dependency bumps additionally need the generated changeset from
 `bun generate:dep-changeset` (CI enforces it). Merges to `develop` roll up
-into a "Version Packages" PR; merging that publishes to npm.
+into a "Version Packages" PR. Merging that starts the publish, which waits in
+the `npm-publish` environment until a reviewer other than the merger approves
+it in the Actions run (reviewers and reasoning: devops
+`infrastructure/widget/github/README.md`).
 
 ## Deploying the widget
 
