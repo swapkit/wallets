@@ -82,8 +82,10 @@ const WALLET_CONFIG_BLOCKS: ReadonlyArray<WalletConfigBlock> = [
     wallet: WalletOption.PASSKEYS,
   },
   {
-    description: "Recommended: email + app URL",
+    description: "Recommended: app name + icon, shown in Trezor Suite",
     fields: [
+      { label: "App Name", name: "integrations.trezor.appName", placeholder: "Your App" },
+      { label: "App Icon URL", name: "integrations.trezor.appIcon", placeholder: "https://example.com/icon-64.png" },
       { label: "Email", name: "integrations.trezor.email", placeholder: "team@example.com" },
       { label: "App URL", name: "integrations.trezor.appUrl", placeholder: "https://example.com" },
     ],
