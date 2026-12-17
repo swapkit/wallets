@@ -7,11 +7,12 @@ import "./index.css";
 
 const { hostname } = window.location;
 const isLocalHost = ["localhost", "127.0.0.1", "0.0.0.0", "[::1]"].includes(hostname) || hostname.endsWith(".local");
+const isPreviewHost = /^pr-\d+---widget-studio-preview-[a-z0-9-]+\.[a-z0-9-]+\.run\.app$/.test(hostname);
 
 Sentry.init({
   dsn: "https://ede7a7b9b7dd3de03b64903fc5385421@o4511145607036928.ingest.us.sentry.io/4511150591180800",
   enabled: !import.meta.env.DEV && !isLocalHost,
-  environment: hostname === "widget-dev.swapkit.dev" ? "development" : import.meta.env.MODE,
+  environment: hostname === "widget-dev.swapkit.dev" || isPreviewHost ? "development" : import.meta.env.MODE,
   sendDefaultPii: true,
 });
 
