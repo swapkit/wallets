@@ -150,7 +150,7 @@ describe("trust wallet extension", () => {
     };
     const { added, connect } = connectWith(holder as never);
 
-    await connect([Chain.Ethereum, Chain.Bitcoin, Chain.Solana, Chain.Ton, Chain.Tron]);
+    await connect([Chain.Ethereum, Chain.Bitcoin, Chain.Solana, Chain.Tron]);
 
     expect(Object.fromEntries(added.map(({ chain, address }) => [chain, address]))).toEqual({
       [Chain.Ethereum]: ADDRESS,
@@ -159,20 +159,19 @@ describe("trust wallet extension", () => {
     });
   });
 
-  test("in the mobile app browser, leaves TON out and connects the other chains", async () => {
-    const { SKConfig } = await import("@swapkit/helpers");
-    SKConfig.set({ integrations: { tonConnect: { manifestUrl: "https://app.example/manifest.json" } } });
-    const holder = {
-      request: new TrustLikeProvider().request.bind(new TrustLikeProvider()),
-      solana: { connect: () => approve({ publicKey: { toString: () => SOL_ADDRESS } }), publicKey: null },
-      tonBridge: { send: () => Promise.resolve({}) },
-    };
-    const { added, connect } = connectWith(holder as never);
+  test("a chain that fails to connect does not stop the other chains", async () => {
+    const provider = Object.assign(new TrustLikeProvider(), {
+      solana: { connect: () => Promise.reject(new Error("Solana unavailable")), publicKey: null },
+      tronLink: {
+        request: () => approve({ code: 200 }),
+        tronWeb: { defaultAddress: { base58: TRON_ADDRESS }, trx: { sign: () => Promise.resolve({}) } },
+      },
+    });
+    const { added, connect } = connectWith(provider);
 
-    await connect([Chain.Ethereum, Chain.Solana, Chain.Ton]);
-    SKConfig.set({ integrations: { tonConnect: undefined } });
+    await connect([Chain.Ethereum, Chain.Solana, Chain.Tron]);
 
-    expect(added.map(({ chain }) => chain).sort()).toEqual([Chain.Ethereum, Chain.Solana].sort());
+    expect(added.map(({ chain }) => chain).sort()).toEqual([Chain.Ethereum, Chain.Tron].sort());
   });
 
   test("fails when none of the requested chains is injected, naming what the wallet does inject", async () => {

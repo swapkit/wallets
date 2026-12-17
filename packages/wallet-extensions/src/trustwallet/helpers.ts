@@ -4,10 +4,8 @@ import type { SolanaProvider } from "@swapkit/toolboxes/solana";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
 import { applySolanaSignatures, type SolanaTransaction, solanaMessageOf } from "../helpers/solanaSigner";
-import { canConnectTon, getTonConnectWallet } from "../helpers/tonConnect";
 import { createTronSigner } from "../helpers/tronSigner";
 import { getUtxoScriptTypeParams } from "../helpers/utxoScriptType";
-import type { TonConnectBridge } from "../types";
 import type {
   TrustWalletBtcProvider,
   TrustWalletProvider,
@@ -34,13 +32,6 @@ export function providersNotFoundError(chains: Chain[]) {
   return new SwapKitError({
     errorKey: "wallet_provider_not_found",
     info: { chains, injected: Object.keys(getTrustWallet()), wallet: WalletOption.TRUSTWALLET_WEB },
-  });
-}
-
-function mainnetOnlyError(chain: Chain) {
-  return new SwapKitError({
-    errorKey: "wallet_chain_not_supported",
-    info: { chain, message: "Mainnet only", wallet: WalletOption.TRUSTWALLET_WEB },
   });
 }
 
@@ -179,15 +170,6 @@ async function getTronWalletMethods(provider: TrustWalletTronProvider) {
   return { ...getTronToolbox({ signer }), address };
 }
 
-function getTonWalletMethods(bridge: TonConnectBridge) {
-  return getTonConnectWallet({
-    bridge,
-    mainnetOnlyError: () => mainnetOnlyError(Chain.Ton),
-    noAccountError: () => noAccountsError(Chain.Ton),
-    wallet: WalletOption.TRUSTWALLET_WEB,
-  });
-}
-
 // Resolves to nothing when this Trust Wallet does not inject the chain, so the caller can leave it out
 export function getNonEvmWalletMethods(chain: Chain): Promise<WalletMethodsWithAddress> | undefined {
   const wallet = getTrustWallet();
@@ -197,11 +179,6 @@ export function getNonEvmWalletMethods(chain: Chain): Promise<WalletMethodsWithA
       return wallet.bitcoin && getBitcoinWalletMethods(wallet.bitcoin);
     case Chain.Solana:
       return wallet.solana && getSolanaWalletMethods(wallet.solana);
-    // The mobile app injects a tonBridge that is not a TON Connect bridge (no connect or restoreConnection)
-    case Chain.Ton:
-      return canConnectTon(wallet.tonBridge) && typeof wallet.tonBridge.connect === "function"
-        ? getTonWalletMethods(wallet.tonBridge)
-        : undefined;
     case Chain.Tron: {
       const provider = wallet.tronLink ?? wallet.tron;
       return provider && getTronWalletMethods(provider);

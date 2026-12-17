@@ -66,10 +66,9 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
     ...Object.fromEntries(EVMChains.map((chain) => [chain, { direct: true, typedData: true }])),
     [Chain.Bitcoin]: { direct: true },
     [Chain.Solana]: { direct: true },
-    [Chain.Ton]: { direct: true },
     [Chain.Tron]: { direct: true },
   },
-  supportedChains: [...EVMChains, Chain.Bitcoin, Chain.Solana, Chain.Ton, Chain.Tron],
+  supportedChains: [...EVMChains, Chain.Bitcoin, Chain.Solana, Chain.Tron],
   walletType: WalletOption.TRUSTWALLET_WEB,
 });
 
