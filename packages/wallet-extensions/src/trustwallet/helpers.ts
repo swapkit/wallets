@@ -197,8 +197,11 @@ export function getNonEvmWalletMethods(chain: Chain): Promise<WalletMethodsWithA
       return wallet.bitcoin && getBitcoinWalletMethods(wallet.bitcoin);
     case Chain.Solana:
       return wallet.solana && getSolanaWalletMethods(wallet.solana);
+    // The mobile app injects a tonBridge that is not a TON Connect bridge (no connect or restoreConnection)
     case Chain.Ton:
-      return canConnectTon(wallet.tonBridge) ? getTonWalletMethods(wallet.tonBridge) : undefined;
+      return canConnectTon(wallet.tonBridge) && typeof wallet.tonBridge.connect === "function"
+        ? getTonWalletMethods(wallet.tonBridge)
+        : undefined;
     case Chain.Tron: {
       const provider = wallet.tronLink ?? wallet.tron;
       return provider && getTronWalletMethods(provider);

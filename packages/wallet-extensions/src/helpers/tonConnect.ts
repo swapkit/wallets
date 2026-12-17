@@ -103,7 +103,7 @@ export async function getTonConnectWallet({
 }
 
 async function connect({ bridge, wallet, noAccountError, mainnetOnlyError }: TonConnectWalletParams) {
-  const restored = await bridge.restoreConnection?.().catch(() => undefined);
+  const restored = await bridge.restoreConnection().catch(() => undefined);
   const event = restored?.event === "connect" ? restored : await requestConnection(bridge, wallet);
 
   if (event.event !== "connect") {

@@ -159,16 +159,13 @@ describe("trust wallet extension", () => {
     });
   });
 
-  test("in the mobile app browser, a TON bridge without restoreConnection does not stop the other chains", async () => {
+  test("in the mobile app browser, leaves TON out and connects the other chains", async () => {
     const { SKConfig } = await import("@swapkit/helpers");
     SKConfig.set({ integrations: { tonConnect: { manifestUrl: "https://app.example/manifest.json" } } });
     const holder = {
       request: new TrustLikeProvider().request.bind(new TrustLikeProvider()),
       solana: { connect: () => approve({ publicKey: { toString: () => SOL_ADDRESS } }), publicKey: null },
-      tonBridge: {
-        connect: () => Promise.reject(new Error("TON Connect unavailable")),
-        send: () => Promise.resolve({}),
-      },
+      tonBridge: { send: () => Promise.resolve({}) },
     };
     const { added, connect } = connectWith(holder as never);
 
