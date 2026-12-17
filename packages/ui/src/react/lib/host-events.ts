@@ -1,8 +1,13 @@
 import type { Chain, ChainId } from "@swapkit/helpers";
 import { createContext, useContext } from "react";
 import type { TransactionRecord, TransactionStatus, TransactionType } from "../stores/transaction-history-store";
+import type { BalanceDetails } from "../types";
 
 export type SwapKitWidgetWalletEventDetail = { version: 1; chains: Chain[] };
+
+export type SwapKitWidgetBalance = { chain: Chain; address: string; identifier: string; amount: string };
+
+export type SwapKitWidgetBalancesEventDetail = { version: 1; balances: SwapKitWidgetBalance[] };
 
 export type SwapKitWidgetQuoteStatus = "idle" | "loading" | "ready" | "error";
 
@@ -31,6 +36,7 @@ export type SwapKitWidgetTxStatusEventDetail = {
 export type SwapKitWidgetEventMap = {
   "sk:wallet-connected": SwapKitWidgetWalletEventDetail;
   "sk:wallet-disconnected": SwapKitWidgetWalletEventDetail;
+  "sk:balances": SwapKitWidgetBalancesEventDetail;
   "sk:quote": SwapKitWidgetQuoteEventDetail;
   "sk:tx-status": SwapKitWidgetTxStatusEventDetail;
 };
@@ -39,6 +45,7 @@ declare global {
   interface HTMLElementEventMap {
     "sk:wallet-connected": CustomEvent<SwapKitWidgetWalletEventDetail>;
     "sk:wallet-disconnected": CustomEvent<SwapKitWidgetWalletEventDetail>;
+    "sk:balances": CustomEvent<SwapKitWidgetBalancesEventDetail>;
     "sk:quote": CustomEvent<SwapKitWidgetQuoteEventDetail>;
     "sk:tx-status": CustomEvent<SwapKitWidgetTxStatusEventDetail>;
   }
@@ -84,4 +91,16 @@ export function toTxStatusDetail({
   type,
 }: TransactionRecord): Omit<SwapKitWidgetTxStatusEventDetail, "version"> {
   return { buyAmount, buyAsset, chainId, hash, id, sellAmount, sellAsset, status, type };
+}
+
+export function toBalances(balancesByChain: Map<Chain, BalanceDetails[]>): SwapKitWidgetBalance[] {
+  return [...balancesByChain.values()]
+    .flat()
+    .map(({ balance, chain, identifier, wallet }) => ({
+      address: wallet.address,
+      amount: balance.getValue("string"),
+      chain,
+      identifier,
+    }))
+    .sort((a, b) => a.chain.localeCompare(b.chain) || a.identifier.localeCompare(b.identifier));
 }
