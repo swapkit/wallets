@@ -42,7 +42,6 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
         );
       }
 
-      // A chain that fails to connect is left out so it does not take down the chains already approved
       let firstFailure: unknown;
       let failed = 0;
       for (const chain of filteredChains.filter((chain) => !isEvmChain(chain))) {
