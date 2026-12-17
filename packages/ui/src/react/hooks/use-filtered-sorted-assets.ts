@@ -162,7 +162,7 @@ export function filterAndSortAssets({
   });
 
   if (tokenSearchAssets.length === 0) {
-    return sortVerifiedFirst(localResults, verifiedTokens, lowerSearchQuery);
+    return sortVerifiedFirst(localResults, verifiedTokens, lowerSearchQuery, tokenNames);
   }
 
   const seenIdentifiers = new Set(localResults.map((asset) => asset.toString()));
@@ -185,7 +185,12 @@ export function filterAndSortAssets({
     apiOnlyResults.push(asset);
   }
 
-  return sortVerifiedFirst([...localResults, ...apiOnlyResults], verifiedTokens, lowerSearchQuery);
+  const names = new Map(tokenNames);
+  for (const { asset, name } of tokenSearchAssets) {
+    const key = verifiedTokenKey(asset.toString());
+    if (name && !names.has(key)) names.set(key, name);
+  }
+  return sortVerifiedFirst([...localResults, ...apiOnlyResults], verifiedTokens, lowerSearchQuery, names);
 }
 
 const NO_SWAP_TO_ASSETS: { identifier: string }[] = [];

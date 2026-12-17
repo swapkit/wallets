@@ -483,8 +483,8 @@ describe("filterAndSortAssets", () => {
     const USDT = "ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7";
     const USDCX = "ETH.USDCX-0x0000000000000000000000000000000000000001";
 
-    function apiToken(identifier: string, ticker: string) {
-      return { chainId: "eip155:1", decimals: 18, identifier, name: ticker, symbol: ticker, ticker };
+    function apiToken(identifier: string, ticker: string, name = ticker) {
+      return { chainId: "eip155:1", decimals: 18, identifier, name, symbol: ticker, ticker };
     }
 
     test("lists verified tokens first, from the static list and from the api alike", () => {
@@ -502,7 +502,7 @@ describe("filterAndSortAssets", () => {
       expect(result.map((asset) => asset.toString())).toEqual([USDT, SWAPTO_ONLY_IDENTIFIER, "ETH.ETH", USDC]);
     });
 
-    test("never lifts a verified partial match above an exact ticker match", () => {
+    test("lists a verified partial match above an unverified exact ticker match", () => {
       const result = filterAndSortAssets({
         assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
         balanceLookup: new Map(),
@@ -514,7 +514,25 @@ describe("filterAndSortAssets", () => {
         verifiedTokens: new Set([USDCX.toLowerCase()]),
       });
 
-      expect(result.map((asset) => asset.toString())).toEqual([USDC, USDCX]);
+      expect(result.map((asset) => asset.toString())).toEqual([USDCX, USDC]);
+    });
+
+    test("ranks an exact name match like an exact ticker match", () => {
+      const result = filterAndSortAssets({
+        assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
+        balanceLookup: new Map(),
+        options: { filterBySwapTo: false },
+        searchQuery: "tether",
+        selectedNetworks: [Chain.Ethereum],
+        swapToAssets: [],
+        tokenNames: new Map([["eth.usdt-0xdac17f958d2ee523a2206206994597c13d831ec7", "Tether"]]),
+        tokenSearchAssets: resolveTokenSearchAssets([apiToken(USDCX, "USDCX", "Tether Lookalike Token")]),
+      });
+
+      expect(result.map((asset) => asset.toString())).toEqual([
+        "ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7",
+        USDCX,
+      ]);
     });
 
     test("orders swap-to results verified first too", () => {
