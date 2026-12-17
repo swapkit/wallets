@@ -150,7 +150,6 @@ async function getTronWalletMethods() {
 
   const { getTronToolbox } = await import("@swapkit/toolboxes/tron");
 
-  // Sends the UTF-8 bytes as hex, as OneKey's own signMessageV2 does, without going through its injected tronWeb
   const signMessage = createTronMessageSigner({
     address,
     signMessageV2: (message: string) =>
