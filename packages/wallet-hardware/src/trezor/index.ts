@@ -75,7 +75,12 @@ const TREZOR_PERMISSIONS: Partial<Record<Chain, { coin: CoinSymbol; permissions:
     [Chain.Tron]: { coin: "trx", permissions: ["sign", "read_address"] },
     [Chain.Zcash]: { coin: "zec", permissions: ["sign", "read_address", "read_xpub"] },
   };
-const DEFAULT_TREZOR_MANIFEST = { appName: "SwapKit", appUrl: "https://swapkit.dev", email: "support@swapkit.dev" };
+const DEFAULT_TREZOR_MANIFEST = {
+  appIcon: "https://cdn.swapkit.dev/latest/swapkit-emblem.png",
+  appName: "SwapKit",
+  appUrl: "https://swapkit.dev",
+  email: "support@swapkit.dev",
+};
 const BITCOIN_CASH_SIGHASH_ALL = 0x41;
 const trezorXpubCache = new Map<string, TrezorExtendedPublicKeyInfo>();
 let trezorSessionDispose: Promise<void> | undefined;
@@ -128,12 +133,11 @@ async function initTrezorConnect(chain: Chain) {
   const TrezorConnect = (await import("@trezor/connect-web")).default;
 
   const trezorConfig = SKConfig.get("integrations").trezor as Record<string, unknown> | undefined;
-  const appIcon = getTrezorManifestValue(trezorConfig?.appIcon, "");
   const manifest = {
+    appIcon: getTrezorManifestValue(trezorConfig?.appIcon, DEFAULT_TREZOR_MANIFEST.appIcon),
     appName: getTrezorManifestValue(trezorConfig?.appName, DEFAULT_TREZOR_MANIFEST.appName),
     appUrl: getTrezorManifestValue(trezorConfig?.appUrl, getDefaultTrezorAppUrl()),
     email: getTrezorManifestValue(trezorConfig?.email, DEFAULT_TREZOR_MANIFEST.email),
-    ...(appIcon ? { appIcon } : {}),
   };
   const isLocalhost =
     typeof globalThis.location !== "undefined" && ["localhost", "127.0.0.1"].includes(globalThis.location.hostname);
