@@ -78,11 +78,11 @@ export function buildSdkConfigPatch({
   }
 
   const tz = integrations?.trezor;
-  // Trezor falls back to SwapKit defaults for any manifest field left empty
-  if (tz?.appName || tz?.appIcon || tz?.appUrl || tz?.email) {
+  // Empty email and app URL fall back to SwapKit's contact and the page's own URL
+  if (tz?.appName || tz?.appIcon) {
     sdkIntegrations.trezor = {
-      appUrl: tz.appUrl ?? "",
-      email: tz.email ?? "",
+      appUrl: "",
+      email: "",
       ...(tz.appName && { appName: tz.appName }),
       ...(tz.appIcon && { appIcon: tz.appIcon }),
     };

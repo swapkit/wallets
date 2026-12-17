@@ -122,7 +122,7 @@ export type ControlsStoreFieldValues = {
   utxoDataProviders: Partial<Record<BlockbookChain, string>>;
   integrations: {
     coinbase: { appName: string; appLogoUrl: string };
-    trezor: { email: string; appUrl: string; appName: string; appIcon: string };
+    trezor: { appName: string; appIcon: string };
     keepKey: { name: string; imageUrl: string; basePath: string; url: string };
     ledgerWalletProvider: { apiKey: string; dAppIdentifier: string };
     radix: {
