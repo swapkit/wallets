@@ -29,7 +29,7 @@ import {
 import type { BTCNetwork, PCZT, Transaction, ZcashPSBT, ZcashTransaction } from "@swapkit/utxo-signer";
 import { createWallet, getWalletSupportedChains, type HardwareExtendedPublicKeyInfo } from "@swapkit/wallet-core";
 
-import type { CoinSymbol, PermissionRequest } from "@trezor/connect-web";
+import type { CoinSymbol } from "@trezor/connect-web";
 
 import { applyMissingSpendingMetadata } from "../helpers/psbt";
 
@@ -52,29 +52,6 @@ type TrezorExtendedPublicKeyInfo = {
 
 const TREZOR_CORE_MODES = new Set<TrezorCoreMode>(["auto", "suite-desktop", "suite-web"]);
 const DEFAULT_TREZOR_CORE_MODE: TrezorCoreMode = "auto";
-// Chains whose Trezor coin is known, so Suite can ask for every permission in its first prompt
-const TREZOR_PERMISSIONS: Partial<Record<Chain, { coin: CoinSymbol; permissions: PermissionRequest["permission"][] }>> =
-  {
-    [Chain.Arbitrum]: { coin: "arb", permissions: ["sign", "read_address", "sign_message"] },
-    [Chain.Avalanche]: { coin: "avax", permissions: ["sign", "read_address", "sign_message"] },
-    [Chain.Base]: { coin: "base", permissions: ["sign", "read_address", "sign_message"] },
-    [Chain.BinanceSmartChain]: { coin: "bsc", permissions: ["sign", "read_address", "sign_message"] },
-    [Chain.Bitcoin]: { coin: "btc", permissions: ["sign", "read_address", "read_xpub", "sign_message"] },
-    [Chain.BitcoinCash]: { coin: "bch", permissions: ["sign", "read_address", "read_xpub", "sign_message"] },
-    [Chain.Cardano]: { coin: "ada", permissions: ["sign", "read_xpub"] },
-    [Chain.Dogecoin]: { coin: "doge", permissions: ["sign", "read_address", "read_xpub", "sign_message"] },
-    [Chain.Ethereum]: { coin: "eth", permissions: ["sign", "read_address", "sign_message"] },
-    [Chain.Hyperevm]: { coin: "hype", permissions: ["sign", "read_address", "sign_message"] },
-    [Chain.Litecoin]: { coin: "ltc", permissions: ["sign", "read_address", "read_xpub", "sign_message"] },
-    [Chain.Optimism]: { coin: "op", permissions: ["sign", "read_address", "sign_message"] },
-    [Chain.Polygon]: { coin: "pol", permissions: ["sign", "read_address", "sign_message"] },
-    [Chain.Ripple]: { coin: "xrp", permissions: ["sign", "read_address"] },
-    [Chain.Robinhood]: { coin: "rhc", permissions: ["sign", "read_address", "sign_message"] },
-    [Chain.Solana]: { coin: "sol", permissions: ["sign", "read_address"] },
-    [Chain.Stellar]: { coin: "xlm", permissions: ["sign", "read_address"] },
-    [Chain.Tron]: { coin: "trx", permissions: ["sign", "read_address"] },
-    [Chain.Zcash]: { coin: "zec", permissions: ["sign", "read_address", "read_xpub"] },
-  };
 const DEFAULT_TREZOR_MANIFEST = {
   appIcon: "https://cdn.swapkit.dev/latest/swapkit-emblem.png",
   appName: "SwapKit",
@@ -124,12 +101,7 @@ function getDefaultTrezorAppUrl() {
     : DEFAULT_TREZOR_MANIFEST.appUrl;
 }
 
-function getTrezorRequestedPermissions(chain: Chain): PermissionRequest[] | undefined {
-  const entry = TREZOR_PERMISSIONS[chain];
-  return entry?.permissions.map((permission) => ({ coin: entry.coin, permission }));
-}
-
-async function initTrezorConnect(chain: Chain) {
+async function initTrezorConnect() {
   const TrezorConnect = (await import("@trezor/connect-web")).default;
 
   const trezorConfig = SKConfig.get("integrations").trezor as Record<string, unknown> | undefined;
@@ -151,12 +123,7 @@ async function initTrezorConnect(chain: Chain) {
     await TrezorConnect.dispose();
   }
 
-  await TrezorConnect.init({
-    coreMode,
-    debug: trezorConfig?.debug as boolean | undefined,
-    manifest,
-    requestedPermissions: getTrezorRequestedPermissions(chain),
-  });
+  await TrezorConnect.init({ coreMode, debug: trezorConfig?.debug as boolean | undefined, manifest });
 
   return TrezorConnect;
 }
@@ -1520,7 +1487,7 @@ export async function getTrezorExtendedPublicKey(
     throw new SwapKitError({ errorKey: "wallet_chain_not_supported", info: { chain, wallet: WalletOption.TREZOR } });
   }
 
-  const TrezorConnect = await initTrezorConnect(chain);
+  const TrezorConnect = await initTrezorConnect();
   const utxoChain = chain as UTXOChain;
   const resolvedDerivationPath = derivationPath ?? (NetworkDerivationPath[chain] as DerivationPathArray);
   const coin = chain.toLowerCase() as CoinSymbol;
@@ -1576,7 +1543,7 @@ export const trezorWallet = createWallet({
         });
       }
 
-      await initTrezorConnect(chain);
+      await initTrezorConnect();
 
       const wallet = await getTrezorWallet({ address, chain, derivationPath });
 

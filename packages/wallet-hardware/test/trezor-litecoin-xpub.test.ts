@@ -149,21 +149,14 @@ describe("Trezor wallet handling", () => {
     expect(addChain.mock.calls[0]?.[0]?.scriptType).toBe(scriptType);
   });
 
-  it("starts Trezor Connect in auto mode asking for the connected chain's permissions", async () => {
+  it("defaults Trezor Connect coreMode to auto", async () => {
     trezorInitCalls.length = 0;
     const addChain = mock(() => undefined);
     const connect = trezorWallet.connectTrezor.connectWallet({ addChain: addChain as never });
 
     await connect([Chain.Zcash], [44, 133, 0, 0, 0], { address: "t1SelectedDerivedAddress" });
 
-    expect(trezorInitCalls.at(-1)).toMatchObject({
-      coreMode: "auto",
-      requestedPermissions: [
-        { coin: "zec", permission: "sign" },
-        { coin: "zec", permission: "read_address" },
-        { coin: "zec", permission: "read_xpub" },
-      ],
-    });
+    expect(trezorInitCalls.at(-1)).toMatchObject({ coreMode: "auto" });
   });
 
   it("returns Trezor's serialized EVM transaction for Arbitrum legacy token transfers", async () => {
