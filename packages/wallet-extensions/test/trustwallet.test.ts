@@ -143,10 +143,7 @@ describe("trust wallet extension", () => {
     const holder = {
       ethereum: new TrustLikeProvider(),
       solana: { connect: () => approve({ publicKey: { toString: () => SOL_ADDRESS } }), publicKey: null },
-      tron: {
-        request: () => approve({ code: 200 }),
-        tronWeb: { defaultAddress: { base58: TRON_ADDRESS }, trx: { sign: () => Promise.resolve({}) } },
-      },
+      tron: { request: () => Promise.reject(new Error("not expected")) },
     };
     const { added, connect } = connectWith(holder as never);
 
@@ -155,7 +152,6 @@ describe("trust wallet extension", () => {
     expect(Object.fromEntries(added.map(({ chain, address }) => [chain, address]))).toEqual({
       [Chain.Ethereum]: ADDRESS,
       [Chain.Solana]: SOL_ADDRESS,
-      [Chain.Tron]: TRON_ADDRESS,
     });
   });
 

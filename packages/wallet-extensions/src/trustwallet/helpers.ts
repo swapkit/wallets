@@ -199,10 +199,9 @@ export function getNonEvmWalletMethods(chain: Chain): Promise<WalletMethodsWithA
       return wallet.solana && getSolanaWalletMethods(wallet.solana);
     case Chain.Ton:
       return canConnectTon(wallet.tonBridge) ? getTonWalletMethods(wallet.tonBridge) : undefined;
-    case Chain.Tron: {
-      const provider = wallet.tronLink ?? wallet.tron;
-      return provider && getTronWalletMethods(provider);
-    }
+    // The mobile app injects a Tron provider that never grants an account, so only the extension's is used
+    case Chain.Tron:
+      return wallet.tronLink && getTronWalletMethods(wallet.tronLink);
     default:
       throw new SwapKitError({
         errorKey: "wallet_chain_not_supported",

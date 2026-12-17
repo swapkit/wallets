@@ -30,6 +30,5 @@ export type TrustWalletProvider = Partial<EthereumWindowProvider> & {
   ethereum?: EthereumWindowProvider;
   solana?: TrustWalletSolanaProvider;
   tonBridge?: TonConnectBridge;
-  tron?: TrustWalletTronProvider;
   tronLink?: TrustWalletTronProvider;
 };
