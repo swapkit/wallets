@@ -1,9 +1,12 @@
 // @ts-nocheck - Test file with intentional mocking of browser globals
 import { afterEach, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { base64 } from "@scure/base";
+import { base58, base64, hex } from "@scure/base";
 import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
-import { Chain, SKConfig } from "@swapkit/helpers";
+import { Chain, SKConfig, UTXOScriptType } from "@swapkit/helpers";
+import { getSolanaToolbox, verifySolanaSignedMessage } from "@swapkit/toolboxes/solana";
+import { getTronToolbox, verifyTronSignedMessage } from "@swapkit/toolboxes/tron";
+import { getUtxoToolbox, verifyBitcoinSignedMessage } from "@swapkit/toolboxes/utxo";
 import { actions, createTransaction, KeyPair } from "near-api-js";
 
 import { getWalletMethods } from "../helpers";
@@ -314,6 +317,83 @@ describe("connectOnekeyWallet", () => {
       expect(added.map(({ chain }) => chain)).toEqual([Chain.Solana]);
     } finally {
       SKConfig.set({ integrations: { tonConnect: undefined } });
+    }
+  });
+});
+
+describe("OneKey message signing", () => {
+  const PHRASE = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+  const OTHER_PHRASE = "legal winner thank year wave sausage worth useful legal winner thank yellow";
+  const MESSAGE = '{"action":"cancel_and_withdraw","payload":{"orderId":"near-ü"}}';
+
+  async function connectWallets(signerPhrase: string) {
+    const bitcoin = await getUtxoToolbox(Chain.Bitcoin, { phrase: PHRASE, scriptType: UTXOScriptType.P2WPKH });
+    const bitcoinSigner = await getUtxoToolbox(Chain.Bitcoin, {
+      phrase: signerPhrase,
+      scriptType: UTXOScriptType.P2WPKH,
+    });
+    const solanaAddress = await getSolanaToolbox({ phrase: PHRASE }).getAddress();
+    const solanaSigner = getSolanaToolbox({ phrase: signerPhrase });
+    const tronAddress = await getTronToolbox({ phrase: PHRASE }).getAddress();
+    const tronSigner = getTronToolbox({ phrase: signerPhrase });
+
+    globalThis.window = {
+      $onekey: {
+        btc: {
+          getNetwork: async () => "livenet",
+          requestAccounts: async () => [await bitcoin.getAddress()],
+          signMessage: (message: string, type: string) => {
+            expect(type).toBe("ecdsa");
+            return bitcoinSigner.signMessage(message);
+          },
+        },
+        solana: {
+          connect: async () => ({ publicKey: { toString: () => solanaAddress } }),
+          signMessage: async (bytes: Uint8Array) => ({
+            signature: base58.decode(await solanaSigner.signMessage(new TextDecoder().decode(bytes))),
+          }),
+        },
+        tron: {
+          request: ({ method, params }) => {
+            if (method === "tron_accounts") return Promise.resolve([tronAddress]);
+            if (method === "signMessageV2")
+              return tronSigner.signMessage(new TextDecoder().decode(hex.decode(params[0])));
+            return Promise.resolve({ code: 200, message: "" });
+          },
+        },
+      },
+    };
+
+    return Promise.all([Chain.Bitcoin, Chain.Solana, Chain.Tron].map((chain) => getWalletMethods(chain)));
+  }
+
+  test("returns signatures that prove the connected addresses", async () => {
+    const [bitcoin, solana, tron] = await connectWallets(PHRASE);
+
+    for (const wallet of [bitcoin, solana, tron]) expect(wallet.signing.message).toBe(true);
+    expect(
+      verifyBitcoinSignedMessage({
+        address: bitcoin.address,
+        chain: Chain.Bitcoin,
+        message: MESSAGE,
+        signature: await bitcoin.signMessage(MESSAGE),
+      }),
+    ).toBe(true);
+    expect(
+      verifySolanaSignedMessage({
+        address: solana.address,
+        message: MESSAGE,
+        signature: await solana.signMessage(MESSAGE),
+      }),
+    ).toBe(true);
+    expect(
+      verifyTronSignedMessage({ address: tron.address, message: MESSAGE, signature: await tron.signMessage(MESSAGE) }),
+    ).toBe(true);
+  });
+
+  test("refuses signatures from another account", async () => {
+    for (const wallet of await connectWallets(OTHER_PHRASE)) {
+      await expect(wallet.signMessage(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
     }
   });
 });
