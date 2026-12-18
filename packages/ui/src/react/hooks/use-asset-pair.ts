@@ -1,26 +1,14 @@
 "use client";
 
-import { AssetValue, SwapKitApi } from "@swapkit/helpers";
 import { useEffect, useMemo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { isPlainAmount } from "../lib/amount-input";
 import { getAssetChain } from "../lib/asset-chain";
 import { pickDefaultAssetPair } from "../lib/chain-catalog";
-import { useHasApiAuth } from "../lib/query-client";
 import { useWidgetFormStore } from "../stores/widget-form-store";
 import { useWalletsConfig } from "../swapkit-config-context";
+import { useLinkedAssetCheck } from "./use-linked-asset-check";
 import { useWidgetStateParam } from "./use-widget-state-param";
-
-async function existsInApi(identifier: string) {
-  try {
-    const asset = AssetValue.from({ asset: identifier });
-    if (asset.isGasAsset || !asset.address) return true;
-    const { tokens } = await SwapKitApi.searchTokens({ chain: asset.chain, query: asset.address });
-    return tokens.some((token) => token.identifier.toLowerCase() === asset.toString().toLowerCase());
-  } catch {
-    return true;
-  }
-}
 
 export function useAssetPair({
   initialInputAsset,
@@ -84,16 +72,18 @@ export function useAssetPair({
     value: storedOutputAsset,
   });
 
-  // A link can name any contract, so drop linked tokens the API doesn't know.
-  const hasApiAuth = useHasApiAuth();
-  const linkedPair = useRef(syncUrl ? { input: inputAsset, output: outputAsset } : null);
-  useEffect(() => {
-    const linked = linkedPair.current;
-    if (!linked || !hasApiAuth) return;
-    linkedPair.current = null;
-    void existsInApi(linked.input).then((known) => known || setInputAsset(defaultAssetPair.input));
-    void existsInApi(linked.output).then((known) => known || setOutputAsset(defaultAssetPair.output));
-  }, [hasApiAuth, defaultAssetPair, setInputAsset, setOutputAsset]);
+  useLinkedAssetCheck({
+    asset: inputAsset,
+    enabled: syncUrl,
+    fallback: defaultAssetPair.input,
+    setAsset: setInputAsset,
+  });
+  useLinkedAssetCheck({
+    asset: outputAsset,
+    enabled: syncUrl,
+    fallback: defaultAssetPair.output,
+    setAsset: setOutputAsset,
+  });
 
   const inputAssetChain = useMemo(() => getAssetChain(inputAsset), [inputAsset]);
   const outputAssetChain = useMemo(() => getAssetChain(outputAsset), [outputAsset]);

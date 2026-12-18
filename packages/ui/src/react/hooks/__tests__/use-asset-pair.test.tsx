@@ -5,6 +5,7 @@ import "../../__tests__/setup-dom";
 import { NuqsAdapter } from "nuqs/adapters/react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
+import { SwapKitQueryClientProvider } from "../../lib/query-client";
 import { resetWidgetFormStore, useWidgetFormStore } from "../../stores/widget-form-store";
 import { SwapKitConfigProvider } from "../../swapkit-config-context";
 import { useAssetPair } from "../use-asset-pair";
@@ -25,9 +26,11 @@ function mountPair(initialProps: PairProps = {}) {
     act(() => {
       root.render(
         <NuqsAdapter>
-          <SwapKitConfigProvider>
-            <Probe {...props} />
-          </SwapKitConfigProvider>
+          <SwapKitQueryClientProvider>
+            <SwapKitConfigProvider>
+              <Probe {...props} />
+            </SwapKitConfigProvider>
+          </SwapKitQueryClientProvider>
         </NuqsAdapter>,
       );
     });
