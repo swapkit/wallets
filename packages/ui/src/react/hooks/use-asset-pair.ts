@@ -7,7 +7,7 @@ import { getAssetChain } from "../lib/asset-chain";
 import { pickDefaultAssetPair } from "../lib/chain-catalog";
 import { useWidgetFormStore } from "../stores/widget-form-store";
 import { useWalletsConfig } from "../swapkit-config-context";
-import { useLinkAssetGuard } from "./use-link-asset-guard";
+import { isListedAsset, loadFullTokenLists } from "../swapkit-context";
 import { useWidgetStateParam } from "./use-widget-state-param";
 
 export function useAssetPair({
@@ -72,7 +72,15 @@ export function useAssetPair({
     value: storedOutputAsset,
   });
 
-  useLinkAssetGuard({ defaultPair: defaultAssetPair, inputAsset, outputAsset, setInputAsset, setOutputAsset, syncUrl });
+  // A link can name any contract, so once the token lists load, drop linked tokens they don't know.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only the assets the page opened with came from the link
+  useEffect(() => {
+    if (!syncUrl) return;
+    void loadFullTokenLists().then(() => {
+      if (!isListedAsset(inputAsset)) setInputAsset(defaultAssetPair.input);
+      if (!isListedAsset(outputAsset)) setOutputAsset(defaultAssetPair.output);
+    });
+  }, []);
 
   const inputAssetChain = useMemo(() => getAssetChain(inputAsset), [inputAsset]);
   const outputAssetChain = useMemo(() => getAssetChain(outputAsset), [outputAsset]);
