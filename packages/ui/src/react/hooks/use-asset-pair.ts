@@ -1,14 +1,26 @@
 "use client";
 
+import { AssetValue, SwapKitApi } from "@swapkit/helpers";
 import { useEffect, useMemo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { isPlainAmount } from "../lib/amount-input";
 import { getAssetChain } from "../lib/asset-chain";
 import { pickDefaultAssetPair } from "../lib/chain-catalog";
+import { useHasApiAuth } from "../lib/query-client";
 import { useWidgetFormStore } from "../stores/widget-form-store";
 import { useWalletsConfig } from "../swapkit-config-context";
-import { isListedAsset, loadFullTokenLists } from "../swapkit-context";
 import { useWidgetStateParam } from "./use-widget-state-param";
+
+async function existsInApi(identifier: string) {
+  try {
+    const asset = AssetValue.from({ asset: identifier });
+    if (asset.isGasAsset || !asset.address) return true;
+    const { tokens } = await SwapKitApi.searchTokens({ chain: asset.chain, query: asset.address });
+    return tokens.some((token) => token.identifier.toLowerCase() === asset.toString().toLowerCase());
+  } catch {
+    return true;
+  }
+}
 
 export function useAssetPair({
   initialInputAsset,
@@ -72,15 +84,17 @@ export function useAssetPair({
     value: storedOutputAsset,
   });
 
-  // A link can name any contract, so once the token lists load, drop linked tokens they don't know.
+  // A link can name any contract, so drop linked tokens the API doesn't know.
+  const hasApiAuth = useHasApiAuth();
+  const linkedPair = useRef(syncUrl ? { input: inputAsset, output: outputAsset } : null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only the assets the page opened with came from the link
   useEffect(() => {
-    if (!syncUrl) return;
-    void loadFullTokenLists().then(() => {
-      if (!isListedAsset(inputAsset)) setInputAsset(defaultAssetPair.input);
-      if (!isListedAsset(outputAsset)) setOutputAsset(defaultAssetPair.output);
-    });
-  }, []);
+    const linked = linkedPair.current;
+    if (!linked || !hasApiAuth) return;
+    linkedPair.current = null;
+    void existsInApi(linked.input).then((known) => known || setInputAsset(defaultAssetPair.input));
+    void existsInApi(linked.output).then((known) => known || setOutputAsset(defaultAssetPair.output));
+  }, [hasApiAuth]);
 
   const inputAssetChain = useMemo(() => getAssetChain(inputAsset), [inputAsset]);
   const outputAssetChain = useMemo(() => getAssetChain(outputAsset), [outputAsset]);
