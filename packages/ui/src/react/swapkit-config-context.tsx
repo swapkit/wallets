@@ -21,6 +21,8 @@ type SwapKitConfigContextValue = {
   isChainAllowed: (chain: Chain) => boolean;
   /** Dev mode or the integrator's `showExperimentalWallets` opt-in. */
   showExperimental: boolean;
+  /** The widget's `devTooling` prop; undefined falls back to the host rules. */
+  devTooling?: boolean;
 };
 
 const SwapKitConfigContext = createContext<SwapKitConfigContextValue>({
@@ -63,12 +65,14 @@ export function SwapKitConfigProvider({
   wallets,
   chains,
   allowDerivationSelection,
+  devTooling,
   showExperimentalWallets,
 }: {
   children: ReactNode;
   wallets?: WalletConfig;
   chains?: ChainConfig;
   allowDerivationSelection?: boolean;
+  devTooling?: boolean;
   showExperimentalWallets?: boolean;
 }) {
   const enabledWallets = useMemo(() => resolveWalletConfig(wallets), [wallets]);
@@ -111,6 +115,7 @@ export function SwapKitConfigProvider({
     <SwapKitConfigContext.Provider
       value={{
         allowDerivationSelection: derivationSelectionAllowed,
+        devTooling,
         effectiveChains,
         enabledChains,
         enabledWallets,

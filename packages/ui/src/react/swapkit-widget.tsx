@@ -75,6 +75,11 @@ export type SwapKitWidgetProps = {
    * or the dev API. Mirrors the web component's `show-experimental-wallets` attribute.
    */
   showExperimentalWallets?: boolean;
+  /**
+   * Apply the studio's developer request params. Defaults to SwapKit's own dev/stage studio hosts;
+   * pair it with the same prop on `SwapKitWidgetControls` and `useSwapKitWidgetControlsForm`.
+   */
+  devTooling?: boolean;
   /** Override the API URL used when `developMode` is true. Mirrors `dev-api-url`. */
   devApiUrl?: string | null;
   /**
@@ -108,6 +113,7 @@ export function SwapKitWidget(props: SwapKitWidgetProps) {
           <SwapKitConfigProvider
             allowDerivationSelection={props.allowDerivationSelection}
             chains={props.chains}
+            devTooling={props.devTooling}
             showExperimentalWallets={props.showExperimentalWallets}
             wallets={props.wallets}>
             <SwapKitThemeProvider theme={props.theme ?? props.colors}>

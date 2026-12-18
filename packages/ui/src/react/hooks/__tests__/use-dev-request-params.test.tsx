@@ -4,6 +4,7 @@ import "../../__tests__/setup-dom";
 
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { SwapKitConfigProvider } from "../../swapkit-config-context";
 import { useDevRequestParams } from "../use-dev-request-params";
 
 // setup-dom copies a fixed set of window globals; localStorage isn't among
@@ -16,7 +17,7 @@ const flush = () => new Promise((resolve) => setTimeout(resolve, 50));
 
 type DevRequestParams = ReturnType<typeof useDevRequestParams>;
 
-function renderProbe() {
+function renderProbe(devTooling?: boolean) {
   const result: { current: DevRequestParams } = { current: { quoteParams: null, swapParams: null } };
 
   function Probe() {
@@ -27,7 +28,15 @@ function renderProbe() {
   const container = document.createElement("div");
   document.body.appendChild(container);
   const root = createRoot(container);
-  root.render(React.createElement(Probe));
+  root.render(
+    devTooling === undefined ? (
+      React.createElement(Probe)
+    ) : (
+      <SwapKitConfigProvider devTooling={devTooling}>
+        <Probe />
+      </SwapKitConfigProvider>
+    ),
+  );
 
   const cleanup = () => {
     root.unmount();
@@ -90,6 +99,21 @@ describe("useDevRequestParams", () => {
     } finally {
       happyWindow.happyDOM.setURL("https://localhost:8080");
     }
+  });
+
+  test("the widget's devTooling prop wins over the build and host rules", async () => {
+    setStoredRequestParams({ quoteParams: '{ "slippage": 3 }' });
+
+    const optedOut = renderProbe(false);
+    await flush();
+    expect(optedOut.result.current).toEqual({ quoteParams: null, swapParams: null });
+    optedOut.cleanup();
+
+    process.env.NODE_ENV = "production";
+    const optedIn = renderProbe(true);
+    await flush();
+    expect(optedIn.result.current).toEqual({ quoteParams: { slippage: 3 }, swapParams: null });
+    optedIn.cleanup();
   });
 
   test("returns null params when the toggle is off, even with valid params stored", async () => {

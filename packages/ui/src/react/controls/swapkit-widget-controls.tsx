@@ -16,7 +16,7 @@ import {
   SunIcon,
   Wallet2Icon,
 } from "lucide-react";
-import { useCallback, useLayoutEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { cn } from "../../lib/utils";
 import { SwapKitLogoHorizontalWhite } from "../assets/swapkit-logo-horizontal-white";
 import { SwapAssetItem } from "../components/composable/swap-asset-item";
@@ -34,7 +34,7 @@ import { ToggleField } from "../components/ui/toggle-field";
 import { ALL_CONTROLLABLE_WALLETS, WalletSelectionField } from "../components/ui/wallet-selection-field";
 import { showModal } from "../hooks/use-modal";
 import { ALL_CONTROLLABLE_CHAINS, CHAIN_CATALOG, CHAIN_PRESETS, pickDefaultAssetPair } from "../lib/chain-catalog";
-import { isDevToolingEnabled, setDevToolingOverride, subscribeDevTooling } from "../lib/node-env";
+import { isDevToolingEnabled } from "../lib/node-env";
 import { SwapKitConfigProvider } from "../swapkit-config-context";
 import type { ControlsStoreFieldValues } from "../types";
 import { ApiKeysRpcsSection } from "./api-keys-rpcs-section";
@@ -100,17 +100,11 @@ function pairPreview(input: string | undefined, output: string | undefined) {
 }
 
 type SwapKitWidgetControlsProps = {
-  /** Show the developer settings (API endpoints, dev mode, request params). Defaults to the SwapKit dev/stage studio hosts. */
+  /** Show the developer settings (API endpoints, dev mode, request params). Defaults to SwapKit's own dev/stage studio hosts. */
   devTooling?: boolean;
 };
 
 export function SwapKitWidgetControls({ devTooling }: SwapKitWidgetControlsProps = {}) {
-  // Layout effects run before the form's hydration effect, so saved developer overrides are kept
-  useLayoutEffect(() => {
-    setDevToolingOverride(devTooling);
-    return () => setDevToolingOverride(undefined);
-  }, [devTooling]);
-  const devToolingEnabled = useSyncExternalStore(subscribeDevTooling, isDevToolingEnabled, () => false);
   const {
     apiBaseUrl,
     devApiUrl,
@@ -130,7 +124,7 @@ export function SwapKitWidgetControls({ devTooling }: SwapKitWidgetControlsProps
     allowDerivationSelection,
     swapParams,
     useApiKeyAuth,
-  } = useSwapKitWidgetControlsForm();
+  } = useSwapKitWidgetControlsForm({ devTooling });
 
   const quoteParamsError = getParamsJsonError(quoteParams);
   const swapParamsError = getParamsJsonError(swapParams);
@@ -808,7 +802,7 @@ export function SwapKitWidgetControls({ devTooling }: SwapKitWidgetControlsProps
             </>
           )}
 
-          {devToolingEnabled && (
+          {(devTooling ?? isDevToolingEnabled()) && (
             <>
               <Separator />
               <DeveloperSettingsSection

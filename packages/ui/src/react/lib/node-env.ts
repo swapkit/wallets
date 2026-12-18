@@ -34,30 +34,11 @@ function currentHostname() {
   return typeof window !== "undefined" ? (window.location?.hostname ?? "") : "";
 }
 
-let devToolingOverride: boolean | undefined;
-const devToolingListeners = new Set<() => void>();
-
-// Set by the `devTooling` prop of SwapKitWidgetControls; undefined falls back to the host rules.
-export function setDevToolingOverride(value: boolean | undefined) {
-  if (devToolingOverride === value) return;
-  devToolingOverride = value;
-  for (const listener of devToolingListeners) listener();
-}
-
-export function subscribeDevTooling(listener: () => void) {
-  devToolingListeners.add(listener);
-  return () => {
-    devToolingListeners.delete(listener);
-  };
-}
-
 /**
  * Gate for developer request tooling (extra quote/swap params): any
- * non-production build, plus the deployed dev/stage studio hosts and PR previews,
- * unless the host app decides explicitly through the controls' `devTooling` prop.
+ * non-production build, plus the deployed dev/stage studio hosts and PR previews.
  */
 export function isDevToolingEnabled(): boolean {
-  if (devToolingOverride !== undefined) return devToolingOverride;
   if (isNonProductionNodeEnv()) return true;
   const hostname = currentHostname();
   return DEV_TOOLING_HOSTS.includes(hostname) || isStudioPreviewHost(hostname);

@@ -173,8 +173,8 @@ function sanitizeChainUrls<C extends string>(value: unknown, isChain: (chain: st
 }
 
 // Where developer settings are hidden, overrides saved earlier must not keep applying
-function withoutDeveloperOverrides(values: Record<string, unknown>) {
-  if (isDevToolingEnabled()) return values;
+function withoutDeveloperOverrides(values: Record<string, unknown>, devTooling = isDevToolingEnabled()) {
+  if (devTooling) return values;
   const {
     apiBaseUrl: _apiBaseUrl,
     devApiUrl: _devApiUrl,
@@ -277,7 +277,12 @@ export function saveFormValuesAndReload() {
   window.location.reload();
 }
 
-export const useSwapKitWidgetControlsForm = () => {
+type ControlsFormOptions = {
+  /** Keep saved developer settings. Defaults to SwapKit's own dev/stage studio hosts. */
+  devTooling?: boolean;
+};
+
+export const useSwapKitWidgetControlsForm = ({ devTooling }: ControlsFormOptions = {}) => {
   const [isHydrated, setIsHydrated] = useState(false);
   const appliedRuntimeConfig = useRef<string>("");
   const previousValues = useRef<string>("");
@@ -432,7 +437,7 @@ export const useSwapKitWidgetControlsForm = () => {
     }
 
     try {
-      const parsed: Record<string, any> = withoutDeveloperOverrides(JSON.parse(persistedValues));
+      const parsed: Record<string, any> = withoutDeveloperOverrides(JSON.parse(persistedValues), devTooling);
       // Deep-merge persisted values with defaults so the form's nested
       // objects (apiKeys, integrations.*) are always fully populated, even
       // for users with localStorage from before those keys existed.
@@ -471,7 +476,7 @@ export const useSwapKitWidgetControlsForm = () => {
     }
 
     setIsHydrated(true);
-  }, [form]);
+  }, [form, devTooling]);
 
   useEffect(() => {
     if (!form.formState.isReady) return;
