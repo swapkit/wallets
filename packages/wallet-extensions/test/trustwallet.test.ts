@@ -174,6 +174,16 @@ describe("trust wallet extension", () => {
     expect(added.map(({ chain }) => chain).sort()).toEqual([Chain.Ethereum, Chain.Tron].sort());
   });
 
+  test("fails when the only requested chain rejects without a reason", async () => {
+    const provider = Object.assign(new TrustLikeProvider(), {
+      solana: { connect: () => Promise.reject(undefined), publicKey: null },
+    });
+    const { added, connect } = connectWith(provider);
+
+    await expect(connect([Chain.Solana])).rejects.toBeUndefined();
+    expect(added).toEqual([]);
+  });
+
   test("fails when none of the requested chains is injected, naming what the wallet does inject", async () => {
     const { added, connect } = connectWith({ ethereum: new TrustLikeProvider(), solana: {} } as never);
 

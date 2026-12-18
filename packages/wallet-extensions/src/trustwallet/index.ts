@@ -42,22 +42,21 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
         );
       }
 
-      let firstFailure: unknown;
-      let failed = 0;
+      const failures: unknown[] = [];
       for (const chain of filteredChains.filter((chain) => !isEvmChain(chain))) {
         try {
           const walletMethods = getNonEvmWalletMethods(chain);
           if (walletMethods) addChain({ ...(await walletMethods), chain, walletType });
           else missing.push(chain);
         } catch (error) {
-          firstFailure ??= error;
-          failed += 1;
+          failures.push(error);
         }
       }
 
-      const connected = filteredChains.length - missing.length - failed;
-      if (connected === 0 && firstFailure) throw firstFailure;
-      if (connected === 0 && missing.length > 0) throw providersNotFoundError(missing);
+      if (filteredChains.length - missing.length - failures.length === 0) {
+        if (failures.length > 0) throw failures[0];
+        if (missing.length > 0) throw providersNotFoundError(missing);
+      }
 
       return true;
     },
