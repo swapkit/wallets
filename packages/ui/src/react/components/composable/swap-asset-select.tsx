@@ -4,13 +4,18 @@ import { Chain } from "@swapkit/helpers";
 import { ChevronDownIcon, ListFilterIcon, Loader2Icon, SearchIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createStore, type StoreApi, useStore } from "zustand";
-import { cn, formatCurrency } from "../../../lib/utils";
+import { cn } from "../../../lib/utils";
 import { useFilteredSortedAssets } from "../../hooks/use-filtered-sorted-assets";
 import { useMediaQuery } from "../../hooks/use-media-query";
 import { showModal, useModal } from "../../hooks/use-modal";
 import { useSwapTo } from "../../hooks/use-swap-to";
+import { useTokenCategories } from "../../hooks/use-token-categories";
 import { useTokenPrices } from "../../hooks/use-token-prices";
+import { useVerifiedTokens } from "../../hooks/use-verified-tokens";
 import { getChainName } from "../../lib/chain-catalog";
+import { getCategoryEmptyTitle, getCategoryGroupTitle, TOKEN_CATEGORY_TABS } from "../../lib/token-categories";
+import { getTokenName, isVerifiedAsset, verifiedTokenKey } from "../../lib/verified-tokens";
+import { RowGroup } from "../../modes/wallet/components/drawer-rows";
 import { useWalletsConfig } from "../../swapkit-config-context";
 import { ChainIcon } from "../simple/chain-icon";
 import { Button } from "../ui/button";
@@ -19,6 +24,7 @@ import { Input } from "../ui/input";
 import { ChainFilterPopover } from "./chain-filter-popover";
 import { ChainFilterSheet } from "./chain-filter-sheet";
 import { SwapAssetItem, SwapAssetPlaceholder } from "./swap-asset-item";
+import { TokenSelectRow } from "./token-select-row";
 
 // Quick-filter pills shown under the search bar. First-class chains most users swap to/from.
 const POPULAR_CHAIN_PILLS = [Chain.Bitcoin, Chain.Ethereum, Chain.Solana, Chain.Tron, Chain.Base] as const;
@@ -71,6 +77,9 @@ export const SwapAssetSelect = memo(function SwapAssetSelect({
   assetFilter?: AssetPickerFilter;
 }) {
   const [assetFilterStore] = useState(() => createStore<AssetPickerFilter | undefined>(() => assetFilter));
+  // Warm the token metadata so the dialog opens with its final order.
+  useVerifiedTokens();
+  useTokenCategories();
 
   useEffect(() => {
     assetFilterStore.setState(assetFilter, true);
@@ -113,11 +122,19 @@ export function SwapAssetSelectTokenDialog({
   const modal = useModal();
   const assetFilter = useStore(assetFilterStore);
 
-  const { assets, filters, isLoadingSwapTo, isSearchingTokens, setFilters, tokenLogoUrls } = usePickerAssets({
-    assetFilter,
-    isOutputSelect,
-    sellAsset,
-  });
+  const {
+    assets,
+    filters,
+    isLoadingSwapTo: isLoadingSwapToPairs,
+    isLoadingTokenData,
+    isSearchingTokens,
+    rwaTokens,
+    setFilters,
+    tokenLogoUrls,
+    tokenNames,
+    verifiedTokens,
+  } = usePickerAssets({ assetFilter, isOutputSelect, sellAsset });
+  const isLoadingSwapTo = isLoadingSwapToPairs || isLoadingTokenData;
   const { pricesByTokenId } = useTokenPrices();
   const { effectiveChains, isChainAllowed } = useWalletsConfig();
   const filterChains = assetFilter?.chains;
@@ -144,6 +161,13 @@ export function SwapAssetSelectTokenDialog({
   }, [selectedNetworks, setFilters]);
 
   const searchQuery = filters?.searchQuery ?? "";
+  const category = filters?.category ?? "all";
+  const setCategory = useCallback(
+    (next: NonNullable<typeof filters.category>) => setFilters((f) => ({ ...f, category: next })),
+    [setFilters],
+  );
+  const singleChainName =
+    selectedNetworks.length === 1 && selectedNetworks[0] ? getChainName(selectedNetworks[0]) : undefined;
   const hasActiveFilters = searchQuery.length > 0 || selectedNetworks.length > 0;
   const emptyState = (!searchQuery && assetFilter?.emptyState) || DEFAULT_EMPTY_STATE;
 
@@ -154,20 +178,21 @@ export function SwapAssetSelectTokenDialog({
 
   // Split into held vs rest. `assets` from the hook is already sorted balance-first,
   // but the visual grouping requires explicit partitioning.
+  // Balances are never cut by the 100-row cap, which applies to the rest of the list.
   const { held, rest } = useMemo(() => {
-    const limited = assets?.slice(0, 100) ?? [];
-    const h: typeof limited = [];
-    const r: typeof limited = [];
-    for (const a of limited) {
+    const all = assets ?? [];
+    const h: typeof all = [];
+    const r: typeof all = [];
+    for (const a of all) {
       if ((a?.getValue?.("number") ?? 0) > 0) h.push(a);
-      else r.push(a);
+      else if (r.length < 100) r.push(a);
     }
     return { held: h, rest: r };
   }, [assets]);
 
   return (
     <Dialog {...modal}>
-      <DialogContent className="sk-ui-flex sk-ui-flex-col sm:sk-ui-h-[620px] sm:!sk-ui-max-h-[min(90svh,620px)] max-sm:!sk-ui-top-0 max-sm:!sk-ui-left-0 max-sm:!sk-ui-translate-x-0 max-sm:!sk-ui-translate-y-0 max-sm:!sk-ui-h-svh max-sm:!sk-ui-max-h-none max-sm:!sk-ui-w-svw max-sm:!sk-ui-max-w-none max-sm:!sk-ui-rounded-none max-sm:!sk-ui-border-0">
+      <DialogContent className="sk-ui-flex sk-ui-flex-col sk-ui-bg-background sm:sk-ui-h-[620px] sm:!sk-ui-max-h-[min(90svh,620px)] max-sm:!sk-ui-top-0 max-sm:!sk-ui-left-0 max-sm:!sk-ui-translate-x-0 max-sm:!sk-ui-translate-y-0 max-sm:!sk-ui-h-svh max-sm:!sk-ui-max-h-none max-sm:!sk-ui-w-svw max-sm:!sk-ui-max-w-none max-sm:!sk-ui-rounded-none max-sm:!sk-ui-border-0">
         <DialogHeader>
           <DialogTitle>Select token</DialogTitle>
         </DialogHeader>
@@ -176,7 +201,7 @@ export function SwapAssetSelectTokenDialog({
         <div className="sk-ui-flex sk-ui-items-center sk-ui-gap-2">
           <div className="sk-ui-relative sk-ui-flex-1">
             <Input
-              className="sk-ui-h-10 sk-ui-bg-secondary sk-ui-pl-9 sk-ui-text-base sk-ui-text-foreground"
+              className="sk-ui-h-10 sk-ui-bg-secondary sk-ui-pl-9 sk-ui-text-base sk-ui-text-foreground focus-visible:sk-ui-ring-0 focus-visible:sk-ui-ring-offset-0"
               onChange={(e) => setFilters((f) => ({ ...f, searchQuery: e.target.value }))}
               placeholder="Search by name, symbol or address"
               value={searchQuery}
@@ -240,7 +265,7 @@ export function SwapAssetSelectTokenDialog({
               <button
                 aria-pressed={isOn}
                 className={cn(
-                  "sk-ui-inline-flex sk-ui-items-center sk-ui-gap-1.5 sk-ui-rounded-full sk-ui-border sk-ui-px-2.5 sk-ui-py-1 sk-ui-text-xs sk-ui-font-medium sk-ui-leading-none sk-ui-transition-colors",
+                  "sk-ui-inline-flex sk-ui-items-center sk-ui-gap-1.5 sk-ui-rounded-full sk-ui-border sk-ui-px-2.5 sk-ui-py-1.5 sk-ui-font-medium sk-ui-text-[13px] sk-ui-leading-none sk-ui-transition-colors",
                   isOn
                     ? "sk-ui-border-accent/40 sk-ui-bg-bg-active sk-ui-text-foreground"
                     : "sk-ui-border-border sk-ui-bg-transparent sk-ui-text-muted-foreground hover:sk-ui-bg-bg-hover hover:sk-ui-text-foreground",
@@ -252,115 +277,109 @@ export function SwapAssetSelectTokenDialog({
                   );
                 }}
                 type="button">
-                <ChainIcon chain={chain} className="sk-ui-block sk-ui-size-3 sk-ui-shrink-0" />
+                <ChainIcon chain={chain} className="sk-ui-block sk-ui-size-4 sk-ui-shrink-0 sk-ui-rounded-full" />
                 {getChainName(chain)}
               </button>
             );
           })}
         </div>
 
+        <div
+          aria-label="Token category"
+          className="sk-ui-flex sk-ui-gap-4 sk-ui-border-b sk-ui-border-border"
+          role="tablist">
+          {TOKEN_CATEGORY_TABS.map(({ label, value }) => (
+            <button
+              aria-selected={category === value}
+              className={cn(
+                "sk-ui-relative sk-ui--mb-px sk-ui-cursor-pointer sk-ui-border-0 sk-ui-bg-transparent sk-ui-px-0 sk-ui-pb-2.5 sk-ui-font-medium sk-ui-text-[13px] sk-ui-leading-4 sk-ui-transition-colors",
+                category === value
+                  ? "sk-ui-text-foreground"
+                  : "sk-ui-text-muted-foreground hover:sk-ui-text-foreground",
+              )}
+              key={value}
+              onClick={() => setCategory(value)}
+              role="tab"
+              type="button">
+              {label}
+              {category === value && (
+                <span
+                  aria-hidden="true"
+                  className="sk-ui-absolute sk-ui-inset-x-0 sk-ui-bottom-0 sk-ui-h-0.5 sk-ui-rounded-full sk-ui-bg-foreground"
+                />
+              )}
+            </button>
+          ))}
+        </div>
+
         {/* Scrollable grouped list. DialogContent is a fixed height on desktop (620px), so flex-1 here fills the remaining space. */}
-        <div className="sk-ui--mx-6 sk-ui--mb-4 sk-ui-relative sk-ui-flex sk-ui-min-h-0 sk-ui-flex-1 sk-ui-flex-col sk-ui-overflow-auto sk-ui-px-6 sk-ui-pb-6">
+        <div className="sk-ui--mx-6 sk-ui--mb-4 sk-ui-relative sk-ui-flex sk-ui-min-h-0 sk-ui-flex-1 sk-ui-flex-col sk-ui-overflow-auto sk-ui-px-6 sk-ui-pb-6 [&::-webkit-scrollbar]:sk-ui-hidden [scrollbar-width:none]">
           {isLoadingSwapTo && (
             <div className="sk-ui-flex sk-ui-flex-1 sk-ui-items-center sk-ui-justify-center sk-ui-gap-2 sk-ui-py-10 sk-ui-text-muted-foreground">
               <Loader2Icon className="sk-ui-size-4 sk-ui-animate-spin" />
-              <span className="sk-ui-text-sm">Finding available pairs…</span>
+              <span className="sk-ui-text-sm">
+                {isLoadingSwapToPairs ? "Finding available pairs…" : "Loading tokens…"}
+              </span>
             </div>
           )}
 
           {!isLoadingSwapTo && held.length === 0 && rest.length === 0 ? (
-            <div className="sk-ui-flex sk-ui-flex-1 sk-ui-flex-col sk-ui-items-center sk-ui-justify-center sk-ui-gap-2 sk-ui-py-10 sk-ui-text-center">
-              <span className="sk-ui-font-medium sk-ui-text-foreground">{emptyState.title}</span>
-              <span
-                className={cn(
-                  "sk-ui-text-muted-foreground sk-ui-text-sm",
-                  assetFilter?.emptyState && "sk-ui-max-w-[280px]",
-                )}>
-                {emptyState.body}
-              </span>
-              {hasActiveFilters && (
-                <Button className="sk-ui-mt-1" onClick={clearFilters} size="sm" variant="ghost">
-                  Clear filters
+            category !== "all" && searchQuery ? (
+              <div className="sk-ui-flex sk-ui-flex-col sk-ui-items-center sk-ui-gap-1.5 sk-ui-rounded-card sk-ui-bg-bg-surface sk-ui-px-4 sk-ui-py-10 sk-ui-text-center">
+                <SearchIcon aria-hidden="true" className="sk-ui-size-5 sk-ui-text-muted-foreground" />
+                <span className="sk-ui-font-medium sk-ui-text-foreground sk-ui-text-sm">
+                  {getCategoryEmptyTitle(category, searchQuery)}
+                </span>
+                <span className="sk-ui-text-muted-foreground sk-ui-text-xs">It may be in another category.</span>
+                <Button className="sk-ui-mt-2" onClick={() => setCategory("all")} size="sm" variant="ghost">
+                  Search all tokens
                 </Button>
+              </div>
+            ) : (
+              <div className="sk-ui-flex sk-ui-flex-1 sk-ui-flex-col sk-ui-items-center sk-ui-justify-center sk-ui-gap-2 sk-ui-py-10 sk-ui-text-center">
+                <span className="sk-ui-font-medium sk-ui-text-foreground">{emptyState.title}</span>
+                <span
+                  className={cn(
+                    "sk-ui-text-muted-foreground sk-ui-text-sm",
+                    assetFilter?.emptyState && "sk-ui-max-w-[280px]",
+                  )}>
+                  {emptyState.body}
+                </span>
+                {hasActiveFilters && (
+                  <Button className="sk-ui-mt-1" onClick={clearFilters} size="sm" variant="ghost">
+                    Clear filters
+                  </Button>
+                )}
+              </div>
+            )
+          ) : !isLoadingSwapTo ? (
+            <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-4">
+              {[
+                { assets: held, key: "held", title: "Your balances" },
+                { assets: rest, key: "rest", title: getCategoryGroupTitle(category, singleChainName) },
+              ].map(
+                (group) =>
+                  group.assets.length > 0 && (
+                    <RowGroup card key={group.key} title={group.title}>
+                      {group.assets.map((asset) => (
+                        <TokenSelectRow
+                          asset={asset}
+                          isRwa={category === "all" && rwaTokens.has(verifiedTokenKey(asset.toString()))}
+                          isVerified={isVerifiedAsset(verifiedTokens, asset)}
+                          key={`swap-asset-${group.key}-${asset.toString()}-${asset.chainId}`}
+                          logoURI={tokenLogoUrls.get(asset.toString())}
+                          name={getTokenName(tokenNames, asset)}
+                          onSelect={(identifier) => modal.resolve({ confirmed: true, data: identifier })}
+                          priceUSD={pricesByTokenId?.get(asset.toString())?.priceUSD}
+                        />
+                      ))}
+                    </RowGroup>
+                  ),
               )}
             </div>
-          ) : !isLoadingSwapTo ? (
-            <>
-              {held.length > 0 && (
-                <AssetGroup title="Your balances">
-                  {held.map((asset) => (
-                    <AssetRow
-                      asset={asset}
-                      key={`swap-asset-held-${asset.toString()}-${asset.chainId}`}
-                      logoURI={tokenLogoUrls.get(asset.toString())}
-                      onSelect={(identifier) => modal.resolve({ confirmed: true, data: identifier })}
-                      priceUSD={pricesByTokenId?.get(asset.toString())?.priceUSD}
-                    />
-                  ))}
-                </AssetGroup>
-              )}
-              {rest.length > 0 && (
-                <AssetGroup title={held.length ? "All tokens" : "Tokens"}>
-                  {rest.map((asset) => (
-                    <AssetRow
-                      asset={asset}
-                      key={`swap-asset-rest-${asset.toString()}-${asset.chainId}`}
-                      logoURI={tokenLogoUrls.get(asset.toString())}
-                      onSelect={(identifier) => modal.resolve({ confirmed: true, data: identifier })}
-                      priceUSD={pricesByTokenId?.get(asset.toString())?.priceUSD}
-                    />
-                  ))}
-                </AssetGroup>
-              )}
-            </>
           ) : null}
         </div>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function AssetGroup({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <div className="sk-ui-flex sk-ui-flex-col">
-      <header className="sk-ui-sticky sk-ui-top-0 sk-ui-z-10 sk-ui-bg-secondary sk-ui-pt-2 sk-ui-pb-1 sk-ui-text-[11px] sk-ui-font-semibold sk-ui-uppercase sk-ui-tracking-wider sk-ui-text-muted-foreground">
-        {title}
-      </header>
-      <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-0.5">{children}</div>
-    </div>
-  );
-}
-
-function AssetRow({
-  asset,
-  logoURI,
-  onSelect,
-  priceUSD,
-}: {
-  asset: ReturnType<typeof useFilteredSortedAssets>["assets"][number];
-  logoURI: string | undefined;
-  onSelect: (identifier: string) => void;
-  priceUSD: number | undefined;
-}) {
-  const identifier = asset.toString();
-  const heldAmount = asset?.getValue("number") ?? 0;
-  const hasBalance = heldAmount > 0;
-
-  return (
-    <Button
-      className="sk-ui-h-auto sk-ui-w-auto sk-ui-justify-between sk-ui-rounded-lg sk-ui-px-3 sk-ui-py-2"
-      onClick={() => onSelect(identifier)}
-      variant="ghost">
-      <SwapAssetItem asset={identifier} logoURI={logoURI} />
-
-      {hasBalance && (
-        <div className="sk-ui-flex sk-ui-flex-col sk-ui-items-end">
-          <span className="sk-ui-font-medium sk-ui-text-sm sk-ui-text-foreground">{asset.toSignificant(6)}</span>
-          <span className="sk-ui--mt-0.5 sk-ui-text-muted-foreground sk-ui-text-xs">
-            {priceUSD ? formatCurrency(priceUSD * heldAmount) : "\u00A0"}
-          </span>
-        </div>
-      )}
-    </Button>
   );
 }

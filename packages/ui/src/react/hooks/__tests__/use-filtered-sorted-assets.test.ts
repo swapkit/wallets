@@ -437,4 +437,116 @@ describe("filterAndSortAssets", () => {
       expect(result).toEqual([]);
     });
   });
+
+  describe("searching by name", () => {
+    test("in a swap-to list, a name match from the api only counts when the pair is routable", () => {
+      const tokenSearchAssets = resolveTokenSearchAssets([
+        {
+          decimals: 6,
+          identifier: "ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7",
+          name: "Tether USD",
+          ticker: "USDT",
+        },
+        { decimals: 18, identifier: SWAPTO_ONLY_IDENTIFIER, name: "Tether Lookalike", ticker: "UNI" },
+      ]);
+
+      const result = filterAndSortAssets({
+        assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
+        balanceLookup: new Map(),
+        options: { filterBySwapTo: true },
+        searchQuery: "tether",
+        selectedNetworks: [],
+        swapToAssets: [makeSwapToAsset("ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7")],
+        tokenSearchAssets,
+      });
+
+      expect(result.map((asset) => asset.toString())).toEqual(["ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7"]);
+    });
+
+    test("finds static tokens by the name the verified list gives them", () => {
+      const result = filterAndSortAssets({
+        assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
+        balanceLookup: new Map(),
+        options: { filterBySwapTo: false },
+        searchQuery: "tether",
+        selectedNetworks: [],
+        swapToAssets: [],
+        tokenNames: new Map([["eth.usdt-0xdac17f958d2ee523a2206206994597c13d831ec7", "Tether USD"]]),
+      });
+
+      expect(result.map((asset) => asset.toString())).toEqual(["ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7"]);
+    });
+  });
+
+  describe("verified tokens", () => {
+    const USDC = "ETH.USDC-0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
+    const USDT = "ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7";
+    const USDCX = "ETH.USDCX-0x0000000000000000000000000000000000000001";
+
+    function apiToken(identifier: string, ticker: string, name = ticker) {
+      return { chainId: "eip155:1", decimals: 18, identifier, name, symbol: ticker, ticker };
+    }
+
+    test("lists verified tokens first, from the static list and from the api alike", () => {
+      const result = filterAndSortAssets({
+        assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
+        balanceLookup: new Map(),
+        options: { filterBySwapTo: false },
+        searchQuery: "",
+        selectedNetworks: [Chain.Ethereum],
+        swapToAssets: [],
+        tokenSearchAssets: resolveTokenSearchAssets([apiToken(SWAPTO_ONLY_IDENTIFIER, "UNI")]),
+        verifiedTokens: new Set([USDT.toLowerCase(), SWAPTO_ONLY_IDENTIFIER.toLowerCase()]),
+      });
+
+      expect(result.map((asset) => asset.toString())).toEqual([USDT, SWAPTO_ONLY_IDENTIFIER, "ETH.ETH", USDC]);
+    });
+
+    test("lists a verified partial match above an unverified exact ticker match", () => {
+      const result = filterAndSortAssets({
+        assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
+        balanceLookup: new Map(),
+        options: { filterBySwapTo: false },
+        searchQuery: "usdc",
+        selectedNetworks: [Chain.Ethereum],
+        swapToAssets: [],
+        tokenSearchAssets: resolveTokenSearchAssets([apiToken(USDCX, "USDCX")]),
+        verifiedTokens: new Set([USDCX.toLowerCase()]),
+      });
+
+      expect(result.map((asset) => asset.toString())).toEqual([USDCX, USDC]);
+    });
+
+    test("ranks an exact name match like an exact ticker match", () => {
+      const result = filterAndSortAssets({
+        assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
+        balanceLookup: new Map(),
+        options: { filterBySwapTo: false },
+        searchQuery: "tether",
+        selectedNetworks: [Chain.Ethereum],
+        swapToAssets: [],
+        tokenNames: new Map([["eth.usdt-0xdac17f958d2ee523a2206206994597c13d831ec7", "Tether"]]),
+        tokenSearchAssets: resolveTokenSearchAssets([apiToken(USDCX, "USDCX", "Tether Lookalike Token")]),
+      });
+
+      expect(result.map((asset) => asset.toString())).toEqual([
+        "ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7",
+        USDCX,
+      ]);
+    });
+
+    test("orders swap-to results verified first too", () => {
+      const result = filterAndSortAssets({
+        assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
+        balanceLookup: new Map(),
+        options: { filterBySwapTo: true },
+        searchQuery: "",
+        selectedNetworks: [],
+        swapToAssets: [makeSwapToAsset(USDC), makeSwapToAsset(SWAPTO_ONLY_IDENTIFIER)],
+        verifiedTokens: new Set([SWAPTO_ONLY_IDENTIFIER.toLowerCase()]),
+      });
+
+      expect(result.map((asset) => asset.toString())).toEqual([SWAPTO_ONLY_IDENTIFIER, USDC]);
+    });
+  });
 });

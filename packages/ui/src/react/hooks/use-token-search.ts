@@ -1,18 +1,21 @@
-import { AssetValue, type Chain, SwapKitApi } from "@swapkit/helpers";
+import { AssetValue, type Chain, SwapKitApi, type TokenCategory } from "@swapkit/helpers";
 import { useState } from "react";
 import { isAssetIdentifierAlias } from "../lib/asset-aliases";
 import { keepPreviousData, useApiConfig, useSwapKitQuery, useSwapKitQueryClient } from "../lib/query-client";
 import { useDebouncedEffect } from "./use-debounced-effect";
 
 type TokenSearchParams = Parameters<typeof SwapKitApi.searchTokens>[0];
-type TokenSearchResponseToken = Awaited<ReturnType<typeof SwapKitApi.searchTokens>>["tokens"][number];
+type ApiToken = Pick<
+  Awaited<ReturnType<typeof SwapKitApi.searchTokens>>["tokens"][number],
+  "decimals" | "identifier" | "isVerified" | "logoURI" | "ticker"
+> & { name?: string };
 
-export type TokenSearchAsset = { asset: AssetValue; logoURI?: string; name: string };
+export type TokenSearchAsset = { asset: AssetValue; isVerified?: boolean; logoURI?: string; name: string };
 
 const NO_TOKEN_SEARCH_ASSETS: TokenSearchAsset[] = [];
 const NO_TOKEN_SEARCH_RESULT = { assets: NO_TOKEN_SEARCH_ASSETS, isSearching: false };
 
-export function resolveTokenSearchAssets(tokens: TokenSearchResponseToken[]): TokenSearchAsset[] {
+export function resolveTokenSearchAssets<T extends ApiToken>(tokens: readonly T[]): TokenSearchAsset[] {
   const resolved: TokenSearchAsset[] = [];
 
   for (const token of tokens) {
@@ -20,24 +23,29 @@ export function resolveTokenSearchAssets(tokens: TokenSearchResponseToken[]): To
     try {
       const normalizedAsset = AssetValue.from({ asset: token.identifier });
       const asset = new AssetValue({ decimal: token.decimals, identifier: normalizedAsset.toString(), value: 0 });
-      resolved.push({ asset, logoURI: token.logoURI, name: token.name ?? token.ticker ?? "" });
+      resolved.push({
+        asset,
+        isVerified: token.isVerified,
+        logoURI: token.logoURI,
+        name: token.name ?? token.ticker ?? "",
+      });
     } catch {}
   }
 
   return resolved;
 }
 
-function getTokenSearchParams(query: string, selectedNetworks: Chain[]): TokenSearchParams[] {
+function getTokenSearchParams(query: string, selectedNetworks: Chain[], category: TokenCategory): TokenSearchParams[] {
   const searchTerm = query.trim();
 
   if (searchTerm.length >= 2) {
     return selectedNetworks.length > 0
-      ? selectedNetworks.map((chain) => ({ chain, limit: 100, query: searchTerm }))
-      : [{ limit: 100, query: searchTerm }];
+      ? selectedNetworks.map((chain) => ({ category, chain, limit: 100, query: searchTerm }))
+      : [{ category, limit: 100, query: searchTerm }];
   }
 
   // The API can use a chain-only request once `query` becomes optional.
-  return selectedNetworks.map((chain) => ({ chain, limit: 100, query: `${chain}.` }));
+  return selectedNetworks.map((chain) => ({ category, chain, limit: 100, query: `${chain}.` }));
 }
 
 async function searchChain(params: TokenSearchParams) {
@@ -60,7 +68,7 @@ function searchTokens(
           tags: { endpoint: "tokenSearch" },
         },
         queryFn: () => searchChain(params),
-        queryKey: ["tokenSearch", apiConfigKey, params.chain ?? null, params.query.toLowerCase()],
+        queryKey: ["tokenSearch", apiConfigKey, params.chain ?? null, params.category, params.query.toLowerCase()],
         staleTime: Number.POSITIVE_INFINITY,
       }),
     ),
@@ -68,10 +76,12 @@ function searchTokens(
 }
 
 export function useTokenSearch({
+  category = "all",
   enabled = true,
   query,
   selectedNetworks,
 }: {
+  category?: TokenCategory;
   enabled?: boolean;
   query: string;
   selectedNetworks: Chain[];
@@ -82,14 +92,14 @@ export function useTokenSearch({
 
   useDebouncedEffect(() => setDebouncedQuery(query), [query], { delay: 300, runImmediately: true });
 
-  const requests = getTokenSearchParams(debouncedQuery, selectedNetworks);
+  const requests = getTokenSearchParams(debouncedQuery, selectedNetworks, category);
   const canSearch = enabled && requests.length > 0 && apiConfig.hasAuth && apiConfig.settled;
 
   const { data, isFetching } = useSwapKitQuery({
     enabled: canSearch,
     placeholderData: keepPreviousData,
     queryFn: () => searchTokens(queryClient, apiConfig.key, requests),
-    queryKey: ["tokenSearch", apiConfig.key, debouncedQuery.trim().toLowerCase(), selectedNetworks],
+    queryKey: ["tokenSearch", apiConfig.key, debouncedQuery.trim().toLowerCase(), selectedNetworks, category],
     staleTime: Number.POSITIVE_INFINITY,
   });
 

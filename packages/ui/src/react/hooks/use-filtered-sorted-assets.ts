@@ -1,11 +1,15 @@
 import { AssetValue, type Chain } from "@swapkit/helpers";
 import { useMemo, useState } from "react";
 import { canonicalAssetIdentifier } from "../lib/asset-aliases";
+import { matchesTokenCategory } from "../lib/token-categories";
+import { sortVerifiedFirst, verifiedTokenKey } from "../lib/verified-tokens";
 import { useWalletsConfig } from "../swapkit-config-context";
 import { assetsByChain, assetsByNormalizedIdentifier, assetsMap, useSwapKit } from "../swapkit-context";
 import type { UseFilteredSortedAssetsFilters } from "../types";
 import { useDebouncedEffect } from "./use-debounced-effect";
+import { useTokenCategories } from "./use-token-categories";
 import { type TokenSearchAsset, useTokenSearch } from "./use-token-search";
+import { useVerifiedTokens } from "./use-verified-tokens";
 
 function resolveSwapToAssets(
   swapToAssets: { identifier: string }[],
@@ -63,6 +67,7 @@ function applySearchAndBalance(
   assets: AssetValue[],
   searchQuery: string,
   balanceLookup: Map<string, AssetValue>,
+  tokenNames?: ReadonlyMap<string, string>,
 ): AssetValue[] {
   const results: AssetValue[] = [];
   const seenIdentifiers = new Set<string>();
@@ -75,7 +80,10 @@ function applySearchAndBalance(
 
     if (searchQuery.length >= 1) {
       const identifier = assetIdentifier.toLowerCase();
-      const matchesSearch = identifier.includes(searchQuery) || asset.symbol?.toLowerCase()?.includes(searchQuery);
+      const matchesSearch =
+        identifier.includes(searchQuery) ||
+        asset.symbol?.toLowerCase()?.includes(searchQuery) ||
+        tokenNames?.get(verifiedTokenKey(assetIdentifier))?.toLowerCase().includes(searchQuery);
 
       if (!matchesSearch) continue;
     }
@@ -121,7 +129,9 @@ export function filterAndSortAssets({
   searchQuery,
   selectedNetworks,
   swapToAssets,
+  tokenNames,
   tokenSearchAssets = [],
+  verifiedTokens = new Set(),
 }: {
   assetsByChain: Map<Chain, AssetValue[]>;
   assetsMap?: Map<string, AssetValue>;
@@ -131,7 +141,9 @@ export function filterAndSortAssets({
   searchQuery: string;
   selectedNetworks: Chain[];
   swapToAssets: { identifier: string }[];
+  tokenNames?: ReadonlyMap<string, string>;
   tokenSearchAssets?: TokenSearchAsset[];
+  verifiedTokens?: ReadonlySet<string>;
 }) {
   const lowerSearchQuery = searchQuery.toLowerCase();
 
@@ -145,19 +157,26 @@ export function filterAndSortAssets({
   });
 
   const localResults = sortAssets({
-    assets: applySearchAndBalance(assetsToFilter, lowerSearchQuery, balanceLookup),
+    assets: applySearchAndBalance(assetsToFilter, lowerSearchQuery, balanceLookup, tokenNames),
     searchQuery: lowerSearchQuery,
   });
 
-  if (options?.filterBySwapTo || tokenSearchAssets.length === 0) return localResults;
+  if (tokenSearchAssets.length === 0) {
+    return sortVerifiedFirst(localResults, verifiedTokens, lowerSearchQuery, tokenNames);
+  }
 
   const seenIdentifiers = new Set(localResults.map((asset) => asset.toString()));
   const selectedNetworkSet = new Set(selectedNetworks);
+  // With a swap-to list, search results only count when the pair is routable.
+  const swapToKeys = options?.filterBySwapTo
+    ? new Set(assetsToFilter.map((asset) => verifiedTokenKey(asset.toString())))
+    : undefined;
   const apiOnlyResults: AssetValue[] = [];
-  const matchingTokenSearchAssets =
-    selectedNetworks.length > 0
-      ? tokenSearchAssets.filter(({ asset }) => selectedNetworkSet.has(asset.chain))
-      : tokenSearchAssets;
+  const matchingTokenSearchAssets = tokenSearchAssets.filter(
+    ({ asset }) =>
+      (selectedNetworks.length === 0 || selectedNetworkSet.has(asset.chain)) &&
+      (!swapToKeys || swapToKeys.has(verifiedTokenKey(asset.toString()))),
+  );
 
   for (const asset of applyTokenSearchAndBalance(matchingTokenSearchAssets, lowerSearchQuery, balanceLookup)) {
     const identifier = asset.toString();
@@ -166,7 +185,12 @@ export function filterAndSortAssets({
     apiOnlyResults.push(asset);
   }
 
-  return [...localResults, ...apiOnlyResults];
+  const names = new Map(tokenNames);
+  for (const { asset, name } of tokenSearchAssets) {
+    const key = verifiedTokenKey(asset.toString());
+    if (name && !names.has(key)) names.set(key, name);
+  }
+  return sortVerifiedFirst([...localResults, ...apiOnlyResults], verifiedTokens, lowerSearchQuery, names);
 }
 
 const NO_SWAP_TO_ASSETS: { identifier: string }[] = [];
@@ -179,7 +203,12 @@ export function useFilteredSortedAssets(options?: {
   const { balancesByChain } = useSwapKit();
   const swapToAssets = options?.swapToAssets ?? NO_SWAP_TO_ASSETS;
   const { isChainAllowed } = useWalletsConfig();
-  const [filters, setFilters] = useState<UseFilteredSortedAssetsFilters>({ searchQuery: "", selectedNetworks: [] });
+  const [filters, setFilters] = useState<UseFilteredSortedAssetsFilters>({
+    category: "all",
+    searchQuery: "",
+    selectedNetworks: [],
+  });
+  const category = filters.category ?? "all";
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState("");
   const filterBySwapTo = options?.filterBySwapTo;
   // The swap-to pair request may never run (missing credentials) or fail — in
@@ -197,16 +226,59 @@ export function useFilteredSortedAssets(options?: {
     [filters.selectedNetworks, isChainAllowed],
   );
   const { assets: tokenSearchAssets, isSearching: isSearchingTokens } = useTokenSearch({
-    enabled: !swapToFilterActive,
+    category,
     query: filters.searchQuery ?? "",
     selectedNetworks,
   });
+  const {
+    isLoading: isLoadingVerifiedTokens,
+    names: verifiedTokenNames,
+    verified: verifiedTokenList,
+  } = useVerifiedTokens();
+  const { rwa: rwaTokens, stablecoin: stablecoinTokens } = useTokenCategories();
+  const categoryTokens = category === "rwa" ? rwaTokens : category === "stablecoin" ? stablecoinTokens : undefined;
+  // Showing the list before these arrive makes it reorder under the user's eyes.
+  const isLoadingTokenData = isLoadingVerifiedTokens || rwaTokens.isLoading || Boolean(categoryTokens?.isLoading);
+  const categoryApiAssets = useMemo(
+    () => [...rwaTokens.assets, ...stablecoinTokens.assets],
+    [rwaTokens.assets, stablecoinTokens.assets],
+  );
+
+  // Stablecoins and RWA come from their own lists; the static lists carry no category.
+  const sourceByChain = useMemo(() => {
+    if (!categoryTokens) return assetsByChain;
+    const byChain = new Map<Chain, AssetValue[]>();
+    for (const { asset } of categoryTokens.assets) {
+      byChain.set(asset.chain, [...(byChain.get(asset.chain) ?? []), asset]);
+    }
+    return byChain;
+  }, [categoryTokens]);
+
+  // Search results and category lists carry the flag too, which covers tokens verified after the list was fetched.
+  const verifiedTokens = useMemo(() => {
+    const flagged = [...tokenSearchAssets, ...categoryApiAssets].filter(({ isVerified }) => isVerified);
+    if (flagged.length === 0) return verifiedTokenList;
+    const merged = new Set(verifiedTokenList);
+    for (const { asset } of flagged) merged.add(verifiedTokenKey(asset.toString()));
+    return merged as ReadonlySet<string>;
+  }, [tokenSearchAssets, categoryApiAssets, verifiedTokenList]);
+
+  // Static token lists have no names. The verified list's name is a consensus across providers, so search only fills gaps.
+  const tokenNames = useMemo(() => {
+    if (tokenSearchAssets.length === 0 && categoryApiAssets.length === 0) return verifiedTokenNames;
+    const names = new Map(verifiedTokenNames);
+    for (const { asset, name } of [...categoryApiAssets, ...tokenSearchAssets]) {
+      const key = verifiedTokenKey(asset.toString());
+      if (name && !names.has(key)) names.set(key, name);
+    }
+    return names as ReadonlyMap<string, string>;
+  }, [tokenSearchAssets, categoryApiAssets, verifiedTokenNames]);
 
   const filteredAssets = useMemo(() => {
     // Intersect with isChainAllowed in both branches — when the user picks no
     // chains we still need to exclude assets on chains the integrator disabled.
     const allowedNetworks =
-      selectedNetworks.length > 0 ? selectedNetworks : Array.from(assetsByChain.keys()).filter(isChainAllowed);
+      selectedNetworks.length > 0 ? selectedNetworks : Array.from(sourceByChain.keys()).filter(isChainAllowed);
 
     const balanceLookup = new Map<string, AssetValue>();
     for (const balances of balancesByChain.values()) {
@@ -217,7 +289,7 @@ export function useFilteredSortedAssets(options?: {
 
     // An empty allowed list means "no filter" downstream, so drop disallowed chains from every source here.
     return filterAndSortAssets({
-      assetsByChain,
+      assetsByChain: sourceByChain,
       assetsByNormalizedIdentifier,
       assetsMap,
       balanceLookup,
@@ -225,29 +297,60 @@ export function useFilteredSortedAssets(options?: {
       searchQuery: debouncedSearchQuery,
       selectedNetworks: allowedNetworks,
       swapToAssets,
+      tokenNames,
       tokenSearchAssets,
-    }).filter((asset) => isChainAllowed(asset.chain));
+      verifiedTokens,
+    }).filter(
+      (asset) =>
+        isChainAllowed(asset.chain) &&
+        matchesTokenCategory({ asset, category, rwaKeys: rwaTokens.keys, stablecoinKeys: stablecoinTokens.keys }),
+    );
   }, [
+    category,
+    sourceByChain,
+    rwaTokens.keys,
+    stablecoinTokens.keys,
     debouncedSearchQuery,
     selectedNetworks,
     balancesByChain,
     swapToFilterActive,
     swapToAssets,
+    tokenNames,
     tokenSearchAssets,
+    verifiedTokens,
     isChainAllowed,
   ]);
 
   const tokenLogoUrls = useMemo(() => {
     const logoUrls = new Map<string, string>();
-    for (const { asset, logoURI } of tokenSearchAssets) {
+    for (const { asset, logoURI } of [...categoryApiAssets, ...tokenSearchAssets]) {
       if (logoURI) logoUrls.set(asset.toString(), logoURI);
     }
     return logoUrls;
-  }, [tokenSearchAssets]);
+  }, [tokenSearchAssets, categoryApiAssets]);
 
   return useMemo(
-    () => ({ assets: filteredAssets, filters, isSearchingTokens, setFilters, tokenLogoUrls }),
-    [filters, filteredAssets, isSearchingTokens, tokenLogoUrls],
+    () => ({
+      assets: filteredAssets,
+      filters,
+      isLoadingTokenData,
+      isSearchingTokens,
+      rwaTokens: rwaTokens.keys,
+      setFilters,
+      tokenLogoUrls,
+      tokenNames,
+      verifiedTokens,
+    }),
+    [
+      filters,
+      filteredAssets,
+      isLoadingTokenData,
+      isSearchingTokens,
+      rwaTokens.keys,
+      tokenLogoUrls,
+      tokenNames,
+      verifiedTokens,
+    ],
   );
 }
 
