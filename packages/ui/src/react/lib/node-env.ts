@@ -35,10 +35,12 @@ function currentHostname() {
 }
 
 /**
- * Gate for developer request tooling (extra quote/swap params): any
- * non-production build, plus the deployed dev/stage studio hosts and PR previews.
+ * Gate for developer request tooling (extra quote/swap params): the host app's
+ * explicit `devTooling` choice, otherwise any non-production build, plus the
+ * deployed dev/stage studio hosts and PR previews.
  */
-export function isDevToolingEnabled(): boolean {
+export function isDevToolingEnabled(override?: boolean): boolean {
+  if (override !== undefined) return override;
   if (isNonProductionNodeEnv()) return true;
   const hostname = currentHostname();
   return DEV_TOOLING_HOSTS.includes(hostname) || isStudioPreviewHost(hostname);

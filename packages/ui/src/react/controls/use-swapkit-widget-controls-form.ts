@@ -173,8 +173,8 @@ function sanitizeChainUrls<C extends string>(value: unknown, isChain: (chain: st
 }
 
 // Where developer settings are hidden, overrides saved earlier must not keep applying
-function withoutDeveloperOverrides(values: Record<string, unknown>, devTooling = isDevToolingEnabled()) {
-  if (devTooling) return values;
+function withoutDeveloperOverrides(values: Record<string, unknown>, devTooling: boolean | undefined) {
+  if (isDevToolingEnabled(devTooling)) return values;
   const {
     apiBaseUrl: _apiBaseUrl,
     devApiUrl: _devApiUrl,
@@ -185,9 +185,7 @@ function withoutDeveloperOverrides(values: Record<string, unknown>, devTooling =
   return rest;
 }
 
-// Eagerly apply persisted auth config to SKConfig before any component renders,
-// so the first API requests (e.g. price fetches) already carry the correct auth.
-function hydrateSkConfigFromLocalStorage() {
+export function applyPersistedStartupConfig(devTooling: boolean | undefined) {
   if (typeof window === "undefined") return;
 
   // Dev studios and PR previews start on the dev API before anything is saved
@@ -197,7 +195,7 @@ function hydrateSkConfigFromLocalStorage() {
     const raw = localStorage.getItem("formValues");
     if (!raw) return;
 
-    const parsed: Record<string, any> = withoutDeveloperOverrides(JSON.parse(raw));
+    const parsed: Record<string, any> = withoutDeveloperOverrides(JSON.parse(raw), devTooling);
 
     if (parsed.useApiKeyAuth && parsed.apiKey) {
       SKConfig.set({ apiKeys: { swapKit: parsed.apiKey } });
@@ -261,7 +259,15 @@ function hydrateSkConfigFromLocalStorage() {
   }
 }
 
-hydrateSkConfigFromLocalStorage();
+let startupConfigApplied = false;
+
+// Runs on the first hook call: before the widget renders, so its first API requests carry
+// the right auth, and late enough to know the host app's `devTooling` choice.
+function applyStartupConfigOnce(devTooling: boolean | undefined) {
+  if (startupConfigApplied) return;
+  startupConfigApplied = true;
+  applyPersistedStartupConfig(devTooling);
+}
 
 const formControlInstance = createFormControl<ControlsStoreFieldValues>({ defaultValues, mode: "onChange" });
 
@@ -283,6 +289,7 @@ type ControlsFormOptions = {
 };
 
 export const useSwapKitWidgetControlsForm = ({ devTooling }: ControlsFormOptions = {}) => {
+  applyStartupConfigOnce(devTooling);
   const [isHydrated, setIsHydrated] = useState(false);
   const appliedRuntimeConfig = useRef<string>("");
   const previousValues = useRef<string>("");

@@ -802,7 +802,7 @@ export function SwapKitWidgetControls({ devTooling }: SwapKitWidgetControlsProps
             </>
           )}
 
-          {(devTooling ?? isDevToolingEnabled()) && (
+          {isDevToolingEnabled(devTooling) && (
             <>
               <Separator />
               <DeveloperSettingsSection

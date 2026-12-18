@@ -51,7 +51,7 @@ export function useDevRequestParams(): {
   // Same re-read triggers as SwapKitConfigProvider: cross-tab `storage` events
   // and the same-tab `swapkit-settings-changed` custom event from the form.
   const [localStorageVersion, setLocalStorageVersion] = useState(0);
-  const devTooling = useWalletsConfig().devTooling ?? isDevToolingEnabled();
+  const devTooling = isDevToolingEnabled(useWalletsConfig().devTooling);
 
   useEffect(() => {
     const handleStorageChange = (e: StorageEvent) => {
