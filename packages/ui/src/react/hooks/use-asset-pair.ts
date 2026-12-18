@@ -87,14 +87,13 @@ export function useAssetPair({
   // A link can name any contract, so drop linked tokens the API doesn't know.
   const hasApiAuth = useHasApiAuth();
   const linkedPair = useRef(syncUrl ? { input: inputAsset, output: outputAsset } : null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: only the assets the page opened with came from the link
   useEffect(() => {
     const linked = linkedPair.current;
     if (!linked || !hasApiAuth) return;
     linkedPair.current = null;
     void existsInApi(linked.input).then((known) => known || setInputAsset(defaultAssetPair.input));
     void existsInApi(linked.output).then((known) => known || setOutputAsset(defaultAssetPair.output));
-  }, [hasApiAuth]);
+  }, [hasApiAuth, defaultAssetPair, setInputAsset, setOutputAsset]);
 
   const inputAssetChain = useMemo(() => getAssetChain(inputAsset), [inputAsset]);
   const outputAssetChain = useMemo(() => getAssetChain(outputAsset), [outputAsset]);
