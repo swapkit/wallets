@@ -25,6 +25,8 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
       const evmChains = filteredChains.filter(isEvmChain);
       // Chains this Trust Wallet does not inject are left out, so the rest still connect
       const missing: Chain[] = [];
+      const failures: unknown[] = [];
+      let connected = 0;
 
       const evmProvider = getEvmProvider();
 
@@ -36,26 +38,27 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
         let revoked: Promise<unknown> | undefined;
         const disconnect = () => (revoked ??= revokeEvmPermissions(evmProvider));
         await Promise.all(
-          evmChains.map(async (chain) =>
-            addChain({ ...(await getEvmWalletMethods(chain, evmProvider, disconnect)), chain, walletType }),
-          ),
+          evmChains.map(async (chain) => {
+            addChain({ ...(await getEvmWalletMethods(chain, evmProvider, disconnect)), chain, walletType });
+            connected += 1;
+          }),
         );
       }
 
-      const failures: unknown[] = [];
       for (const chain of filteredChains.filter((chain) => !isEvmChain(chain))) {
         try {
           const walletMethods = getNonEvmWalletMethods(chain);
-          if (walletMethods) addChain({ ...(await walletMethods), chain, walletType });
-          else missing.push(chain);
+          if (walletMethods) {
+            addChain({ ...(await walletMethods), chain, walletType });
+            connected += 1;
+          } else missing.push(chain);
         } catch (error) {
           failures.push(error);
         }
       }
 
-      if (filteredChains.length - missing.length - failures.length === 0) {
-        if (failures.length > 0) throw failures[0];
-        if (missing.length > 0) throw providersNotFoundError(missing);
+      if (filteredChains.length > 0 && connected === 0) {
+        throw failures.length > 0 ? failures[0] : providersNotFoundError(missing);
       }
 
       return true;
