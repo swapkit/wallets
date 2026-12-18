@@ -7,7 +7,7 @@ import { getAssetChain } from "../lib/asset-chain";
 import { pickDefaultAssetPair } from "../lib/chain-catalog";
 import { useWidgetFormStore } from "../stores/widget-form-store";
 import { useWalletsConfig } from "../swapkit-config-context";
-import { useLinkedAssetCheck } from "./use-linked-asset-check";
+import { useUnconfirmedLinkedAssets } from "./use-linked-asset-check";
 import { useWidgetStateParam } from "./use-widget-state-param";
 
 export function useAssetPair({
@@ -72,19 +72,6 @@ export function useAssetPair({
     value: storedOutputAsset,
   });
 
-  useLinkedAssetCheck({
-    asset: inputAsset,
-    enabled: syncUrl,
-    fallback: defaultAssetPair.input,
-    setAsset: setInputAsset,
-  });
-  useLinkedAssetCheck({
-    asset: outputAsset,
-    enabled: syncUrl,
-    fallback: defaultAssetPair.output,
-    setAsset: setOutputAsset,
-  });
-
   const inputAssetChain = useMemo(() => getAssetChain(inputAsset), [inputAsset]);
   const outputAssetChain = useMemo(() => getAssetChain(outputAsset), [outputAsset]);
 
@@ -116,12 +103,14 @@ export function useAssetPair({
     setOutputAsset,
   ]);
 
+  const unconfirmedLinkedAssets = useUnconfirmedLinkedAssets({ input: inputAsset, output: outputAsset, syncUrl });
+
   return {
     amount: isPlainAmount(amount) ? amount : "",
-    inputAsset,
-    inputAssetChain,
-    outputAsset,
-    outputAssetChain,
+    inputAsset: unconfirmedLinkedAssets.has(inputAsset) ? "" : inputAsset,
+    inputAssetChain: unconfirmedLinkedAssets.has(inputAsset) ? undefined : inputAssetChain,
+    outputAsset: unconfirmedLinkedAssets.has(outputAsset) ? "" : outputAsset,
+    outputAssetChain: unconfirmedLinkedAssets.has(outputAsset) ? undefined : outputAssetChain,
     setAmount,
     setInputAsset,
     setOutputAsset,
