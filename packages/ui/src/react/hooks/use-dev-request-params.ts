@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { isDevToolingEnabled } from "../lib/node-env";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { isDevToolingEnabled, subscribeDevTooling } from "../lib/node-env";
 
 /**
  * Parse one of the studio's "Additional Request Params" fields from localStorage.
@@ -66,15 +66,18 @@ export function useDevRequestParams(): {
     };
   }, []);
 
+  // The widget can render before the controls that set the devTooling prop
+  const devToolingEnabled = useSyncExternalStore(subscribeDevTooling, isDevToolingEnabled, () => false);
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: localStorageVersion triggers re-read of localStorage
   return useMemo(
     () =>
-      isDevToolingEnabled()
+      devToolingEnabled
         ? {
             quoteParams: parseRequestParamsFromLocalStorage("quoteParams"),
             swapParams: parseRequestParamsFromLocalStorage("swapParams"),
           }
         : { quoteParams: null, swapParams: null },
-    [localStorageVersion],
+    [devToolingEnabled, localStorageVersion],
   );
 }
