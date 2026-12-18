@@ -61,6 +61,10 @@ function selectHasAuth(state: SKConfigState) {
   return Boolean(state?.apiKeys?.swapKit) || Boolean(state?.widgetId && state?.widgetKey);
 }
 
+export function useHasApiAuth() {
+  return useStore(swapKitConfigStore, selectHasAuth);
+}
+
 export function hasApiAuth(expectedKey?: string) {
   const state = swapKitConfigStore.getState();
   return selectHasAuth(state) && (expectedKey === undefined || selectApiConfigKey(state) === expectedKey);
