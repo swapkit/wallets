@@ -84,7 +84,7 @@ export function getSolanaSigner({
     if (!result.success) {
       throw new SwapKitError({
         errorKey: "wallet_trezor_failed_to_get_address",
-        info: { chain: Chain.Solana, derivationPath, error: result.payload.error },
+        info: { chain: Chain.Solana, derivationPath, error: result.error.message },
       });
     }
 
@@ -109,7 +109,7 @@ export function getSolanaSigner({
     if (!result.success) {
       throw new SwapKitError({
         errorKey: "wallet_trezor_failed_to_sign_transaction",
-        info: { chain: Chain.Solana, error: result.payload.error },
+        info: { chain: Chain.Solana, error: result.error.message },
       });
     }
 
