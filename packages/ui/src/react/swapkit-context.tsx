@@ -193,6 +193,15 @@ export function loadFullTokenLists() {
   return fullTokensLoadingPromise;
 }
 
+export function isListedAsset(identifier: string) {
+  try {
+    const asset = AssetValue.from({ asset: identifier });
+    return asset.isGasAsset || assetsByNormalizedIdentifier.has(asset.toString().toLowerCase());
+  } catch {
+    return false;
+  }
+}
+
 type SwapKitClientLoad = { key: string; client: Promise<SwapKitClient> };
 
 type SwapKitGlobals = {
