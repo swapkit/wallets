@@ -2,7 +2,6 @@ import type { PublicKey } from "@solana/web3.js";
 import type { EthereumWindowProvider } from "@swapkit/helpers";
 import type { SolanaTransaction } from "../helpers/solanaSigner";
 import type { TronWebSigner } from "../helpers/tronSigner";
-import type { TonConnectBridge } from "../types";
 
 export type TrustWalletBtcAccount = { address: string; addressType?: string; publicKey?: string; purpose?: string };
 
@@ -29,7 +28,6 @@ export type TrustWalletProvider = Partial<EthereumWindowProvider> & {
   bitcoin?: TrustWalletBtcProvider;
   ethereum?: EthereumWindowProvider;
   solana?: TrustWalletSolanaProvider;
-  tonBridge?: TonConnectBridge;
   tron?: TrustWalletTronProvider;
   tronLink?: TrustWalletTronProvider;
 };
