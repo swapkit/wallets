@@ -14,6 +14,21 @@ const WALLET_CONNECT_ERROR_DESCRIPTIONS: Readonly<Record<string, string>> = {
     "TronLink did not grant access. Unlock the extension and approve the connection for this site.",
 };
 
+// Trezor Connect 10 reports why it could not open Trezor Suite Web as the error text
+const TREZOR_SUITE_WEB_ERROR_DESCRIPTIONS: Readonly<Record<string, string>> = {
+  "handshake-timeout": "Trezor Suite Web did not respond. Open the Trezor Suite desktop app and try again.",
+  "popup-blocked": "Your browser blocked the Trezor Suite window. Allow pop-ups for this site and try again.",
+  "storage-access-denied":
+    "Your browser blocks Trezor Suite Web on this site. Open the Trezor Suite desktop app and try again.",
+};
+
+function getTrezorSuiteWebDescription(error: object): string | undefined {
+  const reason = (error as { info?: { error?: unknown } }).info?.error;
+  return typeof reason === "string" && Object.hasOwn(TREZOR_SUITE_WEB_ERROR_DESCRIPTIONS, reason)
+    ? TREZOR_SUITE_WEB_ERROR_DESCRIPTIONS[reason]
+    : undefined;
+}
+
 function getErrorKey(error: unknown): string | undefined {
   if (!error || typeof error !== "object") return undefined;
   const key = (error as { errorKey?: unknown }).errorKey;
@@ -29,6 +44,10 @@ export function getWalletConnectErrorDescription(error: unknown): string | undef
     seen.add(current);
     const key = getErrorKey(current);
     if (key && key in WALLET_CONNECT_ERROR_DESCRIPTIONS) return WALLET_CONNECT_ERROR_DESCRIPTIONS[key];
+    if (key?.startsWith("wallet_trezor_")) {
+      const trezorDescription = getTrezorSuiteWebDescription(current);
+      if (trezorDescription) return trezorDescription;
+    }
     current = (current as { cause?: unknown }).cause;
   }
 
