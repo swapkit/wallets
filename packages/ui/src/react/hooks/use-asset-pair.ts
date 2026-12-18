@@ -7,6 +7,7 @@ import { getAssetChain } from "../lib/asset-chain";
 import { pickDefaultAssetPair } from "../lib/chain-catalog";
 import { useWidgetFormStore } from "../stores/widget-form-store";
 import { useWalletsConfig } from "../swapkit-config-context";
+import { useLinkAssetGuard } from "./use-link-asset-guard";
 import { useWidgetStateParam } from "./use-widget-state-param";
 
 export function useAssetPair({
@@ -70,6 +71,8 @@ export function useAssetPair({
     syncUrl,
     value: storedOutputAsset,
   });
+
+  useLinkAssetGuard({ defaultPair: defaultAssetPair, inputAsset, outputAsset, setInputAsset, setOutputAsset, syncUrl });
 
   const inputAssetChain = useMemo(() => getAssetChain(inputAsset), [inputAsset]);
   const outputAssetChain = useMemo(() => getAssetChain(outputAsset), [outputAsset]);
