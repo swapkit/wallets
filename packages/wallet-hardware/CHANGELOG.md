@@ -1,5 +1,11 @@
 # @swapkit-dev/wallet-hardware
 
+## 7.1.0
+
+### Minor Changes
+
+- [#265](https://github.com/swapkit/wallets/pull/265) [`3978812`](https://github.com/swapkit/wallets/commit/39788128238e9b13806a6e92263c05db2491048e) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Trezor runs on Trezor Connect 10. Approvals, PIN and passphrase now happen in Trezor Suite (desktop when it is running, Suite Web otherwise) instead of the old Connect popup. The `coreMode` setting accepts `auto`, `suite-desktop` or `suite-web`, and Suite's permission prompt shows an `appIcon`, which defaults to the SwapKit emblem. The `popup`, `connectSrc`, `lazyLoad`, `transports`, `transportReconnect`, `pendingTransportEvent` and `interactionTimeout` settings are no longer used.
+
 ## 7.0.2
 
 ### Patch Changes

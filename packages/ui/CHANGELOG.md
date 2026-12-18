@@ -1,5 +1,19 @@
 # @swapkit/ui
 
+## 0.33.0
+
+### Minor Changes
+
+- [#307](https://github.com/swapkit/wallets/pull/307) [`f8534b1`](https://github.com/swapkit/wallets/commit/f8534b1d369a95fe32120984679da00fbc7e902d) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The widget now tells the host page about the connected wallets' balances through a new `sk:balances` event, sent when balances load or change
+- [#301](https://github.com/swapkit/wallets/pull/301) [`9f0babe`](https://github.com/swapkit/wallets/commit/9f0babe03dfb661b9b44a50470616cacd1c81a92) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Cancelling or rejecting a wallet connection now returns you to the wallet list instead of closing the connect wallet window
+- [#315](https://github.com/swapkit/wallets/pull/315) [`ae23752`](https://github.com/swapkit/wallets/commit/ae23752f6bc599906e6a8416f2cb233a7d75ee6e) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The Widget Studio in the dev dashboard shows the developer settings, like the dev studio.
+- [#296](https://github.com/swapkit/wallets/pull/296) [`cfcf8e8`](https://github.com/swapkit/wallets/commit/cfcf8e85fe10800467dbba687fe326b676dccd39) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - PR previews of the studio show the developer settings and start on the dev API, like the dev studio.
+- [#265](https://github.com/swapkit/wallets/pull/265) [`3978812`](https://github.com/swapkit/wallets/commit/39788128238e9b13806a6e92263c05db2491048e) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - When Trezor Suite Web cannot open, the connect error now says why: the browser blocks it on this site, blocked its window, or it did not respond. It points the user to the Trezor Suite desktop app or to allowing pop-ups.
+- [#265](https://github.com/swapkit/wallets/pull/265) [`3978812`](https://github.com/swapkit/wallets/commit/39788128238e9b13806a6e92263c05db2491048e) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The widget's Trezor settings take the app name and icon that Trezor Suite shows when it asks the user to approve the app. The email and app URL fields are gone: Suite never shows them, and SwapKit fills them in. The widget release now also publishes the SwapKit emblem at `cdn.swapkit.dev/latest/swapkit-emblem.png`.
+- [#311](https://github.com/swapkit/wallets/pull/311) [`4db6764`](https://github.com/swapkit/wallets/commit/4db67645ba4a12b78380f47b30bf08bedaa5e9e9) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - OneKey can now sign messages on Bitcoin, Solana and Tron, so its users can cancel limit orders on those chains (via @swapkit/wallets@7.1.1)
+- [#309](https://github.com/swapkit/wallets/pull/309) [`f11f759`](https://github.com/swapkit/wallets/commit/f11f7596b90e0ef0b45dbb8ef722d24fc0dc8809) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Trust Wallet connects when every chain is selected: TON, which neither the extension nor the mobile app could connect, is no longer offered, and a chain that fails to connect no longer fails the whole connection (via @swapkit/wallets@7.1.1)
+- [#265](https://github.com/swapkit/wallets/pull/265) [`3978812`](https://github.com/swapkit/wallets/commit/39788128238e9b13806a6e92263c05db2491048e) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Trezor runs on Trezor Connect 10. Approvals, PIN and passphrase now happen in Trezor Suite (desktop when it is running, Suite Web otherwise) instead of the old Connect popup. The `coreMode` setting accepts `auto`, `suite-desktop` or `suite-web`, and Suite's permission prompt shows an `appIcon`, which defaults to the SwapKit emblem. The `popup`, `connectSrc`, `lazyLoad`, `transports`, `transportReconnect`, `pendingTransportEvent` and `interactionTimeout` settings are no longer used. (via @swapkit/wallets@7.1.1)
+
 ## 0.32.0
 
 ### Minor Changes
