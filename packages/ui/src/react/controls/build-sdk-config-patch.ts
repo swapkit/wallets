@@ -78,8 +78,14 @@ export function buildSdkConfigPatch({
   }
 
   const tz = integrations?.trezor;
-  if (tz?.email && tz.appUrl) {
-    sdkIntegrations.trezor = { appUrl: tz.appUrl, email: tz.email };
+  // Empty email and app URL fall back to SwapKit's contact and the page's own URL
+  if (tz?.appName || tz?.appIcon) {
+    sdkIntegrations.trezor = {
+      appUrl: "",
+      email: "",
+      ...(tz.appName && { appName: tz.appName }),
+      ...(tz.appIcon && { appIcon: tz.appIcon }),
+    };
   }
 
   const kk = integrations?.keepKey;
