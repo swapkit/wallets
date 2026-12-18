@@ -36,13 +36,6 @@ const connect = {
       return Promise.resolve({ payload: signPayload, success: true });
     },
   },
-  PROTO: {
-    CardanoAddressType: { BASE: 0 },
-    CardanoDerivationType: { ICARUS: 1 },
-    CardanoTxOutputSerializationFormat: { ARRAY_LEGACY: 0, MAP_BABBAGE: 1 },
-    CardanoTxSigningMode: { ORDINARY_TRANSACTION: 0 },
-    CardanoTxWitnessType: { SHELLEY_WITNESS: 1 },
-  },
 } as unknown as TrezorConnectModule;
 
 const own = { address: SENDER, path: PATH, stakingPath: STAKING_PATH };
