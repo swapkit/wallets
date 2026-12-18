@@ -25,6 +25,8 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
       const evmChains = filteredChains.filter(isEvmChain);
       // Chains this Trust Wallet does not inject are left out, so the rest still connect
       const missing: Chain[] = [];
+      const failures: unknown[] = [];
+      let connected = 0;
 
       const evmProvider = getEvmProvider();
 
@@ -36,19 +38,28 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
         let revoked: Promise<unknown> | undefined;
         const disconnect = () => (revoked ??= revokeEvmPermissions(evmProvider));
         await Promise.all(
-          evmChains.map(async (chain) =>
-            addChain({ ...(await getEvmWalletMethods(chain, evmProvider, disconnect)), chain, walletType }),
-          ),
+          evmChains.map(async (chain) => {
+            addChain({ ...(await getEvmWalletMethods(chain, evmProvider, disconnect)), chain, walletType });
+            connected += 1;
+          }),
         );
       }
 
       for (const chain of filteredChains.filter((chain) => !isEvmChain(chain))) {
-        const walletMethods = getNonEvmWalletMethods(chain);
-        if (walletMethods) addChain({ ...(await walletMethods), chain, walletType });
-        else missing.push(chain);
+        try {
+          const walletMethods = getNonEvmWalletMethods(chain);
+          if (walletMethods) {
+            addChain({ ...(await walletMethods), chain, walletType });
+            connected += 1;
+          } else missing.push(chain);
+        } catch (error) {
+          failures.push(error);
+        }
       }
 
-      if (missing.length > 0 && missing.length === filteredChains.length) throw providersNotFoundError(missing);
+      if (filteredChains.length > 0 && connected === 0) {
+        throw failures.length > 0 ? failures[0] : providersNotFoundError(missing);
+      }
 
       return true;
     },
@@ -57,10 +68,9 @@ export const trustwalletWallet: ExtensionWallet<"connectTrustWallet"> = createWa
     ...Object.fromEntries(EVMChains.map((chain) => [chain, { direct: true, typedData: true }])),
     [Chain.Bitcoin]: { direct: true },
     [Chain.Solana]: { direct: true },
-    [Chain.Ton]: { direct: true },
     [Chain.Tron]: { direct: true },
   },
-  supportedChains: [...EVMChains, Chain.Bitcoin, Chain.Solana, Chain.Ton, Chain.Tron],
+  supportedChains: [...EVMChains, Chain.Bitcoin, Chain.Solana, Chain.Tron],
   walletType: WalletOption.TRUSTWALLET_WEB,
 });
 
