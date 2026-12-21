@@ -323,3 +323,22 @@ describe("WalletDeriveAddressDialog explains Ledger device errors", () => {
     expect(document.body.textContent).toContain(expected);
   });
 });
+
+describe("WalletDeriveAddressDialog explains Trezor Suite Web errors", () => {
+  test("a browser that blocks Trezor Suite Web points to the desktop app instead of the raw SDK error", async () => {
+    const blocked = new SwapKitError({
+      errorKey: "wallet_trezor_failed_to_get_public_key",
+      info: { chain: "ZEC", code: "Handshake_Error", error: "storage-access-denied" },
+    });
+    xpubResponders = [() => Promise.reject(blocked)];
+
+    await renderDialog({
+      allowDerivationSelection: true,
+      wallet: withXpub({ ...ledger, id: WalletOption.TREZOR, walletOption: WalletOption.TREZOR }),
+    });
+    await chooseStandard("Native SegWit");
+
+    expect(document.body.textContent).toContain("Open the Trezor Suite desktop app");
+    expect(document.body.textContent).not.toContain("wallet_trezor_failed_to_get_public_key");
+  });
+});
