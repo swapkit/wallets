@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import "../../__tests__/setup-dom";
 
+import { SwapKitApi, swapKitConfigStore } from "@swapkit/helpers";
 import { NuqsAdapter } from "nuqs/adapters/react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -11,6 +12,28 @@ import { SwapKitConfigProvider } from "../../swapkit-config-context";
 import { useAssetPair } from "../use-asset-pair";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const USDT = "ETH.USDT-0XDAC17F958D2EE523A2206206994597C13D831EC7";
+const UNLISTED = "ETH.FAKE-0X000000000000000000000000000000000000DEAD";
+
+// Swapped per test to drive the listed / unlisted / failing lookups.
+let listedTokens: string[] = [USDT];
+let failLookup = false;
+
+const searchTokensSpy = spyOn(SwapKitApi, "searchTokens").mockImplementation((() => {
+  if (failLookup) return Promise.reject(new Error("search down"));
+  return Promise.resolve({ tokens: listedTokens.map((identifier) => ({ decimals: 6, identifier, ticker: "T" })) });
+}) as unknown as typeof SwapKitApi.searchTokens);
+
+const { apiKeys } = swapKitConfigStore.getState();
+swapKitConfigStore.setState({ apiKeys: { ...apiKeys, swapKit: "test-api-key" } });
+
+afterAll(() => {
+  searchTokensSpy.mockRestore();
+  swapKitConfigStore.setState({ apiKeys });
+});
+
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
 
 type PairProps = Omit<Parameters<typeof useAssetPair>[0], "syncUrl">;
 
@@ -39,7 +62,11 @@ function mountPair(initialProps: PairProps = {}) {
 }
 
 describe("useAssetPair without URL sync", () => {
-  beforeEach(() => resetWidgetFormStore());
+  beforeEach(() => {
+    resetWidgetFormStore();
+    listedTokens = [USDT];
+    failLookup = false;
+  });
 
   test("keeps the pair and the pending operation when the panel remounts", () => {
     const first = mountPair();
@@ -66,20 +93,48 @@ describe("useAssetPair without URL sync", () => {
     fresh.unmount();
   });
 
-  test("applies a changed asset prop over a pick but keeps the pick when the panel remounts", () => {
+  test("applies a changed asset prop over a pick but keeps the pick when the panel remounts", async () => {
     const first = mountPair({ initialInputAsset: "BTC.BTC" });
     act(() => first.result.current?.setInputAsset("ETH.ETH"));
     first.rerender({ initialInputAsset: "BTC.BTC" });
     expect(first.result.current?.inputAsset).toBe("ETH.ETH");
 
-    first.rerender({ initialInputAsset: "ETH.USDT-0XDAC17F958D2EE523A2206206994597C13D831EC7" });
-    expect(first.result.current?.inputAsset).toBe("ETH.USDT-0XDAC17F958D2EE523A2206206994597C13D831EC7");
+    first.rerender({ initialInputAsset: USDT });
+    await settle();
+    expect(first.result.current?.inputAsset).toBe(USDT);
 
     act(() => first.result.current?.setInputAsset("ETH.ETH"));
     first.unmount();
 
-    const second = mountPair({ initialInputAsset: "ETH.USDT-0XDAC17F958D2EE523A2206206994597C13D831EC7" });
+    const second = mountPair({ initialInputAsset: USDT });
     expect(second.result.current?.inputAsset).toBe("ETH.ETH");
     second.unmount();
+  });
+
+  test("selects an incoming token only once the API lists it", async () => {
+    const listed = mountPair({ initialInputAsset: USDT });
+    expect(listed.result.current?.inputAsset).toBe("");
+    await settle();
+    expect(listed.result.current?.inputAsset).toBe(USDT);
+    listed.unmount();
+
+    resetWidgetFormStore();
+    const unlisted = mountPair({ initialInputAsset: UNLISTED, initialOutputAsset: "NOT_AN_ASSET" });
+    await settle();
+    expect(unlisted.result.current?.inputAsset).toBe("");
+    expect(unlisted.result.current?.inputAssetChain).toBeUndefined();
+    expect(unlisted.result.current?.outputAsset).toBe("");
+
+    act(() => unlisted.result.current?.setInputAsset(UNLISTED));
+    expect(unlisted.result.current?.inputAsset).toBe(UNLISTED);
+    unlisted.unmount();
+  });
+
+  test("keeps an incoming token when the lookup itself fails", async () => {
+    failLookup = true;
+    const pair = mountPair({ initialOutputAsset: "ETH.USDC-0XA0B86991C6218B36C1D19D4A2E9EB0CE3606EB48" });
+    await settle();
+    expect(pair.result.current?.outputAsset).toBe("ETH.USDC-0XA0B86991C6218B36C1D19D4A2E9EB0CE3606EB48");
+    pair.unmount();
   });
 });

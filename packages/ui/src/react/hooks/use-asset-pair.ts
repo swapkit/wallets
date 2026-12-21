@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useShallow } from "zustand/react/shallow";
 import { isPlainAmount } from "../lib/amount-input";
 import { getAssetChain } from "../lib/asset-chain";
 import { pickDefaultAssetPair } from "../lib/chain-catalog";
 import { useWidgetFormStore } from "../stores/widget-form-store";
 import { useWalletsConfig } from "../swapkit-config-context";
-import { useUnconfirmedLinkedAssets } from "./use-linked-asset-check";
+import { useAssetResolution, useMarkAssetResolved } from "./use-asset-resolution";
 import { useWidgetStateParam } from "./use-widget-state-param";
 
 export function useAssetPair({
@@ -57,20 +57,56 @@ export function useAssetPair({
     syncUrl,
     value: storedAmount,
   });
-  const [inputAsset, setInputAsset] = useWidgetStateParam({
+  const [requestedInputAsset, setRequestedInputAsset] = useWidgetStateParam({
     defaultValue: inputAssetProp || defaultAssetPair.input,
     key: "input_asset",
     onChange: setStoredInputAsset,
     syncUrl,
     value: storedInputAsset,
   });
-  const [outputAsset, setOutputAsset] = useWidgetStateParam({
+  const [requestedOutputAsset, setRequestedOutputAsset] = useWidgetStateParam({
     defaultValue: outputAssetProp || defaultAssetPair.output,
     key: "output_asset",
     onChange: setStoredOutputAsset,
     syncUrl,
     value: storedOutputAsset,
   });
+
+  const isDefaultAsset = (asset: string) => asset === defaultAssetPair.input || asset === defaultAssetPair.output;
+  const inputResolution = useAssetResolution(requestedInputAsset, { trusted: isDefaultAsset(requestedInputAsset) });
+  const outputResolution = useAssetResolution(requestedOutputAsset, { trusted: isDefaultAsset(requestedOutputAsset) });
+
+  useEffect(() => {
+    if (requestedInputAsset && inputResolution === "unknown") setRequestedInputAsset("");
+    if (requestedOutputAsset && outputResolution === "unknown") setRequestedOutputAsset("");
+  }, [
+    inputResolution,
+    outputResolution,
+    requestedInputAsset,
+    requestedOutputAsset,
+    setRequestedInputAsset,
+    setRequestedOutputAsset,
+  ]);
+
+  // Anything picked inside the widget is already a real asset, so it never waits on a lookup.
+  const markAssetResolved = useMarkAssetResolved();
+  const setInputAsset = useCallback(
+    (asset: string) => {
+      markAssetResolved(asset);
+      setRequestedInputAsset(asset);
+    },
+    [markAssetResolved, setRequestedInputAsset],
+  );
+  const setOutputAsset = useCallback(
+    (asset: string) => {
+      markAssetResolved(asset);
+      setRequestedOutputAsset(asset);
+    },
+    [markAssetResolved, setRequestedOutputAsset],
+  );
+
+  const inputAsset = inputResolution === "resolved" ? requestedInputAsset : "";
+  const outputAsset = outputResolution === "resolved" ? requestedOutputAsset : "";
 
   const inputAssetChain = useMemo(() => getAssetChain(inputAsset), [inputAsset]);
   const outputAssetChain = useMemo(() => getAssetChain(outputAsset), [outputAsset]);
@@ -103,14 +139,12 @@ export function useAssetPair({
     setOutputAsset,
   ]);
 
-  const unconfirmedLinkedAssets = useUnconfirmedLinkedAssets({ input: inputAsset, output: outputAsset, syncUrl });
-
   return {
     amount: isPlainAmount(amount) ? amount : "",
-    inputAsset: unconfirmedLinkedAssets.has(inputAsset) ? "" : inputAsset,
-    inputAssetChain: unconfirmedLinkedAssets.has(inputAsset) ? undefined : inputAssetChain,
-    outputAsset: unconfirmedLinkedAssets.has(outputAsset) ? "" : outputAsset,
-    outputAssetChain: unconfirmedLinkedAssets.has(outputAsset) ? undefined : outputAssetChain,
+    inputAsset,
+    inputAssetChain,
+    outputAsset,
+    outputAssetChain,
     setAmount,
     setInputAsset,
     setOutputAsset,
