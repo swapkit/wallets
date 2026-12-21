@@ -51,7 +51,7 @@ export const okxWallet: ExtensionWallet<"connectOkx"> = createWallet({
     [Chain.Robinhood]: { direct: true, typedData: true },
     [Chain.Solana]: { direct: true, message: true },
     [Chain.Starknet]: { direct: true },
-    [Chain.Sui]: { direct: true },
+    [Chain.Sui]: { direct: true, message: true },
     [Chain.Ton]: { direct: true },
     [Chain.Tron]: { direct: true, message: true },
     [Chain.XLayer]: { direct: true, typedData: true },

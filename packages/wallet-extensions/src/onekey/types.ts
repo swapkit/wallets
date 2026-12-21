@@ -30,6 +30,7 @@ export type OneKeySuiProvider = {
     chain: string;
     transaction: { serialize: () => string };
   }) => Promise<{ bytes: string; signature: string }>;
+  signPersonalMessage?: (input: { account: OneKeySuiAccount; message: Uint8Array }) => Promise<{ signature: string }>;
 };
 
 export type OneKeyTronProvider = {
