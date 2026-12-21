@@ -1136,7 +1136,6 @@ async function getTrezorWallet<T extends Chain>({
           hash: string;
           index: number;
           isChange: boolean;
-          txHex?: string;
           value: number;
         }>,
         memo = "",
@@ -1223,7 +1222,6 @@ async function getTrezorWallet<T extends Chain>({
             ...input,
             derivationIndex: utxoInfo?.derivationIndex ?? 0,
             isChange: utxoInfo?.isChange ?? false,
-            txHex: utxoInfo?.txHex,
           };
         });
 
@@ -1421,7 +1419,7 @@ async function getTrezorWallet<T extends Chain>({
         chain,
         deriveAddress: deriveAddressAtIndex,
         getBalance: toolbox.getBalance,
-        getUtxos: (addr: string) => getUtxoApi(chain).getUtxos({ address: addr, fetchTxHex: true }),
+        getUtxos: (addr: string) => getUtxoApi(chain).getUtxos({ address: addr, fetchTxHex: false }),
       });
 
       return {
