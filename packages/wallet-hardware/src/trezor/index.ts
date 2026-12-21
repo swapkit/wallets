@@ -37,7 +37,6 @@ type TrezorBip32Derivation = [Uint8Array, { fingerprint: number; path: number[] 
 type TrezorTapBip32Derivation = [Uint8Array, { der: { fingerprint: number; path: number[] }; hashes: Uint8Array[] }];
 type TrezorCoreMode = "auto" | "suite-desktop" | "suite-web";
 type ConnectTrezorOptions = { address?: string };
-type TrezorAccountRefTransaction = { details: Record<string, never>; hex: string; txid: string };
 type ZcashSignableTransaction = PCZT | ZcashPSBT | ZcashTransaction;
 type TrezorExtendedPublicKeyInfo = {
   accountIndex: number;
@@ -62,7 +61,7 @@ const BITCOIN_CASH_SIGHASH_ALL = 0x41;
 const trezorXpubCache = new Map<string, TrezorExtendedPublicKeyInfo>();
 let trezorSessionDispose: Promise<void> | undefined;
 const EXTENDED_KEY_VERSION_CANDIDATES = (
-  [Chain.Bitcoin, Chain.BitcoinCash, Chain.Dash, Chain.Dogecoin, Chain.Litecoin] as const satisfies readonly UTXOChain[]
+  [Chain.Bitcoin, Chain.BitcoinCash, Chain.Dogecoin, Chain.Litecoin] as const satisfies readonly UTXOChain[]
 ).map((chain) => getNetworkForChain(chain).bip32);
 
 async function disconnectTrezorSession() {
@@ -577,26 +576,7 @@ function shouldUseTrezorPsbtSigner(chain: Chain) {
 }
 
 function shouldUseTrezorSerializedSigner(chain: Chain) {
-  return chain === Chain.BitcoinCash || chain === Chain.Dash || chain === Chain.Dogecoin;
-}
-
-function buildTrezorRefTxs(chain: Chain, inputs: UTXOType[]): TrezorAccountRefTransaction[] | undefined {
-  if (chain !== Chain.Dash) return undefined;
-
-  const refs = new Map<string, TrezorAccountRefTransaction>();
-
-  for (const input of inputs) {
-    if (!input.txHex) {
-      throw new SwapKitError({
-        errorKey: "wallet_trezor_failed_to_sign_transaction",
-        info: { chain, error: `Missing previous transaction hex for ${input.hash}:${input.index}` },
-      });
-    }
-
-    refs.set(input.hash, { details: {}, hex: input.txHex, txid: input.hash });
-  }
-
-  return [...refs.values()];
+  return chain === Chain.BitcoinCash || chain === Chain.Dogecoin;
 }
 
 async function getTrezorWallet<T extends Chain>({
@@ -865,7 +845,6 @@ async function getTrezorWallet<T extends Chain>({
 
     case Chain.Bitcoin:
     case Chain.BitcoinCash:
-    case Chain.Dash:
     case Chain.Dogecoin:
     case Chain.Litecoin: {
       const { toCashAddress, getUtxoToolbox, stripPrefix } = await import("@swapkit/toolboxes/utxo");
@@ -956,12 +935,7 @@ async function getTrezorWallet<T extends Chain>({
           script_type: resolvedScriptType.input,
         }));
 
-        const result = await TrezorConnect.signTransaction({
-          coin,
-          inputs: trezorInputs,
-          outputs,
-          refTxs: buildTrezorRefTxs(chain, inputs) as never,
-        });
+        const result = await TrezorConnect.signTransaction({ coin, inputs: trezorInputs, outputs });
 
         if (result.success) {
           return result.payload.serializedTx;
@@ -1196,12 +1170,7 @@ async function getTrezorWallet<T extends Chain>({
           };
         });
 
-        const result = await TrezorConnect.signTransaction({
-          coin,
-          inputs: trezorInputs,
-          outputs,
-          refTxs: buildTrezorRefTxs(chain, inputs) as never,
-        });
+        const result = await TrezorConnect.signTransaction({ coin, inputs: trezorInputs, outputs });
 
         if (result.success) {
           return result.payload.serializedTx;
@@ -1242,7 +1211,7 @@ async function getTrezorWallet<T extends Chain>({
         const { tx, inputs: selectedInputs } = await toolbox.createTransaction({
           assetValue: assetValue as any,
           feeRate: txFeeRate,
-          fetchTxHex: chain === Chain.Dash,
+          fetchTxHex: false,
           memo,
           recipient,
           sender: address,
@@ -1285,7 +1254,7 @@ async function getTrezorWallet<T extends Chain>({
         const { tx, inputs } = await createTxMethod({
           ...rest,
           feeRate,
-          fetchTxHex: chain === Chain.Dash,
+          fetchTxHex: false,
           memo,
           recipient,
           sender: address,
@@ -1483,7 +1452,7 @@ export async function getTrezorExtendedPublicKey(
   derivationPath?: DerivationPathArray,
   { accountIndex }: { accountIndex?: number } = {},
 ): Promise<HardwareExtendedPublicKeyInfo | undefined> {
-  if (![Chain.BitcoinCash, Chain.Bitcoin, Chain.Dash, Chain.Dogecoin, Chain.Litecoin, Chain.Zcash].includes(chain)) {
+  if (![Chain.BitcoinCash, Chain.Bitcoin, Chain.Dogecoin, Chain.Litecoin, Chain.Zcash].includes(chain)) {
     throw new SwapKitError({ errorKey: "wallet_chain_not_supported", info: { chain, wallet: WalletOption.TREZOR } });
   }
 
@@ -1564,7 +1533,6 @@ export const trezorWallet = createWallet({
     [Chain.Bitcoin]: { direct: true, message: true },
     [Chain.BitcoinCash]: { direct: true, message: true },
     [Chain.Cardano]: { direct: true },
-    [Chain.Dash]: { direct: true, message: true },
     [Chain.Ethereum]: { direct: true, typedData: true },
     [Chain.Gnosis]: { direct: true, typedData: true },
     [Chain.Dogecoin]: { direct: true, message: true },
@@ -1593,7 +1561,6 @@ export const trezorWallet = createWallet({
     Chain.Bitcoin,
     Chain.BitcoinCash,
     Chain.Cardano,
-    Chain.Dash,
     Chain.Dogecoin,
     Chain.Ethereum,
     Chain.Gnosis,
