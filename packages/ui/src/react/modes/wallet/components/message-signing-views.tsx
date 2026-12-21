@@ -16,8 +16,10 @@ import { useSwapKit } from "../../../swapkit-context";
 import {
   getMessageScheme,
   getSchemeLabel,
+  getSignatureFields,
   getSignMessageErrorText,
   type MessageScheme,
+  signWithWallet,
   verifySignedMessage,
 } from "../lib/message-signing";
 import { FormNotice } from "./drawer-feedback";
@@ -57,21 +59,35 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   );
 }
 
-type Signed = { address: string; message: string; signature: string; scheme: MessageScheme | undefined };
+type Signed = {
+  address: string;
+  chain: Chain;
+  fields?: Record<string, string>;
+  message: string;
+  signature: string;
+  scheme: MessageScheme | undefined;
+};
 
 function SignatureResult({ signed }: { signed: Signed }) {
   const scheme = signed.scheme ? getSchemeLabel(signed.scheme) : undefined;
+  const fields = getSignatureFields(signed.chain);
   const proof = JSON.stringify({
     address: signed.address,
     message: signed.message,
     scheme: signed.scheme,
     signature: signed.signature,
+    ...signed.fields,
   });
 
   return (
     <RowGroup title={scheme ? `Signature (${scheme})` : "Signature"}>
       <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-3 sk-ui-p-3.5">
         <span className="sk-ui-break-all sk-ui-font-mono sk-ui-text-foreground sk-ui-text-xs">{signed.signature}</span>
+        {fields.map(({ key, label }) => (
+          <span className="sk-ui-break-all sk-ui-font-mono sk-ui-text-muted-foreground sk-ui-text-xs" key={key}>
+            {`${label}: ${signed.fields?.[key] ?? ""}`}
+          </span>
+        ))}
         <div className="sk-ui-flex sk-ui-flex-wrap sk-ui-gap-2">
           <CopyButton label="Copy signature" value={signed.signature} />
           <CopyButton label="Copy as JSON" value={proof} />
@@ -90,14 +106,14 @@ export function SignMessageView({ chain, onBack }: { chain: Chain; onBack: () =>
 
   const sign = async () => {
     const wallet = swapKit?.getWallet(chain);
-    if (!wallet?.signMessage) return;
-    const { address, signMessage } = wallet;
+    if (!wallet) return;
+    const { address } = wallet;
 
     setIsPending(true);
     setError(null);
     try {
-      const [signature, scheme] = await Promise.all([signMessage(message), getMessageScheme(chain, address)]);
-      setSigned({ address, message, scheme, signature });
+      const [result, scheme] = await Promise.all([signWithWallet(wallet, message), getMessageScheme(chain, address)]);
+      setSigned({ address, chain, message, scheme, ...result });
     } catch (signError) {
       setError(getSignMessageErrorText(signError));
       if (!isUserRejection(signError))
@@ -149,6 +165,7 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
   const [address, setAddress] = useState(() => swapKit?.getAddress(chain) ?? "");
   const [message, setMessage] = useState("");
   const [signature, setSignature] = useState("");
+  const [fields, setFields] = useState<Record<string, string>>({});
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [isPending, setIsPending] = useState(false);
 
@@ -160,7 +177,8 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
   const verify = async () => {
     setIsPending(true);
     try {
-      const params = { address: address.trim(), chain, message, signature: signature.trim() };
+      const trimmedFields = Object.fromEntries(signatureFields.map(({ key }) => [key, fields[key]?.trim() ?? ""]));
+      const params = { address: address.trim(), chain, fields: trimmedFields, message, signature: signature.trim() };
       setVerdict(await verifySignedMessage(params));
     } catch (verifyError) {
       setVerdict("error");
@@ -170,13 +188,15 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
     }
   };
 
+  const signatureFields = getSignatureFields(chain);
+  const hasFields = signatureFields.every(({ key }) => fields[key]?.trim());
   const schemeSuffix = verdict && verdict !== "error" && verdict.scheme ? ` (${getSchemeLabel(verdict.scheme)})` : "";
 
   return (
     <DrawerScreen
       footer={
         <Button
-          disabled={!(address.trim() && message && signature.trim())}
+          disabled={!(address.trim() && message && signature.trim() && hasFields)}
           isLoading={isPending}
           onClick={verify}
           size="block"
@@ -227,6 +247,26 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
           />
         )}
       </Field>
+
+      {signatureFields.map(({ key, label, placeholder }) => (
+        <Field key={key} label={label}>
+          {(id) => (
+            <Input
+              autoComplete="off"
+              className={MONO_FIELD}
+              disabled={isPending}
+              id={id}
+              onChange={(event) =>
+                edit((value) => setFields((current) => ({ ...current, [key]: value })), event.target.value)
+              }
+              placeholder={placeholder}
+              spellCheck={false}
+              value={fields[key] ?? ""}
+              variant="filled"
+            />
+          )}
+        </Field>
+      ))}
 
       {verdict === "error" && <FormNotice tone="error">Couldn’t verify the signature. Try again.</FormNotice>}
       {verdict &&

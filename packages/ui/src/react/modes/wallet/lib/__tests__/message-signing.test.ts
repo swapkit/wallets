@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { Chain, MessageSignatureScheme, SwapKitError } from "@swapkit/helpers";
+import { Chain, MessageSignatureScheme, SwapKitError, WalletOption } from "@swapkit/helpers";
 
 import { canSignMessages, getMessageScheme, getSignMessageErrorText, verifySignedMessage } from "../message-signing";
 
@@ -16,6 +16,13 @@ describe("canSignMessages", () => {
     expect(canSignMessages({ chain: Chain.Bitcoin, signing: { direct: true }, signMessage })).toBe(false);
     expect(canSignMessages({ chain: Chain.Tron, signing: { message: true } })).toBe(false);
     expect(canSignMessages(undefined)).toBe(false);
+  });
+
+  test("offers TON, Cardano and NEAR signing on the keystore only", () => {
+    const signData = async () => ({ signature: "signature" });
+    expect(canSignMessages({ chain: Chain.Ton, signData, walletType: WalletOption.KEYSTORE })).toBe(true);
+    expect(canSignMessages({ chain: Chain.Ton, signData, walletType: WalletOption.OKX })).toBe(false);
+    expect(canSignMessages({ chain: Chain.Near, signData, walletType: WalletOption.KEYSTORE })).toBe(false);
   });
 });
 
@@ -34,7 +41,9 @@ describe("getMessageScheme", () => {
       MessageSignatureScheme.BIP137,
     );
     expect(await getMessageScheme(Chain.Sui, "0x2")).toBe(MessageSignatureScheme.SuiPersonalMessage);
-    expect(await getMessageScheme(Chain.Ton, "EQ")).toBe(MessageSignatureScheme.TonSignData);
+    expect(await getMessageScheme(Chain.Ton, "EQ")).toBe("tonSignData");
+    expect(await getMessageScheme(Chain.Cardano, "addr1")).toBe("cip8");
+    expect(await getMessageScheme(Chain.Near, "alice.near")).toBe("nep413");
     expect(await getMessageScheme(Chain.Ethereum, "0x0000000000000000000000000000000000000000")).toBe("eip191");
     expect(await getMessageScheme(Chain.Cosmos, "cosmos1")).toBeUndefined();
   });
