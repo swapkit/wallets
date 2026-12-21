@@ -41,7 +41,12 @@ export function useMarkAssetResolved() {
   const queryClient = useSwapKitQueryClient();
 
   return useCallback(
-    (identifier: string) => queryClient.setQueryData([ASSET_RESOLUTION_QUERY_KEY, apiConfig.key, identifier], true),
+    (identifier: string) => {
+      const queryKey = [ASSET_RESOLUTION_QUERY_KEY, apiConfig.key, identifier];
+      // A lookup still in flight for this identifier must not land after the pick and undo it.
+      void queryClient.cancelQueries({ exact: true, queryKey });
+      queryClient.setQueryData(queryKey, true);
+    },
     [apiConfig.key, queryClient],
   );
 }
