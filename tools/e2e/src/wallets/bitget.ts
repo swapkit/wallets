@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { approveInPopup } from "../popup";
+import { approveInPopup, escapeRegExp } from "../popup";
 import { EXTENSION_PASSWORD, type WalletDriver } from "./types";
 
 async function typePassword(page: Page) {
@@ -28,6 +28,14 @@ export const bitget: WalletDriver = {
     await approveInPopup(context, extensionId, {
       contains: /connection request/i,
       labels: ["Connect"],
+      prepare: unlockIfLocked,
+    });
+  },
+
+  async approveSignature(context, extensionId, message) {
+    await approveInPopup(context, extensionId, {
+      contains: new RegExp(`Signature data\\s+${escapeRegExp(message)}`),
+      labels: ["Agree", "Confirm"],
       prepare: unlockIfLocked,
     });
   },
@@ -79,5 +87,6 @@ export const bitget: WalletDriver = {
     await unlockIfLocked(page);
     await page.close();
   },
+  walletOption: "BITGET",
   widgetLabel: "Bitget Wallet",
 };

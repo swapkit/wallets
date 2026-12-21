@@ -43,6 +43,10 @@ function clickTopmostButton(page: Page, labels: string[]) {
     .catch(() => null);
 }
 
+export function escapeRegExp(text: string) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 export type PopupMatch = {
   contains?: RegExp;
   labels: string[];

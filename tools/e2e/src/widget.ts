@@ -4,6 +4,10 @@ import type { ExtensionWallet } from "./fixtures";
 
 export type WidgetSetup = { chains: string[]; inputAsset: string; outputAsset: string; wallets: string[] };
 
+export type SignedMessage = { address: string; fields: Record<string, string>; scheme: string; signature: string };
+
+export type VerifyInput = { address?: string; fields?: Record<string, string>; message: string; signature: string };
+
 type StoredTransaction = { hash: string; sellAsset: string; status: string };
 
 // Drives the widget the way a user does; every step goes through the visible UI.
@@ -43,12 +47,32 @@ export class Widget {
     await expect(this.panel.getByText("Pay")).toBeVisible({ timeout: 60_000 });
   }
 
+  get drawer() {
+    return this.page.getByRole("dialog");
+  }
+
+  // Wallet mode only needs the wallet itself: no API key, no quotes
+  async openWalletMode(chains: string[]) {
+    const formValues = {
+      developMode: true,
+      enabledChains: chains,
+      enabledWalletOptions: [this.wallet.driver.walletOption],
+      modes: ["swap", "wallet"],
+    };
+    await this.page.addInitScript((values) => {
+      if (!localStorage.getItem("formValues")) localStorage.setItem("formValues", values);
+    }, JSON.stringify(formValues));
+
+    await this.page.goto(WIDGET_URL);
+    await expect(this.panel.getByText("Pay")).toBeVisible({ timeout: 60_000 });
+  }
+
   async connect(chainName: string) {
     await this.panel.getByRole("button", { name: "Connect wallet" }).first().click();
     const dialog = this.page.getByRole("dialog");
 
     // Without a chain filter the widget asks the wallet for every chain it supports
-    await dialog.getByRole("button", { name: /chains/i }).click();
+    await dialog.getByRole("button", { name: /^Chains/ }).click();
     await this.page.getByPlaceholder("Search chains").fill(chainName);
     await this.page.getByText(chainName, { exact: true }).filter({ visible: true }).last().click();
     await dialog.getByText("Connect wallet", { exact: true }).first().click({ force: true });
@@ -56,7 +80,63 @@ export class Widget {
     await dialog.getByText(this.wallet.driver.widgetLabel, { exact: true }).first().click();
     await this.wallet.driver.approveConnection(this.wallet.context, this.wallet.extensionId);
 
-    await expect(this.panel.getByText(/Receiving at 0x/)).toBeVisible({ timeout: 60_000 });
+    await expect(this.walletButton).toBeVisible({ timeout: 60_000 });
+  }
+
+  get walletButton() {
+    return this.panel.getByRole("button", { name: new RegExp(`^${this.wallet.driver.walletOption}\\b`) });
+  }
+
+  async openChainAction(chainName: string, action: "Sign message" | "Verify message") {
+    if (await this.drawer.isVisible()) await this.drawer.getByRole("button", { name: "Close" }).click();
+    await this.walletButton.click();
+    await this.drawer.getByRole("button", { exact: true, name: chainName }).click();
+
+    const copy = this.drawer.getByRole("button", { name: /^Copy address / });
+    const address = ((await copy.getAttribute("aria-label")) ?? "").replace("Copy address ", "");
+    await this.drawer.getByRole("button", { exact: true, name: "More" }).click();
+    await this.drawer.getByRole("button", { name: new RegExp(`^${action}`) }).click();
+    await expect(this.drawer.getByRole("heading", { name: action })).toBeVisible();
+    return address;
+  }
+
+  async signMessage(chainName: string, message: string): Promise<SignedMessage> {
+    const address = await this.openChainAction(chainName, "Sign message");
+    await this.drawer.getByRole("textbox", { name: "Message" }).fill(message);
+    await this.drawer.getByRole("button", { exact: true, name: "Sign message" }).click();
+    await this.wallet.driver.approveSignature(this.wallet.context, this.wallet.extensionId, message);
+
+    const heading = this.drawer.getByRole("heading", { name: /^Signature/ });
+    await expect(heading).toBeVisible({ timeout: 60_000 });
+    const [, scheme = ""] = (await heading.textContent())?.match(/\((.+)\)/) ?? [];
+    // The result group shows the signature, then one "Label: value" line per extra field the verifier needs
+    const lines = (await heading.locator("xpath=..").locator(".sk-ui-font-mono").allTextContents()).map((l) =>
+      l.trim(),
+    );
+    const [signature = "", ...extra] = lines;
+    const fields = Object.fromEntries(
+      extra.map((line) => {
+        const [label = "", ...value] = line.split(": ");
+        return [label, value.join(": ")];
+      }),
+    );
+    return { address, fields, scheme, signature };
+  }
+
+  // Fields are keyed by the label the Verify screen shows, e.g. "Domain"
+  async verifyMessage(chainName: string, input: VerifyInput) {
+    await this.openChainAction(chainName, "Verify message");
+    if (input.address !== undefined) await this.drawer.getByLabel("Address", { exact: true }).fill(input.address);
+    await this.drawer.getByLabel("Message", { exact: true }).fill(input.message);
+    await this.drawer.getByLabel("Signature", { exact: true }).fill(input.signature);
+    for (const [label, value] of Object.entries(input.fields ?? {})) {
+      await this.drawer.getByLabel(label, { exact: true }).fill(value);
+    }
+    await this.drawer.getByRole("button", { name: "Verify signature" }).click();
+
+    const verdict = this.drawer.getByRole("status").filter({ hasText: /signature/ });
+    await expect(verdict).toBeVisible({ timeout: 60_000 });
+    return (await verdict.textContent())?.trim() ?? "";
   }
 
   async swap(amount: string) {

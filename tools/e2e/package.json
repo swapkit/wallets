@@ -10,8 +10,9 @@
   "scripts": {
     "extensions": "bun run src/extensions.ts",
     "report": "playwright show-report",
-    "test": "playwright test",
-    "test:headed": "HEADED=1 playwright test"
+    "test": "playwright test --project=swaps",
+    "test:headed": "HEADED=1 playwright test --project=swaps",
+    "test:signing": "playwright test --project=signing"
   },
   "type": "module",
   "version": "0.0.0"
