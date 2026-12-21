@@ -25,6 +25,7 @@ import {
   hardwareStandardsToOffer,
 } from "../../lib/hardware-derivation";
 import { truncateMiddle } from "../../lib/truncate";
+import { getTrezorSuiteWebErrorDescription } from "../../lib/wallet-connect-errors";
 import { useWalletsConfig } from "../../swapkit-config-context";
 import type { WalletDescriptor } from "../../types";
 import { ChainIcon } from "../simple/chain-icon";
@@ -219,6 +220,9 @@ function deviceErrorFromKey(err: unknown): string | undefined {
 function friendlyDeviceError(err: unknown): string | null {
   const fromKey = deviceErrorFromKey(err);
   if (fromKey && fromKey !== DEVICE_ERROR_MESSAGES.transport) return fromKey;
+
+  const trezorSuiteWeb = getTrezorSuiteWebErrorDescription(err);
+  if (trezorSuiteWeb) return trezorSuiteWeb;
 
   const lower = (err instanceof Error ? `${err.name}: ${err.message}` : String(err ?? "")).toLowerCase();
 
@@ -663,7 +667,7 @@ function XpubAddressPicker({
             className="sk-ui-flex sk-ui-items-start sk-ui-gap-2 sk-ui-rounded-md sk-ui-border sk-ui-border-foreground/40 sk-ui-bg-bg-surface sk-ui-px-3 sk-ui-py-2"
             role="alert">
             <AlertTriangleIcon className="sk-ui-mt-0.5 sk-ui-size-4 sk-ui-shrink-0 sk-ui-text-foreground" />
-            <p className="sk-ui-flex-1 sk-ui-text-foreground sk-ui-text-sm">{error}</p>
+            <p className="sk-ui-min-w-0 sk-ui-flex-1 sk-ui-break-words sk-ui-text-foreground sk-ui-text-sm">{error}</p>
             <Button
               className="sk-ui-shrink-0 sk-ui-gap-1.5"
               disabled={retrying}

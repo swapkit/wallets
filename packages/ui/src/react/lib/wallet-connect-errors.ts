@@ -35,21 +35,37 @@ function getErrorKey(error: unknown): string | undefined {
   return typeof key === "string" ? key : undefined;
 }
 
+type ErrorDescriber = (error: object, key: string | undefined) => string | undefined;
+
 // Walks the cause chain so the SDK error survives the wrapping done in the connect flow.
-export function getWalletConnectErrorDescription(error: unknown): string | undefined {
+function describeFromCauseChain(error: unknown, describe: ErrorDescriber): string | undefined {
   const seen = new Set<unknown>();
   let current: unknown = error;
 
   while (current && typeof current === "object" && !seen.has(current)) {
     seen.add(current);
-    const key = getErrorKey(current);
-    if (key && key in WALLET_CONNECT_ERROR_DESCRIPTIONS) return WALLET_CONNECT_ERROR_DESCRIPTIONS[key];
-    if (key?.startsWith("wallet_trezor_")) {
-      const trezorDescription = getTrezorSuiteWebDescription(current);
-      if (trezorDescription) return trezorDescription;
-    }
+    const description = describe(current, getErrorKey(current));
+    if (description) return description;
     current = (current as { cause?: unknown }).cause;
   }
+
+  return undefined;
+}
+
+const describeTrezorSuiteWebError: ErrorDescriber = (error, key) =>
+  key?.startsWith("wallet_trezor_") ? getTrezorSuiteWebDescription(error) : undefined;
+
+export function getTrezorSuiteWebErrorDescription(error: unknown): string | undefined {
+  return describeFromCauseChain(error, describeTrezorSuiteWebError);
+}
+
+export function getWalletConnectErrorDescription(error: unknown): string | undefined {
+  const description = describeFromCauseChain(error, (current, key) =>
+    key && key in WALLET_CONNECT_ERROR_DESCRIPTIONS
+      ? WALLET_CONNECT_ERROR_DESCRIPTIONS[key]
+      : describeTrezorSuiteWebError(current, key),
+  );
+  if (description) return description;
 
   if (isWalletRequestPending(error)) {
     return "Your wallet already has a connection request open. Open the wallet to approve or reject it, then try again.";
