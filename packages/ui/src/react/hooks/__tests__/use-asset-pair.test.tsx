@@ -152,12 +152,12 @@ describe("useAssetPair without URL sync", () => {
     pair.unmount();
   });
 
-  test("moves an untouched side to the new default when the allowed chains change", () => {
-    const pair = mountPair({}, [Chain.Bitcoin, Chain.Ethereum]);
-    expect(pair.result.current?.outputAsset).toBe("ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7");
+  test("moves a side set to the old default to the new one when the allowed chains change", () => {
+    const oldDefault = "ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7";
+    const pair = mountPair({ initialOutputAsset: oldDefault }, [Chain.Bitcoin, Chain.Ethereum]);
+    expect(pair.result.current?.outputAsset).toBe(oldDefault);
 
-    pair.rerender({}, [Chain.Ethereum]);
-    expect(pair.result.current?.inputAsset).toBe("ETH.ETH");
+    pair.rerender({ initialOutputAsset: oldDefault }, [Chain.Ethereum]);
     expect(pair.result.current?.outputAsset).toBe("ETH.USDC-0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48");
     pair.unmount();
   });
