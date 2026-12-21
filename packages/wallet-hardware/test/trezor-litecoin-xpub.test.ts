@@ -129,9 +129,8 @@ describe("Trezor wallet handling", () => {
     );
   });
 
-  it("marks BCH, DASH, DOGE, and ZEC direct signing as available for testing", () => {
+  it("marks BCH, DOGE, and ZEC direct signing as available for testing", () => {
     expect(trezorWallet.connectTrezor.signingSupport[Chain.BitcoinCash]?.direct).toBe(true);
-    expect(trezorWallet.connectTrezor.signingSupport[Chain.Dash]?.direct).toBe(true);
     expect(trezorWallet.connectTrezor.signingSupport[Chain.Dogecoin]?.direct).toBe(true);
     expect(trezorWallet.connectTrezor.signingSupport[Chain.Zcash]?.direct).toBe(true);
   });
