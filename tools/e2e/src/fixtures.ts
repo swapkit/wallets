@@ -5,10 +5,12 @@ import { type BrowserContext, test as base, chromium, type Page, type Request } 
 import { type ExtensionName, ensureExtension } from "./extensions";
 import { loadSeedPhrase } from "./seed";
 import { bitget } from "./wallets/bitget";
+import { okx } from "./wallets/okx";
+import { onekey } from "./wallets/onekey";
 import type { WalletDriver } from "./wallets/types";
 import { Widget } from "./widget";
 
-const DRIVERS: Partial<Record<ExtensionName, WalletDriver>> = { bitget };
+const DRIVERS: Partial<Record<ExtensionName, WalletDriver>> = { bitget, okx, onekey };
 
 async function getExtensionId(context: BrowserContext) {
   const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent("serviceworker"));
@@ -17,10 +19,9 @@ async function getExtensionId(context: BrowserContext) {
 
 export type ExtensionWallet = { context: BrowserContext; driver: WalletDriver; extensionId: string; version: string };
 
-type Options = { walletName: ExtensionName };
-type Fixtures = { wallet: ExtensionWallet; widget: Widget };
+type Fixtures = { wallet: ExtensionWallet; walletName: ExtensionName; widget: Widget };
 
-export const test = base.extend<Fixtures, Options>({
+export const test = base.extend<Fixtures>({
   wallet: async ({ walletName }, use, testInfo) => {
     const driver = DRIVERS[walletName];
     if (!driver) throw new Error(`No driver for ${walletName}`);
@@ -33,7 +34,8 @@ export const test = base.extend<Fixtures, Options>({
     const videoDir = testInfo.outputPath("video");
     const launch = (record = false) =>
       chromium.launchPersistentContext(profile, {
-        args: [`--disable-extensions-except=${path}`, `--load-extension=${path}`],
+        // Headless reports a tiny screen, and wallets that position their popup window against it (OneKey) fail to open it
+        args: [`--disable-extensions-except=${path}`, `--load-extension=${path}`, "--screen-info={1920x1080}"],
         channel: "chromium",
         headless: !process.env.HEADED,
         proxy: process.env.HTTPS_PROXY ? { bypass: "localhost,127.0.0.1", server: process.env.HTTPS_PROXY } : undefined,
@@ -43,11 +45,24 @@ export const test = base.extend<Fixtures, Options>({
 
     let context = await launch();
     const extensionId = await getExtensionId(context);
-    await driver.importSeed(context, extensionId, await loadSeedPhrase());
+    // Closing a context screenshots its pages for the failure report: blank them first so no typed seed is kept
+    const closeBlank = async () => {
+      await Promise.all(
+        context.pages().map((page) => page.goto("about:blank").catch(() => page.close().catch(() => {}))),
+      );
+      await context.close();
+    };
+    // Trace snapshots and screencast frames would show the pasted seed: nothing is recorded during the import
+    await context.tracing.stopChunk().catch(() => {});
+    await driver.importSeed(context, extensionId, await loadSeedPhrase()).catch(async (error) => {
+      await closeBlank();
+      throw error;
+    });
+    await context.tracing.startChunk().catch(() => {});
 
     // Extensions only open approval windows reliably after a restart that follows the import.
     // Recording starts here so the seed phrase typed during the import never ends up in a video.
-    await context.close();
+    await closeBlank();
     context = await launch(true);
     const opened: { at: number; page: Page }[] = [];
     context.on("page", (page) => opened.push({ at: Date.now(), page }));
@@ -70,7 +85,7 @@ export const test = base.extend<Fixtures, Options>({
       }
     }
   },
-  walletName: ["bitget", { option: true, scope: "worker" }],
+  walletName: ["bitget", { option: true }],
 
   widget: async ({ wallet }, use, testInfo) => {
     const page = await wallet.context.newPage();

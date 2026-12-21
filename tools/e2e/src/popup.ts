@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "@playwright/test";
+import type { BrowserContext, Frame, Page } from "@playwright/test";
 
 const POLL_MS = 1000;
 
@@ -8,19 +8,47 @@ function extensionPages(context: BrowserContext, extensionId: string) {
     .filter((page) => !page.isClosed() && page.url().startsWith(`chrome-extension://${extensionId}/`));
 }
 
-function readText(page: Page) {
-  return (
-    page
-      .locator("body")
-      // biome-ignore lint/nursery/useDomNodeTextContent: only visible text, Bitget keeps hidden screens in the DOM
-      .innerText()
-      .catch(() => "")
+// OKX renders its screens inside an iframe, so every frame counts
+async function readText(page: Page) {
+  const texts = await Promise.all(
+    page.frames().map((frame) =>
+      frame
+        .locator("body")
+        // biome-ignore lint/nursery/useDomNodeTextContent: only visible text, Bitget keeps hidden screens in the DOM
+        .innerText()
+        .catch(() => ""),
+    ),
   );
+  return texts.filter(Boolean).join("\n");
+}
+
+// Pages under SES lockdown (OneKey) refuse evaluate; Playwright's own click still checks the button is on top
+async function clickVisibleButton(frame: Frame, labels: string[]) {
+  for (const label of labels) {
+    const button = frame.getByRole("button", { exact: true, name: label }).filter({ visible: true }).last();
+    if (!(await button.isEnabled().catch(() => false))) continue;
+    if (
+      await button.click({ timeout: 2000 }).then(
+        () => true,
+        () => false,
+      )
+    )
+      return label;
+  }
+  return null;
 }
 
 // Extensions keep hidden dialogs in the DOM, so only the button that is really on top counts.
-function clickTopmostButton(page: Page, labels: string[]) {
-  return page
+export async function clickTopmostButton(page: Page, labels: string[]) {
+  for (const frame of [...page.frames()].reverse()) {
+    const clicked = await clickTopmostButtonIn(frame, labels);
+    if (clicked) return clicked;
+  }
+  return null;
+}
+
+function clickTopmostButtonIn(frame: Frame, labels: string[]) {
+  return frame
     .evaluate((wanted) => {
       const onTop = [...document.querySelectorAll<HTMLElement>("button,[role=button]")].filter((button) => {
         if ((button as HTMLButtonElement).disabled) return false;
@@ -40,7 +68,12 @@ function clickTopmostButton(page: Page, labels: string[]) {
       }
       return null;
     }, labels)
-    .catch(() => null);
+    .catch((error: Error) => (/SES_NO_EVAL/.test(error.message) ? clickVisibleButton(frame, labels) : null));
+}
+
+export async function isPopupOpen(context: BrowserContext, extensionId: string, contains: RegExp) {
+  for (const page of extensionPages(context, extensionId)) if (contains.test(await readText(page))) return true;
+  return false;
 }
 
 export function escapeRegExp(text: string) {

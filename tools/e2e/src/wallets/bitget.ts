@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
-import { approveInPopup, escapeRegExp } from "../popup";
+import { approveInPopup, clickTopmostButton, escapeRegExp, isPopupOpen } from "../popup";
+import { pasteSecret } from "../seed";
 import { EXTENSION_PASSWORD, type WalletDriver } from "./types";
 
 async function typePassword(page: Page) {
@@ -23,13 +24,31 @@ async function unlockIfLocked(page: Page) {
     await typePassword(page);
 }
 
+// A fresh import has no key for chains like Sui yet: Bitget offers to add it ("Add Sui assets"), then asks to connect again
+async function prepareConnection(page: Page) {
+  await unlockIfLocked(page);
+  for (const prompt of [/^Add \w+ assets$/, /^Public key added/]) {
+    if (
+      await page
+        .getByText(prompt)
+        .first()
+        .isVisible()
+        .catch(() => false)
+    )
+      await clickTopmostButton(page, ["Confirm"]);
+  }
+}
+
 export const bitget: WalletDriver = {
   async approveConnection(context, extensionId) {
-    await approveInPopup(context, extensionId, {
-      contains: /connection request/i,
-      labels: ["Connect"],
-      prepare: unlockIfLocked,
-    });
+    const match = { contains: /connection request/i, labels: ["Connect"], prepare: prepareConnection };
+    await approveInPopup(context, extensionId, match);
+    // The add-key prompt shows up after Connect and holds the request open until Connect is pressed again
+    for (let round = 0; round < 3; round++) {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      if (!(await isPopupOpen(context, extensionId, match.contains))) return;
+      await approveInPopup(context, extensionId, { ...match, timeoutMs: 15_000 }).catch(() => {});
+    }
   },
 
   async approveSignature(context, extensionId, message) {
@@ -64,8 +83,18 @@ export const bitget: WalletDriver = {
     const words = seed.split(/\s+/);
     const inputs = page.locator("input");
     await expect(inputs).toHaveCount(words.length);
-    for (const [index, word] of words.entries()) await inputs.nth(index).fill(word);
-    await page.getByRole("button", { name: "Confirm" }).click();
+    // Bitget now and then rejects the phrase and keeps Confirm disabled; pasting again recovers it
+    const confirm = page.getByRole("button", { name: "Confirm" });
+    for (let attempt = 1; ; attempt++) {
+      await pasteSecret(inputs.first(), seed);
+      const enabled = await expect(confirm)
+        .toBeEnabled({ timeout: 10_000 })
+        .then(() => true)
+        .catch(() => false);
+      if (enabled) break;
+      if (attempt === 3) throw new Error("Bitget did not accept the seed phrase");
+    }
+    await confirm.click();
 
     const pins = page.locator('input[type="password"]');
     await expect(pins).toHaveCount(2);

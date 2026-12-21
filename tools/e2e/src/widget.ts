@@ -12,6 +12,8 @@ type StoredTransaction = { hash: string; sellAsset: string; status: string };
 
 // Drives the widget the way a user does; every step goes through the visible UI.
 export class Widget {
+  private walletMode = false;
+
   constructor(
     readonly page: Page,
     readonly wallet: ExtensionWallet,
@@ -53,12 +55,19 @@ export class Widget {
 
   // Wallet mode only needs the wallet itself: no API key, no quotes
   async openWalletMode(chains: string[]) {
+    // TON Connect wallets refuse to connect without a dApp manifest; the test serves one
+    const manifestUrl = `${WIDGET_URL}/tonconnect-manifest.json`;
+    await this.wallet.context.route(manifestUrl, (route) =>
+      route.fulfill({ json: { iconUrl: `${WIDGET_URL}/swapkit-emblem.svg`, name: "SwapKit e2e", url: WIDGET_URL } }),
+    );
     const formValues = {
       developMode: true,
       enabledChains: chains,
       enabledWalletOptions: [this.wallet.driver.walletOption],
+      integrations: { tonConnect: { manifestUrl } },
       modes: ["swap", "wallet"],
     };
+    this.walletMode = true;
     await this.page.addInitScript((values) => {
       if (!localStorage.getItem("formValues")) localStorage.setItem("formValues", values);
     }, JSON.stringify(formValues));
@@ -80,7 +89,9 @@ export class Widget {
     await dialog.getByText(this.wallet.driver.widgetLabel, { exact: true }).first().click();
     await this.wallet.driver.approveConnection(this.wallet.context, this.wallet.extensionId);
 
-    await expect(this.walletButton).toBeVisible({ timeout: 60_000 });
+    // Wallet mode has no receive field to wait for; the swap tests keep their original check
+    const connected = this.walletMode ? this.walletButton : this.panel.getByText(/Receiving at 0x/);
+    await expect(connected).toBeVisible({ timeout: 60_000 });
   }
 
   get walletButton() {

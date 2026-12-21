@@ -8,7 +8,7 @@ export default defineConfig({
   // Swaps spend real funds and run nightly; signing moves nothing but needs unreleased code (see README)
   projects: [
     { name: "swaps", testMatch: "**/*.e2e.ts" },
-    { name: "signing", testMatch: "**/*.signing.ts" },
+    { name: "signing", testMatch: "**/*.signing.ts", timeout: 4 * 60_000, use: { actionTimeout: 20_000 } },
   ],
   reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
   // Real funds move: a failed run is investigated, never retried blindly.

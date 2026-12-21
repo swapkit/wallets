@@ -5,6 +5,8 @@ import { join } from "node:path";
 
 export const EXTENSIONS = {
   bitget: { id: "jiidiaalihmmhddjgbnbgdfflelocpak", name: "Bitget Wallet" },
+  okx: { id: "mcohilncbfahbmgdjkbpemcciiolgcge", name: "OKX Wallet" },
+  onekey: { id: "jnmbobjmhlngoefaiojfljckilhhlhcj", name: "OneKey" },
   trust: { id: "egjidjbpglichdcondbcbdnbeeppgdph", name: "Trust Wallet" },
 } as const;
 

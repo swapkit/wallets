@@ -24,29 +24,47 @@ The extensions are downloaded from the Chrome Web Store on first run and cached 
 
 ## Message signing (`bun run test:signing`)
 
-`tests/*.signing.ts` connect a wallet in the widget's wallet mode, sign a fixed message, approve it in the extension and check the signature with the widget's Verify screen and with the SDK verifiers. Nothing is broadcast and no API key is needed. They run in their own Playwright project, which the nightly workflow does not run yet, because they need code that is not released:
+`tests/*.signing.ts` connect a wallet in the widget's wallet mode, sign a fixed message, approve it in the extension, then check the signature with the widget's Verify screen and with the SDK verifiers. Nothing is broadcast and no API key is needed. These tests run in their own Playwright project, which the nightly workflow does not run yet, because they need unreleased code:
+
+- wallets PR 320 (`feature/verify-sui-ton-zcash-messages`): the Sign and Verify screens
+- wallets PR 321 (`feature/API-4647-extension-wallets-sign-sui-messages`): Sui signing for Bitget, OKX and OneKey
+- wallets PR 322 (`feature/API-4649-extension-wallets-sign-ton-messages`): TON signing for OneKey
+- sdk PRs 588, 589, 590, 593 and 594: `feature/zcash-message-signing`, `feature/sui-limit-order-cancel-signature`, `feature/API-4649-ton-limit-order-cancel-signature`, `feature/cardano-cip8-limit-order-cancel` and `feature/near-limit-order-cancel-signature`
 
 ```bash
-# 1. SDK with the pending message-signing branches, built
-cd ../sdk && git checkout -b local/signing origin/develop
-git merge origin/<each pending SDK branch>        # sdk PRs 588, 589, 590, 593, 594
+# 1. The SDK with the five branches merged, then built (never push this branch)
+cd sdk && git fetch origin && git checkout -b local/signing origin/feature/zcash-message-signing
+for b in sui-limit-order-cancel-signature API-4649-ton-limit-order-cancel-signature \
+  cardano-cip8-limit-order-cancel near-limit-order-cancel-signature; do git merge --no-edit origin/feature/$b; done
 bun install && bun run build:ci
 
-# 2. This repo with the widget and wallet branches merged (never push this branch)
-cd ../wallets && git checkout -b local/signing origin/feature/e2e-real-wallet-tests
-git merge origin/feature/verify-sui-ton-zcash-messages origin/<sui branch> origin/<ton branch>
-bun tools/e2e/link-local-sdk.ts ../sdk               # packs the SDK packages and overrides @swapkit/* with them
+# 2. This repo with the three wallets PRs merged (never push this branch)
+cd ../wallets && git fetch origin && git checkout -b local/signing origin/feature/e2e-real-wallet-tests
+git merge --no-edit origin/feature/verify-sui-ton-zcash-messages      # bun.lock conflicts: git checkout --theirs bun.lock
+git merge --no-edit origin/feature/API-4647-extension-wallets-sign-sui-messages
+git merge --no-edit origin/feature/API-4649-extension-wallets-sign-ton-messages
+bun tools/e2e/link-local-sdk.ts ../sdk   # packs the SDK packages and points every @swapkit/* dependency at them
 bun run build
 
-# 3. Run (seed phrase or keystore, see the table above)
+# 3. Run
 cd tools/e2e && E2E_SEED_PHRASE="..." bun run test:signing
 ```
 
-`link-local-sdk.ts` edits `package.json` and `bun.lock`; never commit them (`git checkout package.json bun.lock` undoes it). Re-run it after rebuilding the SDK.
+Merge conflicts you will hit:
+
+- **SDK:** `packages/helpers/src/types/wallet.ts`, `packages/plugins/src/swapkit/limitOrder.ts` and `packages/qa/README.md`. Keep both sides, and declare `ChainMessageSignatures` with both Cardano and Ton.
+- **Wallets:** `bun.lock` (take develop's version), and the Sui and TON PRs in `packages/wallet-extensions/src/helpers/messageSigning.ts` (keep both signers) and `onekey/index.ts` (`message: true` on both Sui and Ton).
+
+`link-local-sdk.ts` edits `package.json` and `bun.lock`. Never commit them: `git checkout package.json bun.lock` undoes it. Re-run it after every SDK rebuild.
+
+Wallet status on 2026-12-21:
+
+- **Pass:** Bitget on Solana and Sui, OKX on Sui.
+- **OneKey fails at Connect** (Sui and TON) where its backend (`*.onekeycn.com`) is unreachable: it shows "No account" and Approve stays disabled.
 
 ## Adding coverage
 
-- A new wallet: add it to `src/extensions.ts` and write its driver in `src/wallets/` (import seed, unlock, approve connection, transaction and signature).
+- A new wallet: add it to `src/extensions.ts` and write its driver in `src/wallets/` (import seed, unlock, approve connection, transaction and signature). Enter the seed with `pasteSecret`, never `fill`: Playwright traces and reports keep every typed value.
 - A new flow: add a `tests/*.e2e.ts` file that uses the `widget` fixture and checks the result on chain.
 
 Keep amounts small and send funds back to the same seed so the wallet does not drain.

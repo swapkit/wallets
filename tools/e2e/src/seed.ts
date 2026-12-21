@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { decryptFromKeystore } from "@swapkit/wallet-keystore";
 
 // E2E_SEED_PHRASE for local runs, or the encrypted keystore stored as CI secrets.
@@ -10,4 +11,31 @@ export async function loadSeedPhrase() {
   }
 
   return (await decryptFromKeystore(JSON.parse(E2E_KEYSTORE_JSON), E2E_KEYSTORE_PASSWORD)).trim();
+}
+
+// Traces and reports record every value typed or filled, so the seed reaches the wallet through the clipboard:
+// a throwaway page writes it there via a binding and the wallet page gets a paste key press
+export async function pasteSecret(target: Locator, secret: string) {
+  const page = target.page();
+  const origin = "https://e2e-clipboard.invalid";
+  const helper = await page.context().newPage();
+  await helper.route(`${origin}/`, (route) => route.fulfill({ body: "<html></html>", contentType: "text/html" }));
+  await helper.goto(`${origin}/`);
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin });
+  await helper.exposeFunction("__e2eSecret", () => secret);
+  const write = (clear: boolean) =>
+    helper.evaluate(async (empty) => {
+      const value = empty ? "" : await (window as unknown as { __e2eSecret: () => Promise<string> }).__e2eSecret();
+      await navigator.clipboard.writeText(value);
+    }, clear);
+
+  await helper.bringToFront();
+  await write(false);
+  await page.bringToFront();
+  await target.click();
+  await page.keyboard.press("ControlOrMeta+V");
+  await helper.bringToFront();
+  await write(true);
+  await helper.close();
+  await page.bringToFront();
 }
