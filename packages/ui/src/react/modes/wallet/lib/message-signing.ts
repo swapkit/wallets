@@ -10,40 +10,38 @@ import {
 import { getErrorKey } from "../../../lib/api-errors";
 import { isUserRejection } from "../../../lib/user-rejection";
 
-// Schemes whose signature covers more than the message, so verifying needs the extra fields the wallet returned.
-const SignedDataScheme = { CIP8: "cip8", NEP413: "nep413", TonSignData: "tonSignData" } as const;
-type SignedDataScheme = (typeof SignedDataScheme)[keyof typeof SignedDataScheme];
+const DetailedScheme = { CIP8: "cip8", NEP413: "nep413", TonConnect: "tonConnect" } as const;
+type DetailedScheme = (typeof DetailedScheme)[keyof typeof DetailedScheme];
 
-export type MessageScheme = MessageSignatureScheme | SignedDataScheme | "eip191";
+export type MessageScheme = MessageSignatureScheme | DetailedScheme | "eip191";
 
 export type SignatureField = { key: string; label: string; placeholder: string };
 
-type SignedDataMethod = "signData" | "signNep413Message";
+type SigningMethod = "signMessage" | "signNep413Message";
 
 type SigningWallet =
-  | (Pick<ChainWallet<Chain>, "chain" | "signing" | "signMessage"> &
+  | (Pick<ChainWallet<Chain>, "chain" | "signing"> &
       Partial<Pick<ChainWallet<Chain>, "walletType">> &
-      Partial<Record<SignedDataMethod, (message: string) => Promise<Record<string, unknown>>>>)
+      Partial<Record<SigningMethod, (message: string) => Promise<unknown>>>)
   | undefined;
 
-const SIGNED_DATA_SCHEMES: Partial<Record<Chain, SignedDataScheme>> = {
-  [Chain.Cardano]: SignedDataScheme.CIP8,
-  [Chain.Near]: SignedDataScheme.NEP413,
-  [Chain.Ton]: SignedDataScheme.TonSignData,
+const DETAILED_SCHEMES: Partial<Record<Chain, DetailedScheme>> = {
+  [Chain.Cardano]: DetailedScheme.CIP8,
+  [Chain.Near]: DetailedScheme.NEP413,
+  [Chain.Ton]: DetailedScheme.TonConnect,
 };
 
-// `from` names the field in the wallet's reply when it differs from `key`.
-const SIGNED_DATA_SPECS: Record<
-  SignedDataScheme,
-  { method: SignedDataMethod; fields: (SignatureField & { from?: string })[] }
+const DETAILED_SPECS: Record<
+  DetailedScheme,
+  { method: SigningMethod; fields: (SignatureField & { from?: string })[] }
 > = {
-  [SignedDataScheme.CIP8]: {
+  [DetailedScheme.CIP8]: {
     fields: [
       { from: "key", key: "publicKey", label: "Public key", placeholder: "COSE_Key returned with the signature" },
     ],
-    method: "signData",
+    method: "signMessage",
   },
-  [SignedDataScheme.NEP413]: {
+  [DetailedScheme.NEP413]: {
     fields: [
       { key: "publicKey", label: "Public key", placeholder: "ed25519:…" },
       { key: "nonce", label: "Nonce", placeholder: "Base64 nonce the wallet signed" },
@@ -51,12 +49,12 @@ const SIGNED_DATA_SPECS: Record<
     ],
     method: "signNep413Message",
   },
-  [SignedDataScheme.TonSignData]: {
+  [DetailedScheme.TonConnect]: {
     fields: [
       { key: "domain", label: "Domain", placeholder: "App domain the wallet signed for" },
       { key: "timestamp", label: "Timestamp", placeholder: "Unix seconds the wallet signed at" },
     ],
-    method: "signData",
+    method: "signMessage",
   },
 };
 
@@ -66,15 +64,15 @@ const SCHEME_LABELS: Record<MessageScheme, string> = {
   [MessageSignatureScheme.ED25519]: "Ed25519",
   [MessageSignatureScheme.SuiPersonalMessage]: "Sui personal message",
   [MessageSignatureScheme.TIP191]: "TIP-191",
-  [SignedDataScheme.CIP8]: "CIP-8",
-  [SignedDataScheme.NEP413]: "NEP-413",
-  [SignedDataScheme.TonSignData]: "TON signData",
+  [DetailedScheme.CIP8]: "CIP-8",
+  [DetailedScheme.NEP413]: "NEP-413",
+  [DetailedScheme.TonConnect]: "TON Connect",
   eip191: "EIP-191",
 };
 
 const VERIFIABLE_CHAINS: ReadonlySet<Chain> = new Set([
   ...Object.values(MessageSignatureSchemeChains).flat(),
-  ...(Object.keys(SIGNED_DATA_SCHEMES) as Chain[]),
+  ...(Object.keys(DETAILED_SCHEMES) as Chain[]),
 ]);
 
 function isEVMChain(chain: Chain) {
@@ -90,45 +88,45 @@ export function canVerifyMessages(chain: Chain) {
 }
 
 export function getSignatureFields(chain: Chain): SignatureField[] {
-  const scheme = SIGNED_DATA_SCHEMES[chain];
+  const scheme = DETAILED_SCHEMES[chain];
   return scheme
-    ? SIGNED_DATA_SPECS[scheme].fields.map(({ key, label, placeholder }) => ({ key, label, placeholder }))
+    ? DETAILED_SPECS[scheme].fields.map(({ key, label, placeholder }) => ({ key, label, placeholder }))
     : [];
 }
 
-// Only the keystore signs the extra-field schemes for now.
-function getSignedDataSpec(wallet: NonNullable<SigningWallet>) {
-  const scheme = SIGNED_DATA_SCHEMES[wallet.chain];
+function getDetailedSpec(wallet: NonNullable<SigningWallet>) {
+  const scheme = DETAILED_SCHEMES[wallet.chain];
   if (!scheme || wallet.walletType !== WalletOption.KEYSTORE) return undefined;
-  const spec = SIGNED_DATA_SPECS[scheme];
+  const spec = DETAILED_SPECS[scheme];
   return typeof wallet[spec.method] === "function" ? spec : undefined;
 }
 
-// EVM wallets sign EIP-191 text without declaring it; every other chain must declare the `message` capability.
 export function canSignMessages(wallet: SigningWallet) {
-  if (wallet && SIGNED_DATA_SCHEMES[wallet.chain]) return !!getSignedDataSpec(wallet);
+  if (wallet && DETAILED_SCHEMES[wallet.chain]) return !!getDetailedSpec(wallet);
   if (typeof wallet?.signMessage !== "function") return false;
   return isEVMChain(wallet.chain) || wallet.signing?.message === true;
 }
 
 export async function signWithWallet(wallet: NonNullable<SigningWallet>, message: string) {
-  const spec = getSignedDataSpec(wallet);
+  const spec = getDetailedSpec(wallet);
   const sign = spec ? wallet[spec.method] : undefined;
   if (spec && sign) {
-    const reply = await sign(message);
+    const reply = (await sign(message)) as Record<string, unknown>;
     const fields = Object.fromEntries(spec.fields.map(({ from, key }) => [key, String(reply[from ?? key] ?? "")]));
     return { fields, signature: String(reply.signature ?? "") };
   }
-  if (!wallet.signMessage) {
+
+  const signature = await wallet.signMessage?.(message);
+  if (typeof signature !== "string") {
     throw new SwapKitError("core_wallet_sign_message_not_supported", { chain: wallet.chain });
   }
-  return { signature: await wallet.signMessage(message) };
+  return { signature };
 }
 
 export async function getMessageScheme(chain: Chain, address: string): Promise<MessageScheme | undefined> {
   if (isEVMChain(chain)) return "eip191";
-  const signedDataScheme = SIGNED_DATA_SCHEMES[chain];
-  if (signedDataScheme) return signedDataScheme;
+  const detailedScheme = DETAILED_SCHEMES[chain];
+  if (detailedScheme) return detailedScheme;
   if (chain === Chain.Solana) return MessageSignatureScheme.ED25519;
   if (chain === Chain.Sui) return MessageSignatureScheme.SuiPersonalMessage;
   if (chain === Chain.Tron) return MessageSignatureScheme.TIP191;
@@ -156,18 +154,18 @@ async function verifyWithScheme(chain: Chain, scheme: MessageScheme | undefined,
       const { verifyTronSignedMessage } = await import("@swapkit/toolboxes/tron");
       return verifyTronSignedMessage(params);
     }
-    case SignedDataScheme.TonSignData: {
+    case DetailedScheme.TonConnect: {
       const { domain, timestamp } = fields;
       if (!domain || !timestamp || !/^\d+$/.test(timestamp)) return false;
       const { verifyTonSignedData } = await import("@swapkit/toolboxes/ton");
       return verifyTonSignedData({ ...params, domain, timestamp: Number(timestamp) });
     }
-    case SignedDataScheme.CIP8: {
+    case DetailedScheme.CIP8: {
       if (!fields.publicKey) return false;
       const { verifyCardanoSignedMessage } = await import("@swapkit/toolboxes/cardano");
       return verifyCardanoSignedMessage({ ...params, publicKey: fields.publicKey });
     }
-    case SignedDataScheme.NEP413: {
+    case DetailedScheme.NEP413: {
       const { nonce, publicKey, recipient } = fields;
       if (!nonce || !publicKey || !recipient) return false;
       const { verifyNearSignedMessage } = await import("@swapkit/toolboxes/near");

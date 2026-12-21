@@ -19,10 +19,9 @@ describe("canSignMessages", () => {
   });
 
   test("offers TON, Cardano and NEAR signing on the keystore only", () => {
-    const signData = async () => ({ signature: "signature" });
-    expect(canSignMessages({ chain: Chain.Ton, signData, walletType: WalletOption.KEYSTORE })).toBe(true);
-    expect(canSignMessages({ chain: Chain.Ton, signData, walletType: WalletOption.OKX })).toBe(false);
-    expect(canSignMessages({ chain: Chain.Near, signData, walletType: WalletOption.KEYSTORE })).toBe(false);
+    expect(canSignMessages({ chain: Chain.Ton, signMessage, walletType: WalletOption.KEYSTORE })).toBe(true);
+    expect(canSignMessages({ chain: Chain.Ton, signMessage, walletType: WalletOption.OKX })).toBe(false);
+    expect(canSignMessages({ chain: Chain.Near, signMessage, walletType: WalletOption.KEYSTORE })).toBe(false);
   });
 });
 
@@ -41,7 +40,7 @@ describe("getMessageScheme", () => {
       MessageSignatureScheme.BIP137,
     );
     expect(await getMessageScheme(Chain.Sui, "0x2")).toBe(MessageSignatureScheme.SuiPersonalMessage);
-    expect(await getMessageScheme(Chain.Ton, "EQ")).toBe("tonSignData");
+    expect(await getMessageScheme(Chain.Ton, "EQ")).toBe("tonConnect");
     expect(await getMessageScheme(Chain.Cardano, "addr1")).toBe("cip8");
     expect(await getMessageScheme(Chain.Near, "alice.near")).toBe("nep413");
     expect(await getMessageScheme(Chain.Ethereum, "0x0000000000000000000000000000000000000000")).toBe("eip191");
