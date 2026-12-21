@@ -30,6 +30,11 @@ describe("getMessageScheme", () => {
     expect(await getMessageScheme(Chain.Tron, "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t")).toBe(
       MessageSignatureScheme.TIP191,
     );
+    expect(await getMessageScheme(Chain.Zcash, "t1UYsZVJkLPeMjxEtACvSxfWuNmddpWfxzs")).toBe(
+      MessageSignatureScheme.BIP137,
+    );
+    expect(await getMessageScheme(Chain.Sui, "0x2")).toBe(MessageSignatureScheme.SuiPersonalMessage);
+    expect(await getMessageScheme(Chain.Ton, "EQ")).toBe(MessageSignatureScheme.TonSignData);
     expect(await getMessageScheme(Chain.Ethereum, "0x0000000000000000000000000000000000000000")).toBe("eip191");
     expect(await getMessageScheme(Chain.Cosmos, "cosmos1")).toBeUndefined();
   });
@@ -42,6 +47,20 @@ describe("verifySignedMessage", () => {
       scheme: MessageSignatureScheme.BIP137,
       valid: false,
     });
+  });
+
+  test("accepts a Sui wallet signature for its own address and message only", async () => {
+    const params = {
+      address: "0xb8282cb919d560e139cdee068087fd7a6255aa9beb03c0721b3d96c34ea46bc3",
+      chain: Chain.Sui,
+      message: "Holaa",
+      signature:
+        "AMp+IjDv9ECLd9XVN80BtpfMFlaNy4bgwFO0UQE2ePjfGjfb+jqy8ubZ1oOlJvItBp53mVQXhf063lp5MJCpSQHYY6wOldT1Jpc6aHc06E32yNIi4fijgJm/hoXnjwZOPQ==",
+    };
+    const scheme = MessageSignatureScheme.SuiPersonalMessage;
+
+    expect(await verifySignedMessage(params)).toEqual({ scheme, valid: true });
+    expect(await verifySignedMessage({ ...params, message: "Hola" })).toEqual({ scheme, valid: false });
   });
 });
 

@@ -16,7 +16,9 @@ const SCHEME_LABELS: Record<MessageScheme, string> = {
   [MessageSignatureScheme.BIP137]: "BIP-137",
   [MessageSignatureScheme.BIP322]: "BIP-322",
   [MessageSignatureScheme.ED25519]: "Ed25519",
+  [MessageSignatureScheme.SuiPersonalMessage]: "Sui personal message",
   [MessageSignatureScheme.TIP191]: "TIP-191",
+  [MessageSignatureScheme.TonSignData]: "TON signData",
   eip191: "EIP-191",
 };
 
@@ -43,7 +45,9 @@ export function canSignMessages(wallet: SigningWallet) {
 export async function getMessageScheme(chain: Chain, address: string): Promise<MessageScheme | undefined> {
   if (isEVMChain(chain)) return "eip191";
   if (chain === Chain.Solana) return MessageSignatureScheme.ED25519;
+  if (chain === Chain.Sui) return MessageSignatureScheme.SuiPersonalMessage;
   if (chain === Chain.Tron) return MessageSignatureScheme.TIP191;
+  if (chain === Chain.Ton) return MessageSignatureScheme.TonSignData;
 
   const { getBitcoinMessageSignatureScheme, isBIP137Chain } = await import("@swapkit/toolboxes/utxo");
   if (!isBIP137Chain(chain)) return undefined;
@@ -58,9 +62,17 @@ async function verifyWithScheme(chain: Chain, scheme: MessageScheme | undefined,
       const { verifySolanaSignedMessage } = await import("@swapkit/toolboxes/solana");
       return verifySolanaSignedMessage(params);
     }
+    case MessageSignatureScheme.SuiPersonalMessage: {
+      const { verifySuiSignedMessage } = await import("@swapkit/toolboxes/sui");
+      return verifySuiSignedMessage(params);
+    }
     case MessageSignatureScheme.TIP191: {
       const { verifyTronSignedMessage } = await import("@swapkit/toolboxes/tron");
       return verifyTronSignedMessage(params);
+    }
+    case MessageSignatureScheme.TonSignData: {
+      const { verifyTonSignedMessage } = await import("@swapkit/toolboxes/ton");
+      return verifyTonSignedMessage(params);
     }
     case MessageSignatureScheme.BIP322: {
       const { verifyBIP322SignedMessage } = await import("@swapkit/toolboxes/utxo");
