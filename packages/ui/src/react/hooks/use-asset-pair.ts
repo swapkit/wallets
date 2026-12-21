@@ -10,7 +10,6 @@ import { useWalletsConfig } from "../swapkit-config-context";
 import { useAssetResolution, useMarkAssetResolved } from "./use-asset-resolution";
 import { useWidgetStateParam } from "./use-widget-state-param";
 
-// One side of the pair: empty until its asset resolves, and cleared for good once it turns out not to exist.
 function useResolvedAssetParam({
   trustedAssets,
   ...param
@@ -23,7 +22,6 @@ function useResolvedAssetParam({
     if (requestedAsset && resolution === "unknown") setRequestedAsset("");
   }, [requestedAsset, resolution, setRequestedAsset]);
 
-  // Anything picked inside the widget is already a real asset, so it never waits on a lookup.
   const setAsset = useCallback(
     (asset: string) => {
       markAssetResolved(asset);

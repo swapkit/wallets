@@ -16,7 +16,6 @@ function parseAsset(identifier: string) {
   }
 }
 
-// An identifier can come from a link or a host prop, so a token only counts as selected once the API lists it.
 export function useAssetResolution(identifier: string, { trusted }: { trusted: boolean }): AssetResolution {
   const apiConfig = useApiConfig();
   const asset = useMemo(() => parseAsset(identifier), [identifier]);
@@ -31,7 +30,6 @@ export function useAssetResolution(identifier: string, { trusted }: { trusted: b
   });
 
   if (!asset) return "unknown";
-  // A failed lookup says nothing about the token, so it must not hide a real one.
   if (!needsLookup || isListed || isError) return "resolved";
   return isListed === false ? "unknown" : "pending";
 }
@@ -43,7 +41,6 @@ export function useMarkAssetResolved() {
   return useCallback(
     (identifier: string) => {
       const queryKey = [ASSET_RESOLUTION_QUERY_KEY, apiConfig.key, identifier];
-      // A lookup still in flight for this identifier must not land after the pick and undo it.
       void queryClient.cancelQueries({ exact: true, queryKey });
       queryClient.setQueryData(queryKey, true);
     },
