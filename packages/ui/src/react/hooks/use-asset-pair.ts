@@ -30,7 +30,7 @@ function useResolvedAssetParam({
     [markAssetResolved, setRequestedAsset],
   );
 
-  return [resolution === "resolved" ? requestedAsset : "", setAsset] as const;
+  return [resolution === "resolved" ? requestedAsset : "", setAsset, requestedAsset] as const;
 }
 
 export function useAssetPair({
@@ -81,7 +81,7 @@ export function useAssetPair({
     value: storedAmount,
   });
   const trustedAssets = [defaultAssetPair.input, defaultAssetPair.output];
-  const [inputAsset, setInputAsset] = useResolvedAssetParam({
+  const [inputAsset, setInputAsset, requestedInputAsset] = useResolvedAssetParam({
     defaultValue: inputAssetProp || defaultAssetPair.input,
     key: "input_asset",
     onChange: setStoredInputAsset,
@@ -89,7 +89,7 @@ export function useAssetPair({
     trustedAssets,
     value: storedInputAsset,
   });
-  const [outputAsset, setOutputAsset] = useResolvedAssetParam({
+  const [outputAsset, setOutputAsset, requestedOutputAsset] = useResolvedAssetParam({
     defaultValue: outputAssetProp || defaultAssetPair.output,
     key: "output_asset",
     onChange: setStoredOutputAsset,
@@ -107,8 +107,8 @@ export function useAssetPair({
     const prev = previousDefaultPair.current;
     const inputDisallowed = inputAssetChain && !isChainAllowed(inputAssetChain);
     const outputDisallowed = outputAssetChain && !isChainAllowed(outputAssetChain);
-    const inputUntouched = inputAsset === prev.input;
-    const outputUntouched = outputAsset === prev.output;
+    const inputUntouched = requestedInputAsset === prev.input;
+    const outputUntouched = requestedOutputAsset === prev.output;
     const defaultsChanged = prev.input !== defaultAssetPair.input || prev.output !== defaultAssetPair.output;
 
     if (inputDisallowed || (defaultsChanged && inputUntouched)) {
@@ -119,8 +119,8 @@ export function useAssetPair({
     }
     previousDefaultPair.current = defaultAssetPair;
   }, [
-    inputAsset,
-    outputAsset,
+    requestedInputAsset,
+    requestedOutputAsset,
     inputAssetChain,
     outputAssetChain,
     isChainAllowed,

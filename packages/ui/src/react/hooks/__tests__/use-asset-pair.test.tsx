@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import "../../__tests__/setup-dom";
 
-import { SwapKitApi, swapKitConfigStore } from "@swapkit/helpers";
+import { Chain, SwapKitApi, swapKitConfigStore } from "@swapkit/helpers";
 import { NuqsAdapter } from "nuqs/adapters/react";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
@@ -38,7 +38,7 @@ const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve
 
 type PairProps = Omit<Parameters<typeof useAssetPair>[0], "syncUrl">;
 
-function mountPair(initialProps: PairProps = {}) {
+function mountPair(initialProps: PairProps = {}, initialChains?: Chain[]) {
   const result: { current?: ReturnType<typeof useAssetPair> } = {};
   function Probe(props: PairProps) {
     result.current = useAssetPair({ ...props, syncUrl: false });
@@ -46,12 +46,12 @@ function mountPair(initialProps: PairProps = {}) {
   }
 
   const root = createRoot(document.createElement("div"));
-  const render = (props: PairProps) =>
+  const render = (props: PairProps, chains = initialChains) =>
     act(() => {
       root.render(
         <NuqsAdapter>
           <SwapKitQueryClientProvider>
-            <SwapKitConfigProvider>
+            <SwapKitConfigProvider chains={chains}>
               <Probe {...props} />
             </SwapKitConfigProvider>
           </SwapKitQueryClientProvider>
@@ -149,6 +149,16 @@ describe("useAssetPair without URL sync", () => {
     resolve();
     await settle();
     expect(pair.result.current?.inputAsset).toBe(UNLISTED);
+    pair.unmount();
+  });
+
+  test("moves an untouched side to the new default when the allowed chains change", () => {
+    const pair = mountPair({}, [Chain.Bitcoin, Chain.Ethereum]);
+    expect(pair.result.current?.outputAsset).toBe("ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7");
+
+    pair.rerender({}, [Chain.Ethereum]);
+    expect(pair.result.current?.inputAsset).toBe("ETH.ETH");
+    expect(pair.result.current?.outputAsset).toBe("ETH.USDC-0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48");
     pair.unmount();
   });
 });
