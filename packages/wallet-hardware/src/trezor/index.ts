@@ -1131,13 +1131,7 @@ async function getTrezorWallet<T extends Chain>({
 
       const signTransactionWithMultipleInputs = async (
         tx: Transaction,
-        inputs: Array<{
-          derivationIndex: number;
-          hash: string;
-          index: number;
-          isChange: boolean;
-          value: number;
-        }>,
+        inputs: Array<{ derivationIndex: number; hash: string; index: number; isChange: boolean; value: number }>,
         memo = "",
       ) => {
         await assertTransactionCarriesMemo(tx, memo, chain);
@@ -1218,11 +1212,7 @@ async function getTrezorWallet<T extends Chain>({
 
         const inputsWithDerivation = selectedInputs.map((input: { hash: string; index: number; value: number }) => {
           const utxoInfo = utxos.find((u) => u.hash === input.hash && u.index === input.index);
-          return {
-            ...input,
-            derivationIndex: utxoInfo?.derivationIndex ?? 0,
-            isChange: utxoInfo?.isChange ?? false,
-          };
+          return { ...input, derivationIndex: utxoInfo?.derivationIndex ?? 0, isChange: utxoInfo?.isChange ?? false };
         });
 
         const signedTxHex = await signTransactionWithMultipleInputs(tx as Transaction, inputsWithDerivation, memo);
