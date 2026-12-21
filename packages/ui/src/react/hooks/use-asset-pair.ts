@@ -10,6 +10,31 @@ import { useWalletsConfig } from "../swapkit-config-context";
 import { useAssetResolution, useMarkAssetResolved } from "./use-asset-resolution";
 import { useWidgetStateParam } from "./use-widget-state-param";
 
+// One side of the pair: empty until its asset resolves, and cleared for good once it turns out not to exist.
+function useResolvedAssetParam({
+  trustedAssets,
+  ...param
+}: Parameters<typeof useWidgetStateParam>[0] & { trustedAssets: string[] }) {
+  const [requestedAsset, setRequestedAsset] = useWidgetStateParam(param);
+  const resolution = useAssetResolution(requestedAsset, { trusted: trustedAssets.includes(requestedAsset) });
+  const markAssetResolved = useMarkAssetResolved();
+
+  useEffect(() => {
+    if (requestedAsset && resolution === "unknown") setRequestedAsset("");
+  }, [requestedAsset, resolution, setRequestedAsset]);
+
+  // Anything picked inside the widget is already a real asset, so it never waits on a lookup.
+  const setAsset = useCallback(
+    (asset: string) => {
+      markAssetResolved(asset);
+      setRequestedAsset(asset);
+    },
+    [markAssetResolved, setRequestedAsset],
+  );
+
+  return [resolution === "resolved" ? requestedAsset : "", setAsset] as const;
+}
+
 export function useAssetPair({
   initialInputAsset,
   initialOutputAsset,
@@ -57,56 +82,23 @@ export function useAssetPair({
     syncUrl,
     value: storedAmount,
   });
-  const [requestedInputAsset, setRequestedInputAsset] = useWidgetStateParam({
+  const trustedAssets = [defaultAssetPair.input, defaultAssetPair.output];
+  const [inputAsset, setInputAsset] = useResolvedAssetParam({
     defaultValue: inputAssetProp || defaultAssetPair.input,
     key: "input_asset",
     onChange: setStoredInputAsset,
     syncUrl,
+    trustedAssets,
     value: storedInputAsset,
   });
-  const [requestedOutputAsset, setRequestedOutputAsset] = useWidgetStateParam({
+  const [outputAsset, setOutputAsset] = useResolvedAssetParam({
     defaultValue: outputAssetProp || defaultAssetPair.output,
     key: "output_asset",
     onChange: setStoredOutputAsset,
     syncUrl,
+    trustedAssets,
     value: storedOutputAsset,
   });
-
-  const isDefaultAsset = (asset: string) => asset === defaultAssetPair.input || asset === defaultAssetPair.output;
-  const inputResolution = useAssetResolution(requestedInputAsset, { trusted: isDefaultAsset(requestedInputAsset) });
-  const outputResolution = useAssetResolution(requestedOutputAsset, { trusted: isDefaultAsset(requestedOutputAsset) });
-
-  useEffect(() => {
-    if (requestedInputAsset && inputResolution === "unknown") setRequestedInputAsset("");
-    if (requestedOutputAsset && outputResolution === "unknown") setRequestedOutputAsset("");
-  }, [
-    inputResolution,
-    outputResolution,
-    requestedInputAsset,
-    requestedOutputAsset,
-    setRequestedInputAsset,
-    setRequestedOutputAsset,
-  ]);
-
-  // Anything picked inside the widget is already a real asset, so it never waits on a lookup.
-  const markAssetResolved = useMarkAssetResolved();
-  const setInputAsset = useCallback(
-    (asset: string) => {
-      markAssetResolved(asset);
-      setRequestedInputAsset(asset);
-    },
-    [markAssetResolved, setRequestedInputAsset],
-  );
-  const setOutputAsset = useCallback(
-    (asset: string) => {
-      markAssetResolved(asset);
-      setRequestedOutputAsset(asset);
-    },
-    [markAssetResolved, setRequestedOutputAsset],
-  );
-
-  const inputAsset = inputResolution === "resolved" ? requestedInputAsset : "";
-  const outputAsset = outputResolution === "resolved" ? requestedOutputAsset : "";
 
   const inputAssetChain = useMemo(() => getAssetChain(inputAsset), [inputAsset]);
   const outputAssetChain = useMemo(() => getAssetChain(outputAsset), [outputAsset]);

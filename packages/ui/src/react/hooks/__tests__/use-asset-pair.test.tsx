@@ -19,10 +19,12 @@ const UNLISTED = "ETH.FAKE-0X000000000000000000000000000000000000DEAD";
 // Swapped per test to drive the listed / unlisted / failing lookups.
 let listedTokens: string[] = [USDT];
 let failLookup = false;
+let pendingLookup: Promise<void> | null = null;
 
-const searchTokensSpy = spyOn(SwapKitApi, "searchTokens").mockImplementation((() => {
-  if (failLookup) return Promise.reject(new Error("search down"));
-  return Promise.resolve({ tokens: listedTokens.map((identifier) => ({ decimals: 6, identifier, ticker: "T" })) });
+const searchTokensSpy = spyOn(SwapKitApi, "searchTokens").mockImplementation((async () => {
+  await pendingLookup;
+  if (failLookup) throw new Error("search down");
+  return { tokens: listedTokens.map((identifier) => ({ decimals: 6, identifier, ticker: "T" })) };
 }) as unknown as typeof SwapKitApi.searchTokens);
 
 const { apiKeys } = swapKitConfigStore.getState();
@@ -66,6 +68,7 @@ describe("useAssetPair without URL sync", () => {
     resetWidgetFormStore();
     listedTokens = [USDT];
     failLookup = false;
+    pendingLookup = null;
   });
 
   test("keeps the pair and the pending operation when the panel remounts", () => {
@@ -135,6 +138,18 @@ describe("useAssetPair without URL sync", () => {
     const pair = mountPair({ initialOutputAsset: "ETH.USDC-0XA0B86991C6218B36C1D19D4A2E9EB0CE3606EB48" });
     await settle();
     expect(pair.result.current?.outputAsset).toBe("ETH.USDC-0XA0B86991C6218B36C1D19D4A2E9EB0CE3606EB48");
+    pair.unmount();
+  });
+
+  test("keeps a token picked in the widget when its earlier lookup comes back empty", async () => {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    pendingLookup = promise;
+    const pair = mountPair({ initialInputAsset: UNLISTED });
+
+    act(() => pair.result.current?.setInputAsset(UNLISTED));
+    resolve();
+    await settle();
+    expect(pair.result.current?.inputAsset).toBe(UNLISTED);
     pair.unmount();
   });
 });
