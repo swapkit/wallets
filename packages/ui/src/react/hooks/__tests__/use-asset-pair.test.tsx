@@ -16,7 +16,6 @@ import { useAssetPair } from "../use-asset-pair";
 const USDT = "ETH.USDT-0XDAC17F958D2EE523A2206206994597C13D831EC7";
 const UNLISTED = "ETH.FAKE-0X000000000000000000000000000000000000DEAD";
 
-// Swapped per test to drive the listed / unlisted / failing lookups.
 let listedTokens: string[] = [USDT];
 let failLookup = false;
 let pendingLookup: Promise<void> | null = null;
