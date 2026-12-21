@@ -1,6 +1,6 @@
 "use client";
 
-import type { Chain } from "@swapkit/helpers";
+import { Chain } from "@swapkit/helpers";
 import { Check, CircleCheck, CircleX, Copy } from "lucide-react";
 import { type ReactNode, useId, useState } from "react";
 import { cn } from "../../../../lib/utils";
@@ -18,6 +18,7 @@ import {
   getSchemeLabel,
   getSignMessageErrorText,
   type MessageScheme,
+  signWithWallet,
   verifySignedMessage,
 } from "../lib/message-signing";
 import { FormNotice } from "./drawer-feedback";
@@ -57,21 +58,35 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   );
 }
 
-type Signed = { address: string; message: string; signature: string; scheme: MessageScheme | undefined };
+type Signed = {
+  address: string;
+  message: string;
+  signature: string;
+  scheme: MessageScheme | undefined;
+  domain?: string;
+  timestamp?: number;
+};
 
 function SignatureResult({ signed }: { signed: Signed }) {
   const scheme = signed.scheme ? getSchemeLabel(signed.scheme) : undefined;
   const proof = JSON.stringify({
     address: signed.address,
+    domain: signed.domain,
     message: signed.message,
     scheme: signed.scheme,
     signature: signed.signature,
+    timestamp: signed.timestamp,
   });
 
   return (
     <RowGroup title={scheme ? `Signature (${scheme})` : "Signature"}>
       <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-3 sk-ui-p-3.5">
         <span className="sk-ui-break-all sk-ui-font-mono sk-ui-text-foreground sk-ui-text-xs">{signed.signature}</span>
+        {signed.domain && (
+          <span className="sk-ui-font-mono sk-ui-text-muted-foreground sk-ui-text-xs">
+            {`Domain ${signed.domain} · Timestamp ${signed.timestamp}`}
+          </span>
+        )}
         <div className="sk-ui-flex sk-ui-flex-wrap sk-ui-gap-2">
           <CopyButton label="Copy signature" value={signed.signature} />
           <CopyButton label="Copy as JSON" value={proof} />
@@ -90,14 +105,14 @@ export function SignMessageView({ chain, onBack }: { chain: Chain; onBack: () =>
 
   const sign = async () => {
     const wallet = swapKit?.getWallet(chain);
-    if (!wallet?.signMessage) return;
-    const { address, signMessage } = wallet;
+    if (!wallet) return;
+    const { address } = wallet;
 
     setIsPending(true);
     setError(null);
     try {
-      const [signature, scheme] = await Promise.all([signMessage(message), getMessageScheme(chain, address)]);
-      setSigned({ address, message, scheme, signature });
+      const [result, scheme] = await Promise.all([signWithWallet(wallet, message), getMessageScheme(chain, address)]);
+      setSigned({ address, message, scheme, ...result });
     } catch (signError) {
       setError(getSignMessageErrorText(signError));
       if (!isUserRejection(signError))
@@ -149,6 +164,8 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
   const [address, setAddress] = useState(() => swapKit?.getAddress(chain) ?? "");
   const [message, setMessage] = useState("");
   const [signature, setSignature] = useState("");
+  const [domain, setDomain] = useState("");
+  const [timestamp, setTimestamp] = useState("");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [isPending, setIsPending] = useState(false);
 
@@ -160,7 +177,13 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
   const verify = async () => {
     setIsPending(true);
     try {
-      const params = { address: address.trim(), chain, message, signature: signature.trim() };
+      const params = {
+        address: address.trim(),
+        chain,
+        message,
+        signature: signature.trim(),
+        ...(needsSignedData && { domain: domain.trim(), timestamp: Number(timestamp.trim()) }),
+      };
       setVerdict(await verifySignedMessage(params));
     } catch (verifyError) {
       setVerdict("error");
@@ -170,13 +193,15 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
     }
   };
 
+  const needsSignedData = chain === Chain.Ton;
+  const hasSignedData = !needsSignedData || (domain.trim() && /^\d+$/.test(timestamp.trim()));
   const schemeSuffix = verdict && verdict !== "error" && verdict.scheme ? ` (${getSchemeLabel(verdict.scheme)})` : "";
 
   return (
     <DrawerScreen
       footer={
         <Button
-          disabled={!(address.trim() && message && signature.trim())}
+          disabled={!(address.trim() && message && signature.trim() && hasSignedData)}
           isLoading={isPending}
           onClick={verify}
           size="block"
@@ -227,6 +252,43 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
           />
         )}
       </Field>
+
+      {needsSignedData && (
+        <>
+          <Field label="Domain">
+            {(id) => (
+              <Input
+                autoComplete="off"
+                className={MONO_FIELD}
+                disabled={isPending}
+                id={id}
+                onChange={(event) => edit(setDomain, event.target.value)}
+                placeholder="The app domain the wallet signed for"
+                spellCheck={false}
+                value={domain}
+                variant="filled"
+              />
+            )}
+          </Field>
+
+          <Field label="Timestamp">
+            {(id) => (
+              <Input
+                autoComplete="off"
+                className={MONO_FIELD}
+                disabled={isPending}
+                id={id}
+                inputMode="numeric"
+                onChange={(event) => edit(setTimestamp, event.target.value)}
+                placeholder="Unix seconds the wallet signed at"
+                spellCheck={false}
+                value={timestamp}
+                variant="filled"
+              />
+            )}
+          </Field>
+        </>
+      )}
 
       {verdict === "error" && <FormNotice tone="error">Couldn’t verify the signature. Try again.</FormNotice>}
       {verdict &&

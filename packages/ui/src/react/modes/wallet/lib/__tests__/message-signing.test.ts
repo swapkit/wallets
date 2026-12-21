@@ -17,6 +17,12 @@ describe("canSignMessages", () => {
     expect(canSignMessages({ chain: Chain.Tron, signing: { message: true } })).toBe(false);
     expect(canSignMessages(undefined)).toBe(false);
   });
+
+  test("offers signing on TON only through the wallet's signData", () => {
+    const signData = async () => ({ domain: "app.swapkit.dev", signature: "signature", timestamp: 1 });
+    expect(canSignMessages({ chain: Chain.Ton, signData })).toBe(true);
+    expect(canSignMessages({ chain: Chain.Ton, signing: { message: true }, signMessage })).toBe(false);
+  });
 });
 
 describe("getMessageScheme", () => {
@@ -31,6 +37,7 @@ describe("getMessageScheme", () => {
       MessageSignatureScheme.TIP191,
     );
     expect(await getMessageScheme(Chain.Ethereum, "0x0000000000000000000000000000000000000000")).toBe("eip191");
+    expect(await getMessageScheme(Chain.Ton, "EQBuVfeIXD-R8aYsm8P9PT5s-CEdO83Oy90Ppccw3mlJQ3TB")).toBe("tonSignData");
     expect(await getMessageScheme(Chain.Cosmos, "cosmos1")).toBeUndefined();
   });
 });

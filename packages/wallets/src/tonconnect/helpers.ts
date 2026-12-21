@@ -35,6 +35,12 @@ export function getWalletForChain({ address, chain, config, tonConnectUI }: GetW
         return signAndBroadcastTransaction(transaction);
       };
 
+      // TON Connect returns the signature with the domain and time it signed, which a verifier needs.
+      const signData = async (message: string) => {
+        const { domain, signature, timestamp } = await tonConnectUI.signData({ text: message, type: "text" });
+        return { address, domain, payload: { text: message, type: "text" as const }, signature, timestamp };
+      };
+
       const estimateTransactionFee = ({ assetValue }: GenericTransferParams) => {
         // The signerless toolbox's estimateTransactionFee needs a configured wallet
         // and silently falls back to a flat 0.01 TON when getWallet() throws — badly
@@ -53,6 +59,7 @@ export function getWalletForChain({ address, chain, config, tonConnectUI }: GetW
           throw new SwapKitError("core_wallet_sign_message_not_supported", { wallet: "TON Connect" });
         },
         signAndBroadcastTransaction,
+        signData,
         transfer,
       };
     })
