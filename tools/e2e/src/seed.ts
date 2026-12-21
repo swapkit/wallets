@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { decryptFromKeystore } from "@swapkit/wallet-keystore";
+import { decryptFromKeystore, encryptToKeyStore } from "@swapkit/wallet-keystore";
 
 // E2E_SEED_PHRASE for local runs, or the encrypted keystore stored as CI secrets.
 export async function loadSeedPhrase() {
@@ -38,4 +38,13 @@ export async function pasteSecret(target: Locator, secret: string) {
   await write(true);
   await helper.close();
   await page.bringToFront();
+}
+
+// The keystore wallet unlocks from a keystore file; a seed phrase is wrapped into one with a throwaway password.
+export async function loadKeystore() {
+  const { E2E_KEYSTORE_JSON, E2E_KEYSTORE_PASSWORD } = process.env;
+  if (E2E_KEYSTORE_JSON && E2E_KEYSTORE_PASSWORD) return { json: E2E_KEYSTORE_JSON, password: E2E_KEYSTORE_PASSWORD };
+
+  const password = crypto.randomUUID();
+  return { json: JSON.stringify(await encryptToKeyStore(await loadSeedPhrase(), password)), password };
 }

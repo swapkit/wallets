@@ -9,6 +9,8 @@ export default defineConfig({
   projects: [
     { name: "swaps", testMatch: "**/*.e2e.ts" },
     { name: "signing", testMatch: "**/*.signing.ts", timeout: 4 * 60_000, use: { actionTimeout: 20_000 } },
+    // Never traced: the keystore password is typed in the page
+    { name: "aleo", testMatch: "**/*.aleo.ts", use: { trace: "off" } },
   ],
   reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
   // Real funds move: a failed run is investigated, never retried blindly.
