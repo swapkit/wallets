@@ -287,5 +287,5 @@
     "type-check:go": "tsgo"
   },
   "type": "module",
-  "version": "7.1.0"
+  "version": "7.1.1"
 }
