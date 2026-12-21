@@ -1187,7 +1187,6 @@ async function getTrezorWallet<T extends Chain>({
           hash: string;
           index: number;
           value: number;
-          txHex?: string;
           derivationIndex: number;
           isChange: boolean;
           address: string;
