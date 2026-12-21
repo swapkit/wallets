@@ -1,4 +1,4 @@
-import { SKConfig, SwapKitError } from "@swapkit/helpers";
+import { Chain, SKConfig, SwapKitError, type TONMessageSignature } from "@swapkit/helpers";
 import type { TONTransactionInput } from "@swapkit/toolboxes/ton";
 // Type-only: @tonconnect/ui's module init requires localStorage/DOM, so every
 // value import from it must stay behind a dynamic import (SSR/node consumers
@@ -155,4 +155,58 @@ export async function sendTonConnectTransaction({
   // Same hash the TON toolbox returns from broadcastTransaction:
   // the hash of the signed external message cell.
   return Cell.fromBase64(boc).hash().toString("hex");
+}
+
+export function canSignTonConnectText(tonConnectUI: TonConnectUI) {
+  return !!tonConnectUI.wallet?.device.features.some(
+    (feature) => typeof feature === "object" && feature.name === "SignData" && feature.types.includes("text"),
+  );
+}
+
+// The domain and timestamp signed are the ones the wallet chose, so they are taken from its reply.
+export async function signTonConnectText({
+  address,
+  message,
+  tonConnectUI,
+}: {
+  address: string;
+  message: string;
+  tonConnectUI: TonConnectUI;
+}): Promise<TONMessageSignature> {
+  if (!tonConnectUI.connected) throw new SwapKitError("core_wallet_connection_not_found");
+
+  const reply = await tonConnectUI
+    .signData({ network: TON_MAINNET, text: message, type: "text" })
+    .catch(async (error) => {
+      const { UserRejectsError } = await import("@tonconnect/ui");
+      if (!(error instanceof UserRejectsError)) throw error;
+      throw new SwapKitError(
+        { errorKey: "core_transaction_user_rejected", info: { chain: Chain.Ton, wallet: "TON Connect" } },
+        error,
+      );
+    });
+
+  const { Address } = await import("@ton/core");
+  const { verifyTonSignedData } = await import("@swapkit/toolboxes/ton");
+  const { domain, payload, signature, timestamp } = reply;
+  const signer =
+    Address.isRaw(reply.address) || Address.isFriendly(reply.address) ? Address.parse(reply.address) : undefined;
+
+  if (
+    !(
+      signer?.equals(Address.parse(address)) &&
+      payload.type === "text" &&
+      payload.text === message &&
+      (await verifyTonSignedData({ address, domain, message, signature, timestamp }))
+    )
+  ) {
+    throw new SwapKitError("core_wallet_sign_message_not_supported", {
+      address,
+      chain: Chain.Ton,
+      message: "The wallet returned a signature that does not match the connected address",
+      wallet: "TON Connect",
+    });
+  }
+
+  return { address: signer.toRawString(), domain, payload: { text: message, type: "text" }, signature, timestamp };
 }

@@ -28,11 +28,12 @@ export type TonConnectBridge = {
     request: { manifestUrl: string; items: { name: string }[] },
   ) => Promise<TonConnectEvent>;
   restoreConnection: () => Promise<TonConnectEvent>;
-  send: (request: {
+  send: <Result = string>(request: {
     id: string;
     method: string;
     params: string[];
-  }) => Promise<{ id: string; result?: string; error?: { code: number; message: string } }>;
+  }) => Promise<{ id: string; result?: Result; error?: { code: number; message: string } }>;
+  deviceInfo?: { features?: (string | { name: string; types?: string[] })[] };
 };
 
 type Callback = (

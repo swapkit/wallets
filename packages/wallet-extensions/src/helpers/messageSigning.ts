@@ -82,3 +82,53 @@ export async function createBitcoinMessageSigner({
     return signature;
   };
 }
+
+type TonSignDataReply = {
+  address?: unknown;
+  domain?: unknown;
+  payload?: unknown;
+  signature?: unknown;
+  timestamp?: unknown;
+};
+
+// TON Connect signData of a text payload; the domain and timestamp signed are the ones the wallet chose.
+export function createTonMessageSigner({
+  address,
+  signData,
+  wallet,
+}: SignerParams & { signData?: (text: string) => Promise<TonSignDataReply> }) {
+  if (!signData) return undefined;
+
+  return async (message: string) => {
+    const { address: signer, domain, payload, signature, timestamp } = await signData(message);
+    const { Address } = await import("@ton/core");
+    const { verifyTonSignedData } = await import("@swapkit/toolboxes/ton");
+    const signedText = payload as { text?: unknown; type?: unknown } | undefined;
+    const signerAddress =
+      typeof signer === "string" && (Address.isRaw(signer) || Address.isFriendly(signer))
+        ? Address.parse(signer)
+        : undefined;
+
+    if (
+      !(
+        signerAddress?.equals(Address.parse(address)) &&
+        signedText?.type === "text" &&
+        signedText.text === message &&
+        typeof domain === "string" &&
+        typeof signature === "string" &&
+        typeof timestamp === "number" &&
+        (await verifyTonSignedData({ address, domain, message, signature, timestamp }))
+      )
+    ) {
+      throw invalidSignatureError({ address, chain: Chain.Ton, wallet });
+    }
+
+    return {
+      address: signerAddress.toRawString(),
+      domain,
+      payload: { text: message, type: "text" as const },
+      signature,
+      timestamp,
+    };
+  };
+}

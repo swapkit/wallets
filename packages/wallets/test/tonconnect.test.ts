@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it } from "bun:test";
+import { createPrivateKey, createPublicKey } from "node:crypto";
 import { AssetValue, Chain, SKConfig, SwapKitError, WalletOption } from "@swapkit/helpers";
+import { signTonData, verifyTonSignedData } from "@swapkit/toolboxes/ton";
 import { Address, beginCell } from "@ton/core";
 import type { TonConnectUI } from "@tonconnect/ui";
 
@@ -131,5 +133,72 @@ describe("TON Connect transfer", () => {
       }),
     ).rejects.toBeInstanceOf(SwapKitError);
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe("TON Connect message signing", () => {
+  const SEED = new Uint8Array(32).fill(1, 31);
+  const PUBLIC_KEY = createPublicKey(
+    createPrivateKey({
+      format: "der",
+      key: Buffer.concat([Buffer.from("302e020100300506032b657004220420", "hex"), SEED]),
+      type: "pkcs8",
+    }),
+  )
+    .export({ format: "der", type: "spki" })
+    .subarray(12);
+  const MESSAGE = '{"action":"cancel_and_withdraw","chain":"TON","payload":{"orderId":"abc ü"}}';
+  const originalFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  function connect(features: unknown[], seed = SEED) {
+    SKConfig.set({ rpcUrls: { [Chain.Ton]: ["https://ton-rpc.test/api/v2/jsonRPC"] } });
+    // Every RPC call answers the wallet contract's get_public_key with the signer's key.
+    globalThis.fetch = (() =>
+      Promise.resolve(
+        Response.json({
+          ok: true,
+          result: { exit_code: 0, gas_used: 1, stack: [["num", `0x${PUBLIC_KEY.toString("hex")}`]] },
+        }),
+      )) as unknown as typeof fetch;
+    const tonConnectUI = {
+      connected: true,
+      signData: ({ text }: { text: string }) =>
+        Promise.resolve(
+          signTonData({
+            address: RAW_ADDRESS,
+            domain: "app.example",
+            message: text,
+            privateKey: seed,
+            timestamp: 1794279198,
+          }),
+        ),
+      wallet: { device: { features: ["SendTransaction", ...features] } },
+    } as unknown as TonConnectUI;
+    return getWalletForChain({ address: NON_BOUNCEABLE, chain: Chain.Ton, config: {}, tonConnectUI });
+  }
+
+  it("returns a TON Connect signature that verifies for the connected address", async () => {
+    const wallet = await connect([{ name: "SignData", types: ["text"] }]);
+    const signature = await wallet.signMessage?.(MESSAGE);
+
+    expect(wallet.signing.message).toBe(true);
+    expect(signature).toMatchObject({ address: RAW_ADDRESS, domain: "app.example", timestamp: 1794279198 });
+    expect(
+      signature &&
+        (await verifyTonSignedData({ ...signature, address: NON_BOUNCEABLE, message: MESSAGE, publicKey: PUBLIC_KEY })),
+    ).toBe(true);
+  });
+
+  it("refuses a signature from another key and offers nothing without text signData", async () => {
+    const otherKey = await connect([{ name: "SignData", types: ["text"] }], new Uint8Array(32).fill(2));
+    await expect(otherKey.signMessage?.(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
+
+    const noText = await connect([{ name: "SignData", types: ["cell"] }]);
+    expect(noText.signing.message).toBe(false);
+    expect(noText.signMessage).toBeUndefined();
   });
 });
