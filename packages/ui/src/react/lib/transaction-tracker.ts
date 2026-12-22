@@ -106,6 +106,20 @@ function getPendingTransactionIds(transactions: TransactionRecord[]) {
     .join("|");
 }
 
+// The tracker repeats the same estimate until the swap moves on, so only a new one restarts the countdown.
+function getEstimatedCompletionAt(
+  transaction: TransactionRecord,
+  estimatedSeconds: number | undefined,
+  checkedAt: number,
+) {
+  if (estimatedSeconds === undefined) return undefined;
+  if (transaction.estimatedCompletionAt !== undefined && transaction.estimatedSeconds === estimatedSeconds) {
+    return transaction.estimatedCompletionAt;
+  }
+
+  return checkedAt + estimatedSeconds * 1000;
+}
+
 async function pollTrackedTransaction(transaction: TransactionRecord) {
   const { updateTransaction } = useTransactionHistoryStore.getState();
   const checkedAt = Date.now();
@@ -121,13 +135,13 @@ async function pollTrackedTransaction(transaction: TransactionRecord) {
     const swapKit = useSwapKitStore.getState().swapKit;
     const detectedShieldedDeliveryHash =
       status === "completed" ? await probeAleoShieldedDelivery({ response, swapKit, transaction }) : undefined;
-    const estimatedSeconds = response.transient?.estimatedTimeToComplete;
+    const estimatedSeconds = status === "pending" ? response.transient?.estimatedTimeToComplete : undefined;
     const shieldedDeliveryHash = detectedShieldedDeliveryHash ?? transaction.shieldedDeliveryHash;
 
     updateTransaction(transaction.id, {
       checkCount,
-      estimatedCompletionAt:
-        status === "pending" && estimatedSeconds !== undefined ? checkedAt + estimatedSeconds * 1000 : undefined,
+      estimatedCompletionAt: getEstimatedCompletionAt(transaction, estimatedSeconds, checkedAt),
+      estimatedSeconds,
       lastCheckedAt: checkedAt,
       lastErrorAt: undefined,
       nextCheckAt: status === "pending" ? getNextTrackerCheckAt(transaction, checkCount, checkedAt) : undefined,

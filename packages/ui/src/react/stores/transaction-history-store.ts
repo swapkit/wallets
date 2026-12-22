@@ -21,6 +21,7 @@ export type TransactionTrackerMetadata = {
   checkCount?: number;
   lastErrorAt?: number;
   estimatedCompletionAt?: number;
+  estimatedSeconds?: number;
 };
 
 export type TransactionRecord = {
