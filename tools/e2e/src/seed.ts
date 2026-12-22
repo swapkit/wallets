@@ -40,6 +40,13 @@ export async function pasteSecret(target: Locator, secret: string) {
   await page.bringToFront();
 }
 
+export const NO_WALLET = "Set the test wallet: E2E_SEED_PHRASE, or E2E_KEYSTORE_JSON and E2E_KEYSTORE_PASSWORD";
+
+export function hasTestWallet() {
+  const { E2E_KEYSTORE_JSON, E2E_KEYSTORE_PASSWORD, E2E_SEED_PHRASE } = process.env;
+  return !!E2E_SEED_PHRASE || !!(E2E_KEYSTORE_JSON && E2E_KEYSTORE_PASSWORD);
+}
+
 // The keystore wallet unlocks from a keystore file; a seed phrase is wrapped into one with a throwaway password.
 export async function loadKeystore() {
   const { E2E_KEYSTORE_JSON, E2E_KEYSTORE_PASSWORD } = process.env;

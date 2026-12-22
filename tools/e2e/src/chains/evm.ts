@@ -1,9 +1,14 @@
-import { Contract, JsonRpcProvider } from "ethers";
+import { Contract, HDNodeWallet, JsonRpcProvider } from "ethers";
+import { loadSeedPhrase } from "../seed";
 
 const RPC_URLS: Record<string, string> = {
   AVAX: process.env.E2E_AVAX_RPC ?? "https://avalanche-c-chain-rpc.publicnode.com",
   ETH: process.env.E2E_ETH_RPC ?? "https://ethereum-rpc.publicnode.com",
 };
+
+export async function evmAddressFromSeed() {
+  return HDNodeWallet.fromPhrase(await loadSeedPhrase()).address;
+}
 
 export function evmProvider(chain: string) {
   const url = RPC_URLS[chain];

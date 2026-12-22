@@ -1,23 +1,16 @@
-import { HDNodeWallet } from "ethers";
-import { tokenBalance, waitForSuccessfulTransaction } from "../src/evm";
-import { expect, test } from "../src/fixtures";
-import { loadSeedPhrase } from "../src/seed";
+import { evmAddressFromSeed, tokenBalance, waitForSuccessfulTransaction } from "../../src/chains/evm";
+import { expect, test } from "../../src/fixtures";
 
 const USDC = "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E";
 
-test.use({ walletName: "bitget" });
+test.use({ funds: { "AVAX.AVAX": "0.25" }, walletName: "bitget" });
 
-test("swaps AVAX to USDC on Avalanche with Bitget", async ({ widget }) => {
-  const owner = HDNodeWallet.fromPhrase(await loadSeedPhrase()).address;
+test("swaps AVAX to USDC on Avalanche with Bitget", { tag: "@funds" }, async ({ widget }) => {
+  const owner = await evmAddressFromSeed();
   const usdcBefore = await tokenBalance("AVAX", USDC, owner);
 
   await test.step("open the widget", () =>
-    widget.open({
-      chains: ["AVAX"],
-      inputAsset: "AVAX.AVAX",
-      outputAsset: `AVAX.USDC-${USDC.toUpperCase()}`,
-      wallets: ["BITGET"],
-    }));
+    widget.open({ chains: ["AVAX"], inputAsset: "AVAX.AVAX", outputAsset: `AVAX.USDC-${USDC.toUpperCase()}` }));
 
   await test.step("connect Bitget", () => widget.connect("Avalanche"));
 

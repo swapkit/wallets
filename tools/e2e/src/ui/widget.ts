@@ -1,15 +1,10 @@
-import { expect, type Locator, type Page } from "@playwright/test";
-import { API_URL, USE_DEV_API, WIDGET_URL } from "./env";
-import type { ExtensionWallet } from "./fixtures";
-import { reportSwap } from "./links";
+import { expect, type Page, type Response, test } from "@playwright/test";
+import { API_URL, requireApi, USE_DEV_API, WIDGET_URL } from "../env";
+import { reportSwap } from "../links";
+import { assertMaySpend, assertWithinBudget, readPayUsd } from "../spending";
+import type { ConnectedWallet } from "../wallets/launch";
 
-export type WidgetSetup = {
-  chains: string[];
-  inputAsset: string;
-  modes?: string[];
-  outputAsset: string;
-  wallets: string[];
-};
+export type WidgetSetup = { chains: string[]; inputAsset: string; modes?: string[]; outputAsset: string };
 
 export type SignedMessage = { address: string; fields: Record<string, string>; scheme: string; signature: string };
 
@@ -30,7 +25,7 @@ export class Widget {
 
   constructor(
     readonly page: Page,
-    readonly wallet: ExtensionWallet,
+    readonly wallet: ConnectedWallet,
   ) {}
 
   get panel() {
@@ -43,7 +38,8 @@ export class Widget {
 
   async open(setup: WidgetSetup) {
     const apiKey = process.env.SWAPKIT_API_KEY;
-    if (!apiKey) throw new Error("Set SWAPKIT_API_KEY so the widget can fetch balances and quotes");
+    test.info().skip(!apiKey, "Set SWAPKIT_API_KEY so the widget can fetch balances and quotes");
+    await requireApi();
 
     // The playground reads its settings from localStorage, same as a user who configured it
     this.walletMode = setup.modes?.includes("wallet") ?? false;
@@ -53,7 +49,7 @@ export class Widget {
       // Wallet mode only exists in develop mode, which calls devApiUrl whichever API that is
       developMode: USE_DEV_API || this.walletMode,
       enabledChains: setup.chains,
-      enabledWalletOptions: setup.wallets,
+      enabledWalletOptions: [this.wallet.driver.walletOption],
       inputAsset: setup.inputAsset,
       ...(setup.modes && { modes: setup.modes }),
       outputAsset: setup.outputAsset,
@@ -170,17 +166,17 @@ export class Widget {
     return (await verdict.textContent())?.trim() ?? "";
   }
 
-  async swap(amount: string, review?: (dialog: Locator) => Promise<void>) {
-    await this.panel.getByRole("textbox").first().fill(amount);
-    // The Swap button turns enabled before the quote arrives, and clicking it then does nothing
-    await expect(this.panel.getByText(/^Fees:/)).toBeVisible({ timeout: 90_000 });
+  async swap(amount: string, beforeConfirm?: () => void) {
+    assertMaySpend();
+    await this.quote(amount);
     await expect(this.swapButton).toBeEnabled();
 
     const before = await this.storedTransactions();
     await this.swapButton.click();
     const confirm = this.page.getByRole("dialog").getByRole("button", { name: "Confirm swap" });
     await expect(confirm).toBeVisible({ timeout: 120_000 });
-    await review?.(this.page.getByRole("dialog", { name: "Confirm swap" }));
+    assertWithinBudget(await readPayUsd(this.page.getByRole("dialog", { name: "Confirm swap" })));
+    beforeConfirm?.();
     await confirm.click();
     await this.wallet.driver.approveTransaction(this.wallet.context, this.wallet.extensionId);
 
@@ -193,6 +189,27 @@ export class Widget {
     if (!latest) throw new Error("The swap was not recorded");
     reportSwap(latest);
     return latest.hash;
+  }
+
+  private async quote(amount: string) {
+    let answer = "";
+    const listen = async (response: Response) => {
+      if (/\/quote$/.test(response.url())) answer = await response.text().catch(() => "");
+    };
+    this.page.on("response", listen);
+    await this.panel.getByRole("textbox").first().fill(amount);
+    // The Swap button turns enabled before the quote arrives, and clicking it then does nothing
+    const quoted = await expect(this.panel.getByText(/^Fees:/))
+      .toBeVisible({ timeout: 90_000 })
+      .then(() => true)
+      .catch(() => false);
+    this.page.off("response", listen);
+    if (quoted) return;
+    // The provider paused the pair: nothing to test, and nothing broken on our side
+    test
+      .info()
+      .skip(/Quoting for this pair is not available/.test(answer), "The provider is not quoting this pair right now");
+    throw new Error(`No quote for ${amount}: ${answer.slice(0, 500) || "the API did not answer"}`);
   }
 
   async storedTransactions() {

@@ -2,13 +2,31 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { reportBroadcasts, unshield } from "./aleo";
-import { requireApi } from "./env";
-import type { Widget } from "./widget";
+import { formatUnits, parseEther, parseUnits } from "ethers";
+import { aleoAddressFromSeed, publicBalance, reportBroadcasts, usdcxBalance } from "./chains/aleo";
+import { evmAddressFromSeed, evmProvider } from "./chains/evm";
+import { assertMaySpend } from "./spending";
+import { unshield } from "./ui/unshield";
+import type { Widget } from "./ui/widget";
 
 const SELL_AVAX = process.env.E2E_SELL_AVAX ?? "0.3";
-const MAX_SPEND_USD = Number(process.env.E2E_MAX_SPEND_USD ?? "3");
 const SESSION_KEYS = /^(swapkit-transaction-history$|sk-aleo-)/;
+
+const nativeBalance = async (chain: string) => evmProvider(chain).getBalance(await evmAddressFromSeed());
+
+// Read from the network. The widget can buy the Aleo assets with AVAX; the rest must already be in the wallet
+const ASSETS = {
+  "ALEO.ALEO": { balance: async () => publicBalance(await aleoAddressFromSeed()), buyable: true, decimals: 6 },
+  "ALEO.USDCX-usdcx_stablecoin.aleo": {
+    balance: async () => usdcxBalance(await aleoAddressFromSeed()),
+    buyable: true,
+    decimals: 6,
+  },
+  "AVAX.AVAX": { balance: () => nativeBalance("AVAX"), buyable: false, decimals: 18 },
+  "ETH.ETH": { balance: () => nativeBalance("ETH"), buyable: false, decimals: 18 },
+};
+
+export type Asset = keyof typeof ASSETS;
 
 // The widget's own record of a purchase. Without it a second run could not find funds that are already paid for,
 // and would buy them again.
@@ -39,19 +57,38 @@ function purchaseSession(asset: string) {
   };
 }
 
-// Leaves the wallet with at least `needed` of an Aleo asset: nothing to do if it already has it, otherwise the widget
-// buys it with AVAX and unshields it if it arrives as a private record
+// Leaves the test wallet with at least `amount` of an asset. Nothing to do if it already holds it; otherwise the widget
+// buys it, or the test is skipped when the suite cannot buy that asset
 export async function ensureFunds(
-  widget: Widget,
-  { asset, balance, needed }: { asset: string; balance: () => Promise<bigint>; needed: bigint },
+  asset: Asset,
+  amount: string,
+  withWidget: (buy: (widget: Widget) => Promise<void>) => Promise<void>,
 ) {
-  if ((await balance()) >= needed) return;
+  assertMaySpend();
+  const { balance, buyable, decimals } = ASSETS[asset];
+  const needed = parseUnits(amount, decimals);
+  const held = await balance();
+  if (held >= needed) return;
 
+  test
+    .info()
+    .skip(!buyable, `The test wallet holds ${formatUnits(held, decimals)} ${asset} and this test needs ${amount}`);
+  const avax = await nativeBalance("AVAX");
+  // Leaves some for gas
+  test
+    .info()
+    .skip(
+      avax < parseEther(SELL_AVAX) + parseEther("0.01"),
+      `The test wallet holds ${formatUnits(avax, 18)} AVAX, not enough to buy ${asset}`,
+    );
+  await withWidget((widget) => buyWithAvax(widget, asset, needed, balance));
+}
+
+async function buyWithAvax(widget: Widget, asset: Asset, needed: bigint, balance: () => Promise<bigint>) {
   const session = purchaseSession(asset);
   const purchase = async () =>
     (await widget.storedTransactions()).find(({ buyAsset, status }) => buyAsset === asset && status !== "failed");
 
-  await requireApi();
   await session.restore(widget);
   // The tracker only looks for shielded deliveries while the wallet is connected, so it waits until then
   await widget.page.route(/\/track$/, (route) => route.abort());
@@ -60,7 +97,6 @@ export async function ensureFunds(
     inputAsset: "AVAX.AVAX",
     modes: ["swap", "wallet"],
     outputAsset: asset,
-    wallets: ["KEYSTORE"],
   });
   reportBroadcasts(widget);
   await widget.connect("Avalanche", "Aleo");
@@ -70,13 +106,7 @@ export async function ensureFunds(
     if (existsSync(session.buying))
       throw new Error(`An earlier purchase was confirmed but never recorded. Check it, then delete ${session.buying}`);
     await test.step(`buy ${asset} with ${SELL_AVAX} AVAX`, () =>
-      widget.swap(SELL_AVAX, async (dialog) => {
-        const [, usd] = /\$([\d.,]+)/.exec((await dialog.textContent()) ?? "") ?? [];
-        const spend = Number(usd?.replaceAll(",", ""));
-        if (!(spend > 0 && spend <= MAX_SPEND_USD))
-          throw new Error(`Refusing to spend ${usd ? `$${usd}` : "an unknown amount"}; the cap is $${MAX_SPEND_USD}`);
-        session.write(session.buying, new Date().toISOString());
-      }));
+      widget.swap(SELL_AVAX, () => session.write(session.buying, new Date().toISOString())));
     await session.save(widget);
     rmSync(session.buying, { force: true });
   }

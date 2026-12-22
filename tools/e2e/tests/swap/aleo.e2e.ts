@@ -1,35 +1,25 @@
-import { HDNodeWallet } from "ethers";
-import { aleoAddressFromSeed, publicBalance, reportBroadcasts } from "../src/aleo";
-import { requireApi } from "../src/env";
-import { evmProvider } from "../src/evm";
-import { ensureFunds } from "../src/funding";
-import { expect, test } from "../src/keystore-fixtures";
-import { loadSeedPhrase } from "../src/seed";
+import { aleoAddressFromSeed, publicBalance, reportBroadcasts } from "../../src/chains/aleo";
+import { evmAddressFromSeed, evmProvider } from "../../src/chains/evm";
+import { expect, test } from "../../src/fixtures";
 
 // NEAR has no routes for 40 ALEO or less
 const SELL = 70_000_000n;
 const FEE = 5_000n;
 
-test.describe.configure({ mode: "serial" });
+test.use({ funds: { "ALEO.ALEO": "70.005" } });
 
-test("the wallet holds the 70 ALEO to sell", async ({ widget }) => {
+test("sells 70 ALEO for AVAX", { tag: "@funds" }, async ({ widget }) => {
+  test.setTimeout(45 * 60_000);
   const address = await aleoAddressFromSeed();
-  await ensureFunds(widget, { asset: "ALEO.ALEO", balance: () => publicBalance(address), needed: SELL + FEE });
-});
-
-test("sells 70 ALEO for AVAX", async ({ widget }) => {
-  const address = await aleoAddressFromSeed();
-  const owner = HDNodeWallet.fromPhrase(await loadSeedPhrase()).address;
+  const owner = await evmAddressFromSeed();
   const aleoBefore = await publicBalance(address);
   const avaxBefore = await evmProvider("AVAX").getBalance(owner);
 
-  await requireApi();
   await widget.open({
     chains: ["AVAX", "ALEO"],
     inputAsset: "ALEO.ALEO",
     modes: ["swap", "wallet"],
     outputAsset: "AVAX.AVAX",
-    wallets: ["KEYSTORE"],
   });
   reportBroadcasts(widget);
   await widget.connect("Avalanche", "Aleo");

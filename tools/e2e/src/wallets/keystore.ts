@@ -18,6 +18,8 @@ export const createKeystoreDriver = (getKeystore = loadKeystore): WalletDriver =
     if (!page) throw new Error("No widget page to unlock the keystore in");
     const dialog = page.getByRole("dialog").filter({ hasText: "Connect keystore wallet" });
     const { json, password } = await getKeystore();
+    // Traces keep uploaded files and typed values, so nothing is recorded until the wallet is unlocked
+    await context.tracing.stopChunk().catch(() => {});
 
     await dialog
       .locator('input[type="file"]')
@@ -27,6 +29,8 @@ export const createKeystoreDriver = (getKeystore = loadKeystore): WalletDriver =
     await dialog.getByRole("button", { name: "Connect Wallet" }).click();
     await expect(dialog.getByText("Wallet Connected Successfully!")).toBeVisible({ timeout: 120_000 });
     await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(dialog).toBeHidden();
+    await context.tracing.startChunk().catch(() => {});
   },
   async approveSignature() {},
   async approveTransaction() {},

@@ -1,5 +1,5 @@
-import { expect, test } from "../src/keystore-fixtures";
-import { fakeBalances, SendForm } from "../src/send";
+import { expect, test } from "../../src/fixtures";
+import { fakeBalances, SendForm } from "../../src/ui/send";
 
 // sdk PR 554: Aleo fees went from 1 ALEO (native) and 2 ALEO (token) to 0.005 and 0.006 ALEO.
 // Balances are served by the test so a wallet holding less than 1 ALEO can be checked without funds; nothing is broadcast.

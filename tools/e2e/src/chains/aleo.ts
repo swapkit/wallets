@@ -1,10 +1,8 @@
-import { expect } from "@playwright/test";
 import { getAleoToolbox, waitForAleoTransaction } from "@swapkit/toolboxes/aleo";
-import { reportTransaction } from "./links";
-import { loadSeedPhrase } from "./seed";
-import type { Widget } from "./widget";
-
-export const USDCX = "ALEO.USDCX-usdcx_stablecoin.aleo";
+import { reportTransaction } from "../links";
+import { loadSeedPhrase } from "../seed";
+import { assertMaySpend } from "../spending";
+import type { Widget } from "../ui/widget";
 
 const ALEO_RPC = process.env.E2E_ALEO_RPC ?? "https://api.explorer.provable.com/v1";
 
@@ -43,6 +41,7 @@ const aleoTransactionUrl = (id: string) => `https://aleoscan.io/transaction?id=$
 
 // Swaps may deliver ALEO as a private record. This makes one on purpose, so the unshield does not depend on the provider.
 export async function shield(microcredits: bigint) {
+  assertMaySpend();
   const toolbox = getAleoToolbox({ phrase: await loadSeedPhrase() });
   const sender = await toolbox.getAddress();
   const transaction = await toolbox.signTransaction({
@@ -56,23 +55,4 @@ export async function shield(microcredits: bigint) {
   reportTransaction(aleoTransactionUrl(id));
   await waitForAleoTransaction(id, { timeoutMs: 180_000 });
   return id;
-}
-
-// Moves the wallet's shielded deliveries to its public balance from the Aleo screen, and returns the label of the
-// button it pressed, which says how much the widget expects to move
-export async function unshield(widget: Widget) {
-  if (await widget.drawer.isVisible()) await widget.drawer.getByRole("button", { name: "Close" }).click();
-  await widget.walletButton.click();
-  await widget.drawer.getByRole("button", { exact: true, name: "Aleo" }).click();
-  await widget.drawer.getByRole("button", { name: /^Unshield shielded swap deliver/ }).click();
-
-  const dialog = widget.page.getByRole("dialog", { name: "Unshield Aleo" });
-  const button = dialog.getByRole("button", { name: /^(Unshield [\d.]+ ALEO|Resume unshield)$/ });
-  await expect(button).toBeEnabled({ timeout: 60_000 });
-  const label = await button.textContent();
-  await button.click();
-  const outcome = dialog.getByText("Unshield complete").or(dialog.getByText("Unshield needs attention"));
-  await expect(outcome).toBeVisible({ timeout: 40 * 60_000 });
-  await expect(dialog, "the widget completes the unshield").toContainText("Unshield complete");
-  return label;
 }

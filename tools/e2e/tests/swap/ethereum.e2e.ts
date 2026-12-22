@@ -1,23 +1,16 @@
-import { HDNodeWallet } from "ethers";
-import { tokenBalance, waitForSuccessfulTransaction } from "../src/evm";
-import { expect, test } from "../src/fixtures";
-import { loadSeedPhrase } from "../src/seed";
+import { evmAddressFromSeed, tokenBalance, waitForSuccessfulTransaction } from "../../src/chains/evm";
+import { expect, test } from "../../src/fixtures";
 
 const USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
 
-test.use({ walletName: "bitget" });
+test.use({ funds: { "ETH.ETH": "0.004" }, walletName: "bitget" });
 
-test("swaps ETH to USDC on Ethereum with Bitget", async ({ widget }) => {
-  const owner = HDNodeWallet.fromPhrase(await loadSeedPhrase()).address;
+test("swaps ETH to USDC on Ethereum with Bitget", { tag: "@funds" }, async ({ widget }) => {
+  const owner = await evmAddressFromSeed();
   const usdcBefore = await tokenBalance("ETH", USDC, owner);
 
   await test.step("open the widget", () =>
-    widget.open({
-      chains: ["ETH"],
-      inputAsset: "ETH.ETH",
-      outputAsset: `ETH.USDC-${USDC.toUpperCase()}`,
-      wallets: ["BITGET"],
-    }));
+    widget.open({ chains: ["ETH"], inputAsset: "ETH.ETH", outputAsset: `ETH.USDC-${USDC.toUpperCase()}` }));
 
   await test.step("connect Bitget", () => widget.connect("Ethereum"));
 

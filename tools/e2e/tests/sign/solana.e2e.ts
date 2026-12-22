@@ -1,5 +1,5 @@
-import { expect, test } from "../src/fixtures";
-import { solanaAddressFromSeed, verifySolana } from "../src/signatures";
+import { expect, test } from "../../src/fixtures";
+import { solanaAddressFromSeed, verifySolana } from "../../src/signatures";
 
 const MESSAGE = "SwapKit e2e: Bitget signs on Solana";
 

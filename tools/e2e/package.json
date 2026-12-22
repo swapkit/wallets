@@ -11,11 +11,8 @@
     "extensions:check": "bun run src/extension-updates.ts check",
     "extensions:download": "bun run src/extension-updates.ts download",
     "report": "playwright show-report",
-    "test": "playwright test --project=swaps",
-    "test:aleo": "playwright test --project=aleo",
-    "test:aleo:live": "playwright test --project=aleo-live",
-    "test:headed": "HEADED=1 playwright test --project=swaps",
-    "test:signing": "playwright test --project=signing"
+    "test": "playwright test",
+    "test:all": "E2E_SPEND=1 playwright test"
   },
   "type": "module",
   "version": "0.0.0"

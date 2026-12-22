@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { assertMaySpend } from "../spending";
 import type { Widget } from "./widget";
 
 type FakeBalance = { identifier: string; value: string; decimal: number };
@@ -68,6 +69,7 @@ export class SendForm {
 
   // The keystore wallet proves in the browser, which takes minutes the first time
   async confirm() {
+    assertMaySpend();
     await (await this.settledButton()).click();
     await this.widget.page
       .getByRole("dialog", { name: "Confirm send" })

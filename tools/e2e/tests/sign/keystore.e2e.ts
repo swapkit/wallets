@@ -1,6 +1,6 @@
-import { expect, test } from "../src/keystore-fixtures";
+import { expect, test } from "../../src/fixtures";
 
-test.use({ unusedWallet: true });
+test.use({ walletName: "new-keystore" });
 
 const CHAINS = [
   { chain: "ZEC", name: "Zcash", scheme: "BIP-137" },

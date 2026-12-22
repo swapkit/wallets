@@ -1,5 +1,5 @@
-import { expect, test } from "../src/fixtures";
-import { tonPublicKeyFromSeed, verifyTon } from "../src/signatures";
+import { expect, test } from "../../src/fixtures";
+import { tonPublicKeyFromSeed, verifyTon } from "../../src/signatures";
 
 const MESSAGE = "SwapKit e2e: OneKey signs on TON";
 

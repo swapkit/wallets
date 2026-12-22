@@ -1,8 +1,7 @@
-import type { ExtensionName } from "../src/extensions";
-import { expect, test } from "../src/fixtures";
-import { suiAddressFromSeed, verifySui } from "../src/signatures";
+import { expect, test } from "../../src/fixtures";
+import { suiAddressFromSeed, verifySui } from "../../src/signatures";
 
-const WALLETS: ExtensionName[] = ["bitget", "okx", "onekey"];
+const WALLETS = ["bitget", "okx", "onekey"] as const;
 
 for (const walletName of WALLETS) {
   test.describe(walletName, () => {
