@@ -62,6 +62,10 @@ bun run build
 cd tools/e2e && E2E_SEED_PHRASE="..." bun run test:signing
 ```
 
+`tests/keystore.signing.ts` covers the five SDK PRs (Zcash, Sui, TON, Cardano and NEAR) with the keystore wallet built into the widget. It needs no extension and no funds, only the SDK branches and wallets PR 320. Run it alone with `bun run test:signing keystore`.
+
+Verify looks up the key of a TON or NEAR wallet on chain, where it only exists once the wallet has been used. The keystore test answers that lookup itself (`src/used-wallet.ts`), so it does not show that Verify says "Invalid signature" for a genuine signature from an unused TON or NEAR wallet.
+
 Merge conflicts you will hit:
 
 - **SDK:** `packages/helpers/src/types/wallet.ts`, `packages/plugins/src/swapkit/limitOrder.ts` and `packages/qa/README.md`. Keep both sides, and declare `ChainMessageSignatures` with both Cardano and Ton.
@@ -69,8 +73,9 @@ Merge conflicts you will hit:
 
 `link-local-sdk.ts` edits `package.json` and `bun.lock`. Never commit them: `git checkout package.json bun.lock` undoes it. Re-run it after every SDK rebuild.
 
-Wallet status on 2026-12-21:
+Wallet status on 2026-12-22:
 
+- **Pass:** keystore on Zcash, Sui, TON, Cardano and NEAR.
 - **Pass:** Bitget on Solana and Sui, OKX on Sui.
 - **OneKey fails at Connect** (Sui and TON) where its backend (`*.onekeycn.com`) is unreachable: it shows "No account" and Approve stays disabled.
 
