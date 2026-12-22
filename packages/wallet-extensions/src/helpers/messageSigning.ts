@@ -91,25 +91,6 @@ type TonSignDataReply = {
   timestamp?: unknown;
 };
 
-// Data bits before the public key, by the size of each standard wallet's data: v1-v2, v3, v4 and v5
-const TON_KEY_OFFSETS: Record<number, number> = { 288: 32, 320: 64, 321: 64, 322: 65 };
-
-// The state init hashes to the wallet's address, so the key inside it is proven even before the wallet is deployed.
-async function getTonStateInitPublicKey(address: string, walletStateInit?: string) {
-  if (!walletStateInit) return undefined;
-  const { Address, Cell, contractAddress, loadStateInit } = await import("@ton/core");
-
-  try {
-    const walletAddress = Address.parse(address);
-    const { code, data } = loadStateInit(Cell.fromBase64(walletStateInit).asSlice());
-    const offset = data && TON_KEY_OFFSETS[data.bits.length];
-    if (!(offset && contractAddress(walletAddress.workChain, { code, data }).equals(walletAddress))) return undefined;
-    return new Uint8Array(data.beginParse().skip(offset).loadBuffer(32));
-  } catch {
-    return undefined;
-  }
-}
-
 // TON Connect signData of a text payload; the domain and timestamp signed are the ones the wallet chose.
 export function createTonMessageSigner({
   address,
@@ -123,7 +104,6 @@ export function createTonMessageSigner({
     const { address: signer, domain, payload, signature, timestamp } = await signData(message);
     const { Address } = await import("@ton/core");
     const { verifyTonSignedData } = await import("@swapkit/toolboxes/ton");
-    const publicKey = await getTonStateInitPublicKey(address, walletStateInit);
     const signedText = payload as { text?: unknown; type?: unknown } | undefined;
     const signerAddress =
       typeof signer === "string" && (Address.isRaw(signer) || Address.isFriendly(signer))
@@ -138,7 +118,7 @@ export function createTonMessageSigner({
         typeof domain === "string" &&
         typeof signature === "string" &&
         typeof timestamp === "number" &&
-        (await verifyTonSignedData({ address, domain, message, publicKey, signature, timestamp }))
+        (await verifyTonSignedData({ address, domain, message, signature, timestamp, walletStateInit }))
       )
     ) {
       throw invalidSignatureError({ address, chain: Chain.Ton, wallet });
@@ -150,6 +130,7 @@ export function createTonMessageSigner({
       payload: { text: message, type: "text" as const },
       signature,
       timestamp,
+      walletStateInit,
     };
   };
 }

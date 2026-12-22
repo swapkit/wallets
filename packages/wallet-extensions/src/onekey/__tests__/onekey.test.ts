@@ -5,10 +5,9 @@ import { base58, base64, hex } from "@scure/base";
 import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { Chain, SKConfig, UTXOScriptType } from "@swapkit/helpers";
 import { getSolanaToolbox, verifySolanaSignedMessage } from "@swapkit/toolboxes/solana";
-import { signTonData, verifyTonSignedData } from "@swapkit/toolboxes/ton";
+import { getTONToolbox, signTonData, verifyTonSignedData } from "@swapkit/toolboxes/ton";
 import { getTronToolbox, verifyTronSignedMessage } from "@swapkit/toolboxes/tron";
 import { getUtxoToolbox, verifyBitcoinSignedMessage } from "@swapkit/toolboxes/utxo";
-import { beginCell, contractAddress, storeStateInit } from "@ton/core";
 import { actions, createTransaction, KeyPair } from "near-api-js";
 
 import { getWalletMethods } from "../helpers";
@@ -413,13 +412,12 @@ describe("OneKey TON message signing", () => {
     .subarray(12);
   const ADDRESS = "0:6e55f7885c3f91f1a62c9bc3fd3d3e6cf8211d3bcdcecbdd0fa5c730de694943";
   const MESSAGE = '{"action":"cancel_and_withdraw","chain":"TON","payload":{"orderId":"abc ü"}}';
-  // A v3 wallet for this key: any code does, since the address only has to be the hash of the state init
-  const stateInit = {
-    code: beginCell().endCell(),
-    data: beginCell().storeUint(0, 32).storeUint(698983191, 32).storeBuffer(Buffer.from(PUBLIC_KEY)).endCell(),
-  };
-  const UNUSED_ADDRESS = contractAddress(0, stateInit).toRawString();
-  const STATE_INIT = beginCell().store(storeStateInit(stateInit)).endCell().toBoc().toString("base64");
+  async function getUnusedWallet() {
+    const signer = { publicKey: Buffer.from(PUBLIC_KEY), secretKey: Buffer.concat([SEED, PUBLIC_KEY]) };
+    const signed = await getTONToolbox({ signer }).signMessage?.(MESSAGE, { domain: "app.example" });
+    if (!signed?.walletStateInit) throw new Error("The toolbox returned no state init");
+    return { address: signed.address, walletStateInit: signed.walletStateInit };
+  }
   const SIGN_DATA = { name: "SignData", types: ["text", "binary", "cell"] };
   const originalFetch = globalThis.fetch;
   const requests: Record<string, any>[] = [];
@@ -502,17 +500,18 @@ describe("OneKey TON message signing", () => {
   });
 
   test("signs with a wallet that was never deployed, and only trusts the state init of its own address", async () => {
+    const { address: unusedAddress, walletStateInit } = await getUnusedWallet();
     const connectUnused = (address: string, seed: Uint8Array) =>
       connectTon({
-        account: { address, walletStateInit: STATE_INIT },
+        account: { address, walletStateInit },
         deployed: false,
         reply: (text) => signedBy(seed, text, address),
       });
 
-    const unused = await connectUnused(UNUSED_ADDRESS, SEED);
-    expect(await unused.signMessage(MESSAGE)).toMatchObject({ address: UNUSED_ADDRESS });
+    const unused = await connectUnused(unusedAddress, SEED);
+    expect(await unused.signMessage(MESSAGE)).toMatchObject({ address: unusedAddress, walletStateInit });
 
-    const otherKey = await connectUnused(UNUSED_ADDRESS, new Uint8Array(32).fill(2));
+    const otherKey = await connectUnused(unusedAddress, new Uint8Array(32).fill(2));
     await expect(otherKey.signMessage(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
 
     const otherAddress = await connectUnused(ADDRESS, SEED);

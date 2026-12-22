@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { createPrivateKey, createPublicKey } from "node:crypto";
 import { AssetValue, Chain, SKConfig, SwapKitError, WalletOption } from "@swapkit/helpers";
-import { signTonData, verifyTonSignedData } from "@swapkit/toolboxes/ton";
-import { Address, beginCell, contractAddress, storeStateInit } from "@ton/core";
+import { getTONToolbox, signTonData, verifyTonSignedData } from "@swapkit/toolboxes/ton";
+import { Address, beginCell } from "@ton/core";
 import type { TonConnectUI } from "@tonconnect/ui";
 
 import { getWalletForChain } from "../src/tonconnect/helpers";
@@ -148,13 +148,12 @@ describe("TON Connect message signing", () => {
     .export({ format: "der", type: "spki" })
     .subarray(12);
   const MESSAGE = '{"action":"cancel_and_withdraw","chain":"TON","payload":{"orderId":"abc ü"}}';
-  // A v3 wallet for this key: any code does, since the address only has to be the hash of the state init
-  const stateInit = {
-    code: beginCell().endCell(),
-    data: beginCell().storeUint(0, 32).storeUint(698983191, 32).storeBuffer(Buffer.from(PUBLIC_KEY)).endCell(),
-  };
-  const UNUSED_ADDRESS = contractAddress(0, stateInit).toRawString();
-  const STATE_INIT = beginCell().store(storeStateInit(stateInit)).endCell().toBoc().toString("base64");
+  async function getUnusedWallet() {
+    const signer = { publicKey: Buffer.from(PUBLIC_KEY), secretKey: Buffer.concat([SEED, PUBLIC_KEY]) };
+    const signed = await getTONToolbox({ signer }).signMessage?.(MESSAGE, { domain: "app.example" });
+    if (!signed?.walletStateInit) throw new Error("The toolbox returned no state init");
+    return { address: signed.address, walletStateInit: signed.walletStateInit };
+  }
   const originalFetch = globalThis.fetch;
 
   afterEach(() => {
@@ -208,10 +207,11 @@ describe("TON Connect message signing", () => {
 
   it("signs with a wallet that was never deployed, and only trusts the state init of its own address", async () => {
     const features = [{ name: "SignData", types: ["text"] }];
-    const unused = await connect(features, SEED, { address: UNUSED_ADDRESS, walletStateInit: STATE_INIT });
-    expect(await unused.signMessage?.(MESSAGE)).toMatchObject({ address: UNUSED_ADDRESS });
+    const unusedWallet = await getUnusedWallet();
+    const unused = await connect(features, SEED, unusedWallet);
+    expect(await unused.signMessage?.(MESSAGE)).toMatchObject(unusedWallet);
 
-    const otherAddress = await connect(features, SEED, { walletStateInit: STATE_INIT });
+    const otherAddress = await connect(features, SEED, { walletStateInit: unusedWallet.walletStateInit });
     await expect(otherAddress.signMessage?.(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
   });
 
