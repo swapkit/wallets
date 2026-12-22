@@ -34,7 +34,7 @@ export async function getTonConnectWallet({
   noAccountError,
   mainnetOnlyError,
 }: TonConnectWalletParams) {
-  const rawAddress = await connect({ bridge, mainnetOnlyError, noAccountError, wallet });
+  const { address: rawAddress, walletStateInit } = await connect({ bridge, mainnetOnlyError, noAccountError, wallet });
   const { Address, Cell } = await import("@ton/core");
   const address = Address.parse(rawAddress).toString({ bounceable: false, urlSafe: true });
 
@@ -99,7 +99,12 @@ export async function getTonConnectWallet({
     return Promise.resolve(AssetValue.from({ chain: Chain.Ton, value: assetValue.isGasAsset ? "0.01" : "0.06" }));
   }
 
-  const signMessage = createTonMessageSigner({ address, signData: getSignData(bridge, wallet), wallet });
+  const signMessage = createTonMessageSigner({
+    address,
+    signData: getSignData(bridge, wallet),
+    wallet,
+    walletStateInit,
+  });
 
   return {
     ...toolbox,
@@ -160,7 +165,7 @@ async function connect({ bridge, wallet, noAccountError, mainnetOnlyError }: Ton
   if (!account?.address) throw noAccountError();
   if (account.network !== TON_MAINNET) throw mainnetOnlyError();
 
-  return account.address;
+  return { address: account.address, walletStateInit: account.walletStateInit };
 }
 
 function requestConnection(bridge: TonConnectBridge, wallet: string) {

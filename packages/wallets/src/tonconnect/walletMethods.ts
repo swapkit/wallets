@@ -163,6 +163,25 @@ export function canSignTonConnectText(tonConnectUI: TonConnectUI) {
   );
 }
 
+// Data bits before the public key, by the size of each standard wallet's data: v1-v2, v3, v4 and v5
+const TON_KEY_OFFSETS: Record<number, number> = { 288: 32, 320: 64, 321: 64, 322: 65 };
+
+// The state init hashes to the wallet's address, so the key inside it is proven even before the wallet is deployed.
+async function getTonStateInitPublicKey(address: string, walletStateInit?: string) {
+  if (!walletStateInit) return undefined;
+  const { Address, Cell, contractAddress, loadStateInit } = await import("@ton/core");
+
+  try {
+    const walletAddress = Address.parse(address);
+    const { code, data } = loadStateInit(Cell.fromBase64(walletStateInit).asSlice());
+    const offset = data && TON_KEY_OFFSETS[data.bits.length];
+    if (!(offset && contractAddress(walletAddress.workChain, { code, data }).equals(walletAddress))) return undefined;
+    return new Uint8Array(data.beginParse().skip(offset).loadBuffer(32));
+  } catch {
+    return undefined;
+  }
+}
+
 // The domain and timestamp signed are the ones the wallet chose, so they are taken from its reply.
 export async function signTonConnectText({
   address,
@@ -188,6 +207,7 @@ export async function signTonConnectText({
 
   const { Address } = await import("@ton/core");
   const { verifyTonSignedData } = await import("@swapkit/toolboxes/ton");
+  const publicKey = await getTonStateInitPublicKey(address, tonConnectUI.account?.walletStateInit);
   const { domain, payload, signature, timestamp } = reply;
   const signer =
     Address.isRaw(reply.address) || Address.isFriendly(reply.address) ? Address.parse(reply.address) : undefined;
@@ -197,7 +217,7 @@ export async function signTonConnectText({
       signer?.equals(Address.parse(address)) &&
       payload.type === "text" &&
       payload.text === message &&
-      (await verifyTonSignedData({ address, domain, message, signature, timestamp }))
+      (await verifyTonSignedData({ address, domain, message, publicKey, signature, timestamp }))
     )
   ) {
     throw new SwapKitError("core_wallet_sign_message_not_supported", {

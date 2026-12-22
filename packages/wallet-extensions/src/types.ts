@@ -19,7 +19,10 @@ type StarknetAccount = NonNullable<Extract<StarknetToolboxParams, { signer?: unk
 export type OkxStarknetProvider = { account?: StarknetAccount; enable: () => Promise<string[]> };
 
 export type TonConnectEvent =
-  | { event: "connect"; payload: { items: { name: string; address?: string; network?: string }[] } }
+  | {
+      event: "connect";
+      payload: { items: { name: string; address?: string; network?: string; walletStateInit?: string }[] };
+    }
   | { event: "connect_error"; payload: { code: number; message: string } };
 
 export type TonConnectBridge = {
