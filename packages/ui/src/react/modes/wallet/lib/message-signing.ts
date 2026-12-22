@@ -15,7 +15,7 @@ type DetailedScheme = (typeof DetailedScheme)[keyof typeof DetailedScheme];
 
 export type MessageScheme = MessageSignatureScheme | DetailedScheme | "eip191";
 
-export type SignatureField = { key: string; label: string; placeholder: string };
+export type SignatureField = { key: string; label: string; optional?: boolean; placeholder: string };
 
 type SigningMethod = "signMessage" | "signNep413Message";
 
@@ -53,6 +53,12 @@ const DETAILED_SPECS: Record<
     fields: [
       { key: "domain", label: "Domain", placeholder: "App domain the wallet signed for" },
       { key: "timestamp", label: "Timestamp", placeholder: "Unix seconds the wallet signed at" },
+      {
+        key: "walletStateInit",
+        label: "Wallet state init",
+        optional: true,
+        placeholder: "Needed if the wallet was never used",
+      },
     ],
     method: "signMessage",
   },
@@ -89,9 +95,7 @@ export function canVerifyMessages(chain: Chain) {
 
 export function getSignatureFields(chain: Chain): SignatureField[] {
   const scheme = DETAILED_SCHEMES[chain];
-  return scheme
-    ? DETAILED_SPECS[scheme].fields.map(({ key, label, placeholder }) => ({ key, label, placeholder }))
-    : [];
+  return scheme ? DETAILED_SPECS[scheme].fields.map(({ from: _, ...field }) => field) : [];
 }
 
 function getDetailedSpec(wallet: NonNullable<SigningWallet>) {
@@ -155,10 +159,10 @@ async function verifyWithScheme(chain: Chain, scheme: MessageScheme | undefined,
       return verifyTronSignedMessage(params);
     }
     case DetailedScheme.TonConnect: {
-      const { domain, timestamp } = fields;
+      const { domain, timestamp, walletStateInit } = fields;
       if (!domain || !timestamp || !/^\d+$/.test(timestamp)) return false;
       const { verifyTonSignedData } = await import("@swapkit/toolboxes/ton");
-      return verifyTonSignedData({ ...params, domain, timestamp: Number(timestamp) });
+      return verifyTonSignedData({ ...params, domain, timestamp: Number(timestamp), walletStateInit });
     }
     case DetailedScheme.CIP8: {
       if (!fields.publicKey) return false;
