@@ -43,35 +43,9 @@ To review updates, for example once a week:
 - wallets PR 322 (`feature/API-4649-extension-wallets-sign-ton-messages`): TON signing for OneKey
 - sdk PRs 588, 589, 590, 593 and 594: `feature/zcash-message-signing`, `feature/sui-limit-order-cancel-signature`, `feature/API-4649-ton-limit-order-cancel-signature`, `feature/cardano-cip8-limit-order-cancel` and `feature/near-limit-order-cancel-signature`
 
-```bash
-# 1. The SDK with the five branches merged, then built (never push this branch)
-cd sdk && git fetch origin && git checkout -b local/signing origin/feature/zcash-message-signing
-for b in sui-limit-order-cancel-signature API-4649-ton-limit-order-cancel-signature \
-  cardano-cip8-limit-order-cancel near-limit-order-cancel-signature; do git merge --no-edit origin/feature/$b; done
-bun install && bun run build:ci
-
-# 2. This repo with the three wallets PRs merged (never push this branch)
-cd ../wallets && git fetch origin && git checkout -b local/signing origin/feature/e2e-real-wallet-tests
-git merge --no-edit origin/feature/verify-sui-ton-zcash-messages      # bun.lock conflicts: git checkout --theirs bun.lock
-git merge --no-edit origin/feature/API-4647-extension-wallets-sign-sui-messages
-git merge --no-edit origin/feature/API-4649-extension-wallets-sign-ton-messages
-bun tools/e2e/link-local-sdk.ts ../sdk   # packs the SDK packages and points every @swapkit/* dependency at them
-bun run build
-
-# 3. Run
-cd tools/e2e && E2E_SEED_PHRASE="..." bun run test:signing
-```
-
 `tests/keystore.signing.ts` covers the five SDK PRs (Zcash, Sui, TON, Cardano and NEAR) with the keystore wallet built into the widget. It needs no extension, seed or funds, only the SDK branches and wallets PR 320. Run it alone with `bun run test:signing keystore`.
 
 Every run creates a new wallet and talks to the real networks. That matters on TON and NEAR, where the chain only knows the key of a wallet once it has been used. Wallets that were already used there are not covered yet: that needs a wallet with a past transaction on both. The test depends on the public TON and NEAR nodes, so a node outage fails it.
-
-Merge conflicts you will hit:
-
-- **SDK:** `packages/helpers/src/types/wallet.ts`, `packages/plugins/src/swapkit/limitOrder.ts` and `packages/qa/README.md`. Keep both sides, and declare `ChainMessageSignatures` with both Cardano and Ton.
-- **Wallets:** `bun.lock` (take develop's version), and the Sui and TON PRs in `packages/wallet-extensions/src/helpers/messageSigning.ts` (keep both signers) and `onekey/index.ts` (`message: true` on both Sui and Ton).
-
-`link-local-sdk.ts` edits `package.json` and `bun.lock`. Never commit them: `git checkout package.json bun.lock` undoes it. Re-run it after every SDK rebuild.
 
 Wallet status on 2026-12-22:
 
@@ -83,16 +57,11 @@ Wallet status on 2026-12-22:
 
 `tests/*.aleo.ts` connect the keystore wallet built into the widget (no extension): the `keystore-fixtures` test uploads the keystore file and types its password, or wraps `E2E_SEED_PHRASE` into a keystore. They check the Aleo send fees from sdk PR 554 (0.005 ALEO native, 0.006 ALEO token) and that sending the whole balance is stopped before signing. The Aleo balances are served by the test, so no ALEO is needed, nothing is broadcast and no API key is needed. Traces are off for this project so the password is never recorded.
 
-```bash
-cd ../sdk && git checkout fix/aleo-fee-estimation && bun install && bun run build:ci
-cd ../wallets && git checkout feature/e2e-real-wallet-tests
-bun install && bun tools/e2e/link-local-sdk.ts ../sdk && bun run build
-cd tools/e2e && E2E_KEYSTORE_JSON="$(cat keystore.json)" E2E_KEYSTORE_PASSWORD="..." bun run test:aleo
-```
+They need the code of sdk PR 554 until it is released.
 
 ### With real transactions (`bun run test:aleo:live`)
 
-Same SDK link and keystore as above, plus `SWAPKIT_API_KEY`. `SWAPKIT_API_ENV=dev` switches to the dev API. **This spends real funds.**
+Same SDK code and keystore as above, plus `SWAPKIT_API_KEY`. `SWAPKIT_API_ENV=dev` switches to the dev API. **This spends real funds.**
 
 | Test | What it does | Cost |
 | --- | --- | --- |
@@ -105,7 +74,7 @@ Every test gets its own funds through the widget: `ensureFunds` in `src/funding.
 
 To run one test, add its name: `bun run test:aleo:live keystore-send`.
 
-Until they are released, the unshield test needs the widget change in `fix/aleo-unshield-fee-reserve`: `git cherry-pick --no-commit origin/fix/aleo-unshield-fee-reserve`. If it fails after shielding, run it again with `E2E_ALEO_DELIVERY=<shielding transaction id>` to use that ALEO instead of shielding more.
+Until they are released, the unshield test needs the widget change in `fix/aleo-unshield-fee-reserve`. If it fails after shielding, run it again with `E2E_ALEO_DELIVERY=<shielding transaction id>` to use that ALEO instead of shielding more.
 
 `src/send.ts` drives the wallet-mode Send screen and can fake balances for any chain, for other send checks.
 
