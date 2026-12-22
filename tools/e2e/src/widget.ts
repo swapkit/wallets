@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page } from "@playwright/test";
-import { USE_DEV_API, WIDGET_URL } from "./env";
+import { API_URL, USE_DEV_API, WIDGET_URL } from "./env";
 import type { ExtensionWallet } from "./fixtures";
 
 export type WidgetSetup = {
@@ -44,9 +44,12 @@ export class Widget {
     if (!apiKey) throw new Error("Set SWAPKIT_API_KEY so the widget can fetch balances and quotes");
 
     // The playground reads its settings from localStorage, same as a user who configured it
+    this.walletMode = setup.modes?.includes("wallet") ?? false;
     const formValues = {
       apiKey,
-      developMode: USE_DEV_API,
+      devApiUrl: API_URL,
+      // Wallet mode only exists in develop mode, which calls devApiUrl whichever API that is
+      developMode: USE_DEV_API || this.walletMode,
       enabledChains: setup.chains,
       enabledWalletOptions: setup.wallets,
       inputAsset: setup.inputAsset,
@@ -54,7 +57,6 @@ export class Widget {
       outputAsset: setup.outputAsset,
       useApiKeyAuth: true,
     };
-    this.walletMode = setup.modes?.includes("wallet") ?? false;
     await this.page.addInitScript((values) => {
       if (!localStorage.getItem("formValues")) localStorage.setItem("formValues", values);
     }, JSON.stringify(formValues));

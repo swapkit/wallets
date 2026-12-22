@@ -5,7 +5,7 @@ import type { Widget } from "../src/widget";
 
 // Enough for several runs: a run only spends its network fee
 const NEEDED = 50_000n;
-const SELL_AVAX = process.env.E2E_ALEO_SELL_AVAX ?? "0.2";
+const SELL_AVAX = process.env.E2E_ALEO_SELL_AVAX ?? "0.3";
 const MAX_SPEND_USD = Number(process.env.E2E_MAX_SPEND_USD ?? "3");
 
 // The session is cleared once the ALEO is usable, so any purchase still in it is money on its way

@@ -10,7 +10,13 @@ test("the network accepts a send of the whole balance minus the 0.005 ALEO fee",
   const address = await aleoAddressFromSeed();
   const before = await publicBalance(address);
 
-  await widget.openWalletMode(["ALEO"]);
+  await widget.open({
+    chains: ["ALEO"],
+    inputAsset: "ALEO.ALEO",
+    modes: ["swap", "wallet"],
+    outputAsset: "ALEO.ALEO",
+    wallets: ["KEYSTORE"],
+  });
   await widget.connect("Aleo");
   const send = new SendForm(widget);
   expect(await send.open("Aleo")).toBe(address);
@@ -23,8 +29,11 @@ test("the network accepts a send of the whole balance minus the 0.005 ALEO fee",
 
   // To itself, so a run only costs the network fee
   await send.fill({ amount: formatAleo(before - FEE), recipient: address });
-  const transaction = await test.step("prove and broadcast", () => send.confirm());
-  test.info().annotations.push({ description: transaction, type: "transaction" });
+  widget.page.on("response", async (response) => {
+    if (response.url().includes("/transaction/broadcast") && response.ok())
+      test.info().annotations.push({ description: (await response.text()).replaceAll('"', ""), type: "transaction" });
+  });
+  await test.step("prove and broadcast", () => send.confirm());
 
   await expect.poll(() => publicBalance(address), { intervals: [5_000], timeout: 5 * 60_000 }).toBeLessThan(before);
   const charged = before - (await publicBalance(address));

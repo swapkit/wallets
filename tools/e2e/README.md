@@ -87,10 +87,12 @@ cd tools/e2e && E2E_KEYSTORE_JSON="$(cat keystore.json)" E2E_KEYSTORE_PASSWORD="
 
 ### With real transactions (`bun run test:aleo:live`)
 
-Same SDK link and keystore as above, plus `SWAPKIT_API_KEY` with a key for the dev API. **This spends real funds.** Not run end to end yet: the dev API was down when it was written.
+Same SDK link and keystore as above, plus `SWAPKIT_API_KEY`. `SWAPKIT_API_ENV=dev` switches to the dev API. **This spends real funds.**
 
-1. `tests/aleo.setup.ts` runs first and reads the wallet's public ALEO from the network. With 0.05 ALEO or more it does nothing. Otherwise it uses the widget to swap 0.2 AVAX for ALEO and, if the ALEO arrives shielded, to unshield it.
+1. `tests/aleo.setup.ts` runs first and reads the wallet's public ALEO from the network. With 0.05 ALEO or more it does nothing. Otherwise it uses the widget to swap 0.3 AVAX for ALEO and, if the ALEO arrives shielded, to unshield it.
 2. `tests/*.aleo-live.ts` only run if the setup passed. The send test sends the whole balance minus 0.005 ALEO to the same wallet, then checks on the network that it was accepted and what it cost.
+
+As of 2026-12-22 the send needs `@provablehq/sdk` 0.13.2: mainnet rejects the proofs of the 0.11.3 the SDK pins ("Fee verification failed"). Until the SDK updates it, add `"@provablehq/sdk": "0.13.2"` to the root `overrides` after linking and run `bun install`.
 
 The setup refuses a swap above `E2E_MAX_SPEND_USD` (3 by default) or without a price; `E2E_ALEO_SELL_AVAX` changes the amount. It keeps the swap in `~/.swapkit-e2e/aleo-session.json` until the ALEO is usable, so an interrupted run continues instead of buying again.
 

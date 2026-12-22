@@ -77,6 +77,5 @@ export class SendForm {
     await expect(outcome).toBeVisible({ timeout: 10 * 60_000 });
     if (await this.screen.getByRole("button", { name: "Try again" }).isVisible())
       throw new Error(`The send failed: ${await this.screen.textContent()}`);
-    return (await this.screen.getByRole("link").first().getAttribute("href")) ?? "";
   }
 }
