@@ -18,7 +18,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 
 const ALEO_HASH_TRUNCATION = { end: 6, start: 10 };
 const MICRO_CREDITS_PER_ALEO = 1_000_000n;
-const DEFAULT_FEE_RECORD_MICROCREDITS = 4n * MICRO_CREDITS_PER_ALEO;
+// The SDK keeps a 0.01 ALEO fee record, and credits.aleo/split burns another 0.01 to create it
+const DEFAULT_FEE_RECORD_MICROCREDITS = 20_000n;
 
 type UnshieldState = "idle" | "fetching" | "confirm" | "proving" | "confirming" | "success" | "error";
 type AleoRecord = Awaited<ReturnType<AleoWallet["getRecords"]>>[number];
