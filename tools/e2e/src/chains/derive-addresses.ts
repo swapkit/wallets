@@ -1,9 +1,15 @@
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { Chain, EVMChains, getUTXOScriptTypeForPurpose, UTXOScriptType } from "@swapkit/helpers";
 import { getToolbox } from "@swapkit/toolboxes";
 import { getUtxoToolbox } from "@swapkit/toolboxes/utxo";
-import { WalletContractV4, WalletContractV5R1 } from "@ton/ton";
 import { HDNodeWallet } from "ethers";
 import { tonPublicKey } from "../signatures";
+
+// Borrowed from the widget: declaring it here moves the axios version the whole repo gets
+const { WalletContractV4, WalletContractV5R1 } = createRequire(
+  resolve(import.meta.dirname, "../../../../packages/ui/package.json"),
+)("@ton/ton");
 
 const phrase = (await Bun.stdin.text()).trim();
 
