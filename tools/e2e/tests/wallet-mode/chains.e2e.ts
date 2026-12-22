@@ -101,12 +101,15 @@ async function checkChain({ balances, chain, matrix, mode, own }: ChainCheck) {
     await expect.poll(() => mode.shownBalance()).toBe(answer.gas);
   });
 
-  await matrix.check(name, "receive", async () => {
+  const received = await matrix.check(name, "receive", async () => {
     await mode.drawer.getByRole("button", { exact: true, name: "Receive" }).click();
     await expect(mode.drawer.getByRole("img", { name: `QR code of your ${name} address` })).toBeVisible();
     await expect(mode.drawer.getByText(address, { exact: true })).toBeVisible();
     await mode.drawer.getByRole("button", { name: "Back" }).click();
   });
+
+  // A failure can leave its screen open, and the next check needs the chain's own
+  if (!received) await mode.openChain(name);
 
   await matrix.check(name, "more actions", () => mode.moreActions());
 
