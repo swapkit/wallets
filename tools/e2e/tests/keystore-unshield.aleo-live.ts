@@ -7,8 +7,6 @@ const SHIELDED = 500_000n;
 const COST = 20_000n;
 
 test("unshields 0.5 ALEO for a cost of 0.02", async ({ widget }) => {
-  // Two proofs in the browser, about 17 minutes on 4 cores
-  test.setTimeout(60 * 60_000);
   await requireApi();
   const address = await aleoAddressFromSeed();
   // A failed run leaves its 0.5 ALEO shielded; passing that transaction id uses it instead of shielding more

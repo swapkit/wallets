@@ -47,6 +47,7 @@ test("the network accepts a send of the whole balance minus the 0.005 ALEO fee",
   // To itself, so a run only costs the network fee
   await send.fill({ amount: formatAleo(before - FEE), recipient: address });
   await test.step("prove and broadcast", () => send.confirm());
+  await expect(send.screen.getByRole("link")).toHaveAttribute("href", /^https:\/\/aleoscan\.io\/transaction\?id=at1/);
   expect(await chargedFee(address, before), "the real fee fits in the estimate").toBeLessThanOrEqual(FEE);
 });
 

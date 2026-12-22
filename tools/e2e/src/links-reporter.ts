@@ -10,7 +10,13 @@ export default class LinksReporter implements Reporter {
   private lines: string[] = [];
 
   onTestEnd(test: TestCase, result: TestResult) {
-    const links = result.annotations.filter(({ type }) => type in LABELS);
+    const annotations = result.annotations.filter(({ type }) => type in LABELS);
+    const swaps = annotations.filter(({ type }) => type === SWAP_LINK).map(({ description }) => description);
+    // A swap that starts with an Aleo transaction is reported twice; the tracker already covers it
+    const links = annotations.filter(({ description = "", type }) => {
+      const hash = new URL(description).searchParams.get("id");
+      return type === SWAP_LINK || !hash || !swaps.some((swap) => swap?.includes(hash));
+    });
     if (links.length === 0) return;
     this.lines.push(
       `- ${result.status}: ${test.title}`,

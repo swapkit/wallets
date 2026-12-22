@@ -41,8 +41,9 @@ test("sells 70 ALEO for AVAX", async ({ widget }) => {
   expect(aleoBefore - SELL - (await publicBalance(address)), "the real fee fits in the estimate").toBeLessThanOrEqual(
     FEE,
   );
+  // The provider can take 10 minutes to see the ALEO deposit
   await test.step("AVAX arrives in the wallet", () =>
     expect
-      .poll(() => evmProvider("AVAX").getBalance(owner), { intervals: [10_000], timeout: 10 * 60_000 })
+      .poll(() => evmProvider("AVAX").getBalance(owner), { intervals: [10_000], timeout: 25 * 60_000 })
       .toBeGreaterThan(avaxBefore));
 });

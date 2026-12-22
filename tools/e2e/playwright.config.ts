@@ -17,7 +17,7 @@ export default defineConfig({
       dependencies: ["aleo-setup"],
       name: "aleo-live",
       testMatch: "**/*.aleo-live.ts",
-      timeout: 20 * 60_000,
+      timeout: 60 * 60_000,
       use: { trace: "off" },
     },
   ],
