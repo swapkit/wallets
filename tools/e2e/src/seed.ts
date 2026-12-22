@@ -1,7 +1,7 @@
 import type { Locator } from "@playwright/test";
 import { decryptFromKeystore, encryptToKeyStore } from "@swapkit/wallet-keystore";
 
-// E2E_SEED_PHRASE for local runs, or the encrypted keystore stored as CI secrets.
+// E2E_SEED_PHRASE for local runs, or the encrypted keystore of the same wallet.
 export async function loadSeedPhrase() {
   if (process.env.E2E_SEED_PHRASE) return process.env.E2E_SEED_PHRASE.trim();
 

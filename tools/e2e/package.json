@@ -8,7 +8,8 @@
   "name": "@internal/e2e",
   "private": true,
   "scripts": {
-    "extensions": "bun run src/extensions.ts",
+    "extensions:check": "bun run src/extension-updates.ts check",
+    "extensions:download": "bun run src/extension-updates.ts download",
     "report": "playwright show-report",
     "test": "playwright test --project=swaps",
     "test:aleo": "playwright test --project=aleo",

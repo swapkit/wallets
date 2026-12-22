@@ -5,7 +5,7 @@ import { WIDGET_URL } from "./src/env";
 export default defineConfig({
   forbidOnly: !!process.env.CI,
   outputDir: "test-results",
-  // Swaps spend real funds and run nightly; signing moves nothing but needs unreleased code (see README)
+  // Swaps spend real funds; signing moves nothing but needs unreleased code (see README)
   projects: [
     { name: "swaps", testMatch: "**/*.e2e.ts" },
     { name: "signing", testMatch: "**/*.signing.ts", timeout: 4 * 60_000, use: { actionTimeout: 20_000 } },

@@ -1,6 +1,6 @@
 # Real wallet E2E
 
-Drives the widget playground like a user, with real browser extensions and real funds.
+Drives the widget playground like a user, with real browser extensions and real funds. For now it only runs locally, never in GitHub Actions.
 
 ## Run locally
 
@@ -8,23 +8,35 @@ Drives the widget playground like a user, with real browser extensions and real 
 bun install && bun run build
 cd tools/e2e
 bunx playwright install chromium
+bun run extensions:download   # first time only
 E2E_SEED_PHRASE="..." SWAPKIT_API_KEY="..." bun run test   # swaps only
 ```
 
 Add `HEADED=1` to watch the browser, and `bun run report` to open the last report.
-The extensions are downloaded from the Chrome Web Store on first run and cached in `~/.cache/swapkit-e2e`.
 
 | Variable | Purpose |
 | --- | --- |
 | `E2E_SEED_PHRASE` | Test wallet seed (local runs) |
-| `E2E_KEYSTORE_JSON`, `E2E_KEYSTORE_PASSWORD` | Same wallet as an encrypted keystore (CI) |
+| `E2E_KEYSTORE_JSON`, `E2E_KEYSTORE_PASSWORD` | Same wallet as an encrypted keystore |
 | `SWAPKIT_API_KEY` | API key the widget uses for balances and quotes |
 | `E2E_WIDGET_URL` | Test an already running widget instead of starting the playground |
+| `E2E_EXTENSIONS_DIR` | Folder with the extension packages, `~/.swapkit-e2e/extensions` by default |
 | `E2E_ETH_RPC` | Ethereum RPC used to verify transactions on chain |
+
+## Extension versions
+
+`src/extensions.ts` pins the version and sha256 of every extension. Tests only read the `.crx` files in `E2E_EXTENSIONS_DIR`: they never download, and they stop before the seed is used if a file is missing or does not match. Back up that folder: the store only serves the latest version, so an old one cannot be downloaded again.
+
+To review updates, for example once a week:
+
+1. `bun run extensions:check` lists the versions the store has.
+2. `bun run extensions:download <name>` saves the new package next to the current one without running it. It checks the publisher's signature and prints the permission changes and the values to pin.
+3. Wait about two weeks. The signature does not help if the publisher itself is compromised, and bad releases are usually reported and pulled in that time.
+4. Change the pin and run the tests with a throwaway wallet without funds first. Undo the pin if they fail.
 
 ## Message signing (`bun run test:signing`)
 
-`tests/*.signing.ts` connect a wallet in the widget's wallet mode, sign a fixed message, approve it in the extension, then check the signature with the widget's Verify screen and with the SDK verifiers. Nothing is broadcast and no API key is needed. These tests run in their own Playwright project, which the nightly workflow does not run yet, because they need unreleased code:
+`tests/*.signing.ts` connect a wallet in the widget's wallet mode, sign a fixed message, approve it in the extension, then check the signature with the widget's Verify screen and with the SDK verifiers. Nothing is broadcast and no API key is needed. These tests run in their own Playwright project, separate from the swaps, because they need unreleased code:
 
 - wallets PR 320 (`feature/verify-sui-ton-zcash-messages`): the Sign and Verify screens
 - wallets PR 321 (`feature/API-4647-extension-wallets-sign-sui-messages`): Sui signing for Bitget, OKX and OneKey
@@ -77,7 +89,7 @@ cd tools/e2e && E2E_KEYSTORE_JSON="$(cat keystore.json)" E2E_KEYSTORE_PASSWORD="
 
 ## Adding coverage
 
-- A new wallet: add it to `src/extensions.ts` and write its driver in `src/wallets/` (import seed, unlock, approve connection, transaction and signature). Enter the seed with `pasteSecret`, never `fill`: Playwright traces and reports keep every typed value.
+- A new wallet: pin it in `src/extensions.ts` and write its driver in `src/wallets/` (import seed, unlock, approve connection, transaction and signature). Enter the seed with `pasteSecret`, never `fill`: Playwright traces and reports keep every typed value.
 - A new flow: add a `tests/*.e2e.ts` file that uses the `widget` fixture and checks the result on chain.
 
 Keep amounts small and send funds back to the same seed so the wallet does not drain.

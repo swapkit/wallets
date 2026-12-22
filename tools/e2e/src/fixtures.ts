@@ -26,7 +26,7 @@ export const test = base.extend<Fixtures>({
     const driver = DRIVERS[walletName];
     if (!driver) throw new Error(`No driver for ${walletName}`);
 
-    const { path, version } = await ensureExtension(walletName);
+    const { path, version } = ensureExtension(walletName);
     testInfo.annotations.push({ description: `${walletName} ${version}`, type: "extension" });
 
     // A fresh profile per test, so no state leaks between runs

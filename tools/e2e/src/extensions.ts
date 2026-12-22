@@ -1,56 +1,58 @@
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 
 export const EXTENSIONS = {
-  bitget: { id: "jiidiaalihmmhddjgbnbgdfflelocpak", name: "Bitget Wallet" },
-  okx: { id: "mcohilncbfahbmgdjkbpemcciiolgcge", name: "OKX Wallet" },
-  onekey: { id: "jnmbobjmhlngoefaiojfljckilhhlhcj", name: "OneKey" },
-  trust: { id: "egjidjbpglichdcondbcbdnbeeppgdph", name: "Trust Wallet" },
+  bitget: {
+    id: "jiidiaalihmmhddjgbnbgdfflelocpak",
+    sha256: "b6a5d73b597838aee6fe34384135cbc47750a00b7466e04713615e4c65c92db8",
+    version: "2.21.16",
+  },
+  okx: {
+    id: "mcohilncbfahbmgdjkbpemcciiolgcge",
+    sha256: "48c2d677bdf21e0b5ce2990b10e16529b2d44345f29da40ebcb1824bdf81a48b",
+    version: "4.29.0",
+  },
+  onekey: {
+    id: "jnmbobjmhlngoefaiojfljckilhhlhcj",
+    sha256: "e0193b9842cff24820565907766cb527702a96e6659a18966a638e3c575253f0",
+    version: "6.8.0",
+  },
+  trust: {
+    id: "egjidjbpglichdcondbcbdnbeeppgdph",
+    sha256: "5db040027387076fc5469cbd6043decea3e2a3fcef16636d74271e24697eff9c",
+    version: "26.50.0",
+  },
 } as const;
 
 export type ExtensionName = keyof typeof EXTENSIONS;
 
-// Outside the repo: unpacked extensions are large minified bundles that linters choke on
-const CACHE_DIR = process.env.E2E_EXTENSIONS_DIR ?? join(homedir(), ".cache", "swapkit-e2e", "extensions");
-const STORE_URL =
-  "https://clients2.google.com/service/update2/crx?response=redirect&prodversion=138.0&acceptformat=crx3";
+// Outside the repo: the packages are third-party software and this repo is public
+export const EXTENSIONS_DIR = process.env.E2E_EXTENSIONS_DIR ?? join(homedir(), ".swapkit-e2e", "extensions");
 
-function stripCrxHeader(crx: Uint8Array) {
-  const view = new DataView(crx.buffer, crx.byteOffset, crx.byteLength);
-  if (new TextDecoder().decode(crx.slice(0, 4)) !== "Cr24") throw new Error("Not a CRX file");
-  return crx.slice(12 + view.getUint32(8, true));
+export function packagePath(name: ExtensionName, version: string = EXTENSIONS[name].version) {
+  return join(EXTENSIONS_DIR, `${name}-${version}.crx`);
 }
 
-// Downloads the current store build once and reuses the unpacked folder afterwards.
-export async function ensureExtension(name: ExtensionName) {
-  const { id } = EXTENSIONS[name];
-  const dir = join(CACHE_DIR, id);
-  const manifestPath = join(dir, "manifest.json");
-
-  if (!existsSync(manifestPath)) {
-    const response = await fetch(`${STORE_URL}&x=id%3D${id}%26uc`);
-    if (!response.ok) throw new Error(`Could not download ${name}: ${response.status}`);
-
-    mkdirSync(dir, { recursive: true });
-    const zipPath = join(CACHE_DIR, `${id}.zip`);
-    writeFileSync(zipPath, stripCrxHeader(new Uint8Array(await response.arrayBuffer())));
-
-    // CRX archives carry a few trailing bytes that make unzip warn and exit 1 even on success
-    try {
-      execFileSync("unzip", ["-qo", zipPath, "-d", dir], { stdio: "ignore" });
-    } catch {}
-    if (!existsSync(manifestPath)) throw new Error(`Could not unpack ${name}`);
-  }
-
-  const { version } = JSON.parse(readFileSync(manifestPath, "utf8"));
-  return { path: dir, version: version as string };
+export function sha256(bytes: Uint8Array) {
+  return createHash("sha256").update(bytes).digest("hex");
 }
 
-if (import.meta.main) {
-  for (const name of Object.keys(EXTENSIONS) as ExtensionName[]) {
-    const { path, version } = await ensureExtension(name);
-    console.info(`${name} ${version} -> ${path}`);
-  }
+// Unpacks the pinned package, and never downloads: a missing or altered file stops the test before the seed is used.
+export function ensureExtension(name: ExtensionName) {
+  const { sha256: expected, version } = EXTENSIONS[name];
+  const crx = packagePath(name);
+  if (!existsSync(crx)) throw new Error(`${crx} is missing. See "Extension versions" in tools/e2e/README.md`);
+  if (sha256(readFileSync(crx)) !== expected) throw new Error(`${crx} does not match the pinned sha256`);
+
+  const path = join(EXTENSIONS_DIR, "unpacked", name);
+  rmSync(path, { force: true, recursive: true });
+  mkdirSync(path, { recursive: true });
+  // unzip exits 1 on the CRX header even when it unpacks everything
+  const { status } = spawnSync("unzip", ["-qo", crx, "-d", path], { stdio: "ignore" });
+  if ((status ?? 2) > 1) throw new Error(`Could not unpack ${crx}`);
+
+  return { path, version };
 }
