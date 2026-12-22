@@ -121,10 +121,13 @@ async function pollTrackedTransaction(transaction: TransactionRecord) {
     const swapKit = useSwapKitStore.getState().swapKit;
     const detectedShieldedDeliveryHash =
       status === "completed" ? await probeAleoShieldedDelivery({ response, swapKit, transaction }) : undefined;
+    const estimatedSeconds = response.transient?.estimatedTimeToComplete;
     const shieldedDeliveryHash = detectedShieldedDeliveryHash ?? transaction.shieldedDeliveryHash;
 
     updateTransaction(transaction.id, {
       checkCount,
+      estimatedCompletionAt:
+        status === "pending" && estimatedSeconds !== undefined ? checkedAt + estimatedSeconds * 1000 : undefined,
       lastCheckedAt: checkedAt,
       lastErrorAt: undefined,
       nextCheckAt: status === "pending" ? getNextTrackerCheckAt(transaction, checkCount, checkedAt) : undefined,
