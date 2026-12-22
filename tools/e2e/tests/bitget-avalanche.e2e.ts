@@ -22,7 +22,6 @@ test("swaps AVAX to USDC on Avalanche with Bitget", async ({ widget }) => {
   await test.step("connect Bitget", () => widget.connect("Avalanche"));
 
   const hash = await test.step("swap 0.2 AVAX", () => widget.swap("0.2"));
-  test.info().annotations.push({ description: `https://snowtrace.io/tx/${hash}`, type: "transaction" });
 
   await test.step("the transaction succeeds on chain", async () => {
     const receipt = await waitForSuccessfulTransaction("AVAX", hash);

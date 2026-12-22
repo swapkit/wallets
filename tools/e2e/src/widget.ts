@@ -1,6 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 import { API_URL, USE_DEV_API, WIDGET_URL } from "./env";
 import type { ExtensionWallet } from "./fixtures";
+import { reportSwap } from "./links";
 
 export type WidgetSetup = {
   chains: string[];
@@ -16,6 +17,7 @@ export type VerifyInput = { address?: string; fields?: Record<string, string>; m
 
 export type StoredTransaction = {
   buyAsset?: string;
+  chainId: string;
   hash: string;
   sellAsset: string;
   shieldedDeliveryHash?: string;
@@ -182,12 +184,14 @@ export class Widget {
     await confirm.click();
     await this.wallet.driver.approveTransaction(this.wallet.context, this.wallet.extensionId);
 
-    // The widget records the broadcast hash in its history, which is what the user sees afterwards
+    // The widget records the broadcast hash in its history, which is what the user sees afterwards.
+    // Selling ALEO proves in the browser first, which takes minutes
     await expect
-      .poll(async () => (await this.storedTransactions()).length, { timeout: 120_000 })
+      .poll(async () => (await this.storedTransactions()).length, { timeout: 10 * 60_000 })
       .toBe(before.length + 1);
     const [latest] = await this.storedTransactions();
     if (!latest) throw new Error("The swap was not recorded");
+    reportSwap(latest);
     return latest.hash;
   }
 

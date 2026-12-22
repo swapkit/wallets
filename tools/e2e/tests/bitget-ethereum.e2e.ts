@@ -22,7 +22,6 @@ test("swaps ETH to USDC on Ethereum with Bitget", async ({ widget }) => {
   await test.step("connect Bitget", () => widget.connect("Ethereum"));
 
   const hash = await test.step("swap 0.002 ETH", () => widget.swap("0.002"));
-  test.info().annotations.push({ description: `https://etherscan.io/tx/${hash}`, type: "transaction" });
 
   await test.step("the transaction succeeds on chain", async () => {
     const receipt = await waitForSuccessfulTransaction("ETH", hash);

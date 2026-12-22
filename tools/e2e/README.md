@@ -94,14 +94,24 @@ cd tools/e2e && E2E_KEYSTORE_JSON="$(cat keystore.json)" E2E_KEYSTORE_PASSWORD="
 
 Same SDK link and keystore as above, plus `SWAPKIT_API_KEY`. `SWAPKIT_API_ENV=dev` switches to the dev API. **This spends real funds.**
 
-1. `tests/aleo.setup.ts` runs first and reads the wallet's public ALEO from the network. With 0.05 ALEO or more it does nothing. Otherwise it uses the widget to swap 0.3 AVAX for ALEO and, if the ALEO arrives shielded, to unshield it.
-2. `tests/*.aleo-live.ts` only run if the setup passed. The send test sends the whole balance minus 0.005 ALEO to the same wallet, then checks on the network that it was accepted and what it cost.
+| Test | What it does | Cost |
+| --- | --- | --- |
+| `aleo.setup.ts` | Runs first; leaves at least 2 public ALEO in the wallet | A swap, only when short |
+| `keystore-send` | Sends the whole balance minus the fee, and USDCX, to the same wallet | Network fees |
+| `keystore-sell` | Sells 70 ALEO for AVAX | Swap fees |
+| `keystore-unshield` | Shields 0.5 ALEO, then unshields it from the widget. About 17 minutes | 0.02 ALEO |
 
-As of 2026-12-22 the send needs `@provablehq/sdk` 0.13.2: mainnet rejects the proofs of the 0.11.3 the SDK pins ("Fee verification failed"). Until the SDK updates it, add `"@provablehq/sdk": "0.13.2"` to the root `overrides` after linking and run `bun install`.
+Every test gets its own funds through the widget: `ensureFunds` in `src/funding.ts` reads the balance from the network and, if it is short, swaps 0.3 AVAX for what is missing (`E2E_SELL_AVAX`). It refuses to spend more than `E2E_MAX_SPEND_USD` (3 by default) or without a price, and keeps the swap in `~/.swapkit-e2e` until the funds are usable, so an interrupted run continues instead of buying again.
 
-The setup refuses a swap above `E2E_MAX_SPEND_USD` (3 by default) or without a price; `E2E_ALEO_SELL_AVAX` changes the amount. It keeps the swap in `~/.swapkit-e2e/aleo-session.json` until the ALEO is usable, so an interrupted run continues instead of buying again.
+To run one test, add its name: `bun run test:aleo:live keystore-send`.
+
+Until they are released, the unshield test needs the widget change in `fix/aleo-unshield-fee-reserve`: `git cherry-pick --no-commit origin/fix/aleo-unshield-fee-reserve`. If it fails after shielding, run it again with `E2E_ALEO_DELIVERY=<shielding transaction id>` to use that ALEO instead of shielding more.
 
 `src/send.ts` drives the wallet-mode Send screen and can fake balances for any chain, for other send checks.
+
+## Links to every transaction
+
+Each run ends with a link per transaction, also saved in `test-results/links.md` and even when a test fails: the SwapKit tracker for swaps, the chain's explorer for everything else. `Widget.swap` reports its swaps by itself; a new flow that only sends a transaction calls `reportTransaction` from `src/links.ts`.
 
 ## Adding coverage
 

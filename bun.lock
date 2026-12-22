@@ -386,7 +386,7 @@
       },
       "devDependencies": {
         "@eslint/js": "9.36.0",
-        "@provablehq/sdk": "0.11.3",
+        "@provablehq/sdk": "0.13.2",
         "@types/node": "25.6.0",
         "@types/react": "19.2.14",
         "@types/react-dom": "19.2.3",
@@ -1069,9 +1069,9 @@
 
     "@protobufjs/utf8": ["@protobufjs/utf8@1.1.2", "", {}, "sha512-b1UQwcEZ4yCnMCD8DAL1VlbvBJE9/IX4FTIp7BG1xYpf29SLazLSrqUkj4w7Y5y7cCVP6E5tcqqcI0xemPkHug=="],
 
-    "@provablehq/sdk": ["@provablehq/sdk@0.11.3", "", { "dependencies": { "@provablehq/wasm": "^0.11.3", "@scure/base": "^2.0.0", "@serenity-kit/noble-sodium": "0.2.3", "comlink": "^4.4.2", "core-js": "^3.40.0", "mime": "^4.0.6", "xmlhttprequest-ssl": "^4.0.0" } }, "sha512-3vxTFXqiQHm9PHlceANvrAcoS1NhyJEe/RRREgdW+6zVmMg5+i5AA2q4XzgUVDJ8Pdhu7VpdUtunKzEejQ/BcQ=="],
+    "@provablehq/sdk": ["@provablehq/sdk@0.13.2", "", { "dependencies": { "@provablehq/wasm": "^0.13.2", "@scure/base": "^2.0.0", "@serenity-kit/noble-sodium": "0.2.3", "comlink": "^4.4.2", "core-js": "^3.40.0", "mime": "^4.0.6", "xmlhttprequest-ssl": "^4.0.0" } }, "sha512-EBgz6kphhjH2T+eqCdTFuwbnYM6V347kjAyy1ZGN2CH+oS7yperFkd8VokQxOICrMkTgpPWNLeAXtxLXy7OsRQ=="],
 
-    "@provablehq/wasm": ["@provablehq/wasm@0.11.9", "", {}, "sha512-ZqSPR6IOljKElyYg8p9eMrTP9VjVSN3zLzZQkf8s4UcctZjoJQIfkk6ksbrSK1phcTRKQcvcLFCuCKLLQ+ODRg=="],
+    "@provablehq/wasm": ["@provablehq/wasm@0.13.2", "", {}, "sha512-I9e4lyNX/NLfTcEVhtFJFcEwG+lfW8rYaJJcifBaEWnaXm06aiLCVaNDsNIb2AsJOg06zF3eNR0Mb/RFRMVDlw=="],
 
     "@radix-ui/number": ["@radix-ui/number@1.1.1", "", {}, "sha512-MkKCwxlXTgz6CFoJx3pCwn07GKp36+aZyu/u2Ln2VrA5DcdyCZkASEDBTd8x5whTQQL5CiYf4prXKLcgQdv29g=="],
 
@@ -3341,6 +3341,8 @@
 
     "@polkadot/x-ws/tslib": ["tslib@2.8.1", "", {}, "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w=="],
 
+    "@provablehq/sdk/@scure/base": ["@scure/base@2.4.0", "", {}, "sha512-thZ1TuJwFwBblOhgsjDKvvGirBxNp+wSvY/DR6tJBJOTDhdAAcHJ8Vbr2eFnqaxeca4+t0i9KBf+uHYGWwZORg=="],
+
     "@radix-ui/react-alert-dialog/@radix-ui/react-slot": ["@radix-ui/react-slot@1.2.3", "", { "dependencies": { "@radix-ui/react-compose-refs": "1.1.2" }, "peerDependencies": { "@types/react": "*", "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react"] }, "sha512-aeNmHnBxbi2St0au6VBVC7JXFlhLlOnvIIlePNniyUNAClzmtAUEY8/pBiK3iHjufOlwA+c20/8jngo7xcrg8A=="],
 
     "@radix-ui/react-collection/@radix-ui/react-slot": ["@radix-ui/react-slot@1.2.3", "", { "dependencies": { "@radix-ui/react-compose-refs": "1.1.2" }, "peerDependencies": { "@types/react": "*", "react": "^16.8 || ^17.0 || ^18.0 || ^19.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react"] }, "sha512-aeNmHnBxbi2St0au6VBVC7JXFlhLlOnvIIlePNniyUNAClzmtAUEY8/pBiK3iHjufOlwA+c20/8jngo7xcrg8A=="],
@@ -3588,6 +3590,8 @@
     "@stricahq/typhonjs/@stricahq/cbors": ["@stricahq/cbors@1.0.2", "", { "dependencies": { "bignumber.js": "^9.0.2", "buffer": "^6.0.3" } }, "sha512-6ePsEiq7EGHA5IiPn9poA7sF5iXPqt30kKw3pjR/BhP7S+XHZNu/OPumESWnVl4AM+IEYC2x9eL+4qRPsTPVww=="],
 
     "@swapkit/toolboxes/@aptos-labs/ts-sdk": ["@aptos-labs/ts-sdk@7.0.1", "", { "dependencies": { "@aptos-labs/aptos-cli": "^3.0.0", "@aptos-labs/aptos-client": "^4.0.0", "@noble/ciphers": "2.2.0", "@noble/curves": "2.2.0", "@noble/hashes": "2.2.0", "@scure/bip32": "^2.0.1", "@scure/bip39": "^2.0.1", "eventemitter3": "^5.0.4", "jwt-decode": "^4.0.0", "poseidon-lite": "^0.3.0" } }, "sha512-kKO43zDsUaLzrNAqVV5eC4OG9ZDtCwaKwmX5S9iN0T4bF/HY1TU/zPoEJvfZGv8ztPeBixC7iVXqU4jNHZ3QFA=="],
+
+    "@swapkit/toolboxes/@provablehq/sdk": ["@provablehq/sdk@0.11.3", "", { "dependencies": { "@provablehq/wasm": "^0.11.3", "@scure/base": "^2.0.0", "@serenity-kit/noble-sodium": "0.2.3", "comlink": "^4.4.2", "core-js": "^3.40.0", "mime": "^4.0.6", "xmlhttprequest-ssl": "^4.0.0" } }, "sha512-3vxTFXqiQHm9PHlceANvrAcoS1NhyJEe/RRREgdW+6zVmMg5+i5AA2q4XzgUVDJ8Pdhu7VpdUtunKzEejQ/BcQ=="],
 
     "@swc/helpers/tslib": ["tslib@2.8.1", "", {}, "sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w=="],
 
@@ -4234,6 +4238,8 @@
     "@swapkit/toolboxes/@aptos-labs/ts-sdk/@noble/ciphers": ["@noble/ciphers@2.2.0", "", {}, "sha512-Z6pjIZ/8IJcCGzb2S/0Px5J81yij85xASuk1teLNeg75bfT07MV3a/O2Mtn1I2se43k3lkVEcFaR10N4cgQcZA=="],
 
     "@swapkit/toolboxes/@aptos-labs/ts-sdk/poseidon-lite": ["poseidon-lite@0.3.0", "", {}, "sha512-ilJj4MIve4uBEG7SrtPqUUNkvpJ/pLVbndxa0WvebcQqeIhe+h72JR4g0EvwchUzm9sOQDlOjiDNmRAgxNZl4A=="],
+
+    "@swapkit/toolboxes/@provablehq/sdk/@provablehq/wasm": ["@provablehq/wasm@0.11.9", "", {}, "sha512-ZqSPR6IOljKElyYg8p9eMrTP9VjVSN3zLzZQkf8s4UcctZjoJQIfkk6ksbrSK1phcTRKQcvcLFCuCKLLQ+ODRg=="],
 
     "@trezor/blockchain-link-utils/@stellar/stellar-sdk/eventsource": ["eventsource@2.0.2", "", {}, "sha512-IzUmBGPR3+oUG9dUeXynyNmf91/3zUSJg1lCktzKw47OXuhco54U3r9B7O4XX+Rb1Itm9OZ2b0RkTs10bICOxA=="],
 

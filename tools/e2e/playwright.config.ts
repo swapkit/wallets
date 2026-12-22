@@ -21,7 +21,7 @@ export default defineConfig({
       use: { trace: "off" },
     },
   ],
-  reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
+  reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }], ["./src/links-reporter.ts"]],
   // Real funds move: a failed run is investigated, never retried blindly.
   retries: 0,
   testDir: "tests",
