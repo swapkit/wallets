@@ -41,6 +41,7 @@ for (const { chains, walletName } of WALLETS) {
     test.use({ walletName });
 
     test(`${walletName} sends funds back to the test wallet`, { tag: "@funds" }, async ({ funder, widget }) => {
+      test.setTimeout(30 * 60_000);
       const matrix = new Matrix(`${walletName}, real sends`);
       const lender = new WalletMode(funder);
       const borrower = new WalletMode(widget);
@@ -116,7 +117,8 @@ async function sendFrom(mode: WalletMode, chainName: string, amount: string, rec
 async function approveEveryWindow({ widget: { page, wallet } }: WalletMode) {
   const { context, driver, extensionId } = wallet;
   if (!driver.transactionPopup) return new Promise<never>(() => {});
-  const deadline = Date.now() + 2 * 60_000;
+  // Trust can take minutes to process its own approval
+  const deadline = Date.now() + 6 * 60_000;
   let lastSeen = "";
   while (Date.now() < deadline) {
     if (await page.getByText("Payment sent").isVisible()) return;

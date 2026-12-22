@@ -75,7 +75,7 @@ function firstLines(error: Error) {
   return lines
     .map((line) => line.trim())
     .filter(Boolean)
-    .slice(0, 5)
+    .slice(0, 8)
     .join(" | ")
-    .slice(0, 300);
+    .slice(0, 600);
 }
