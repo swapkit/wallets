@@ -1,9 +1,9 @@
 import { expect } from "@playwright/test";
 import { pasteSecret } from "../seed";
-import { connectOnlyDriver } from "./connect-only";
+import { simpleDriver } from "./simple";
 import { EXTENSION_PASSWORD } from "./types";
 
-export const keplr = connectOnlyDriver({
+export const keplr = simpleDriver({
   approveLabels: ["Approve"],
   async importSeed(context, extensionId, seed) {
     const page = await context.newPage();
@@ -21,6 +21,7 @@ export const keplr = connectOnlyDriver({
     await page.close();
   },
   popupPath: "popup.html",
+  transactionLabels: ["Approve"],
   unlockedText: /Deposit|Available/,
   walletOption: "KEPLR",
   widgetLabel: "Keplr",

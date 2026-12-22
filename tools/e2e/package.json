@@ -13,7 +13,8 @@
     "report": "playwright show-report",
     "test": "playwright test",
     "test:all": "E2E_SPEND=1 playwright test",
-    "test:wallet-mode": "E2E_BUNDLED=1 playwright test wallet-mode"
+    "test:wallet-mode": "E2E_BUNDLED=1 playwright test wallet-mode",
+    "test:wallet-mode:send": "E2E_BUNDLED=1 E2E_SPEND=1 playwright test wallet-mode/send"
   },
   "type": "module",
   "version": "0.0.0"

@@ -62,14 +62,17 @@ The run ends with a link per transaction, also in `test-results/links.md`: the S
 
 ## Wallet mode (`bun run test:wallet-mode`)
 
-Finds out which wallets have problems and on which chains. Nothing is signed or sent. It ends with a table per wallet, also in `test-results/wallet-mode.md`.
+Finds out which wallets have problems and on which chains. Nothing is signed or sent, except by `send`. It ends with a table per wallet, also in `test-results/wallet-mode.md`.
 
 | Test | What it checks |
 | --- | --- |
 | `chains` | With an unused wallet, on every chain the widget offers for it: it connects, the address belongs to the seed, the balance is the one the API gave, Receive shows that address, and Send is blocked for a wrong address or amount. Then refresh, reconnect after a reload and disconnect |
 | `funded` | With the test wallet, on every chain where it has funds: the balance is right, a send reaches the review with a fee that matches its network, and more than the balance is blocked |
+| `send` | Real sends with Trust, Phantom, Keplr and TronLink. Run apart with `bun run test:wallet-mode:send` |
 | `address-path` | The keystore wallet moves to the next account of each chain and gets the address of that path |
 
+- **`send` spends real funds**, network fees and a few cents. Each wallet is new: the keystore lends it a small amount and it sends most of it back, so the test wallet's seed never enters those extensions. What it does not send back stays in a wallet nobody keeps, and so does the whole loan if the send fails. TronLink needs TRX in the test wallet, which the suite does not buy.
+- **Phantom needs its own server.** Where that is blocked it cannot reach Ethereum and refuses Solana as unsafe, so both are left untested and nothing is lent.
 - **It bundles the widget first**, about 90 seconds. The dev server cannot be used: it drops Cardano, NEAR and TON from the keystore wallet. To skip the build, serve `playgrounds/vite-lite/node_modules/.e2e-widget` with `vite preview` on port 5180.
 - **It needs `SWAPKIT_API_KEY`** for the balances. Only `funded` needs the test wallet.
 - **One wallet**: `bun run test:wallet-mode -g "metamask works"`.

@@ -1,9 +1,9 @@
 import { expect } from "@playwright/test";
 import { pasteSecret } from "../seed";
-import { connectOnlyDriver } from "./connect-only";
+import { simpleDriver } from "./simple";
 import { EXTENSION_PASSWORD } from "./types";
 
-export const metamask = connectOnlyDriver({
+export const metamask = simpleDriver({
   approveLabels: ["Connect", "Confirm"],
   async importSeed(context, extensionId, seed) {
     const page = await context.newPage();
@@ -38,6 +38,7 @@ export const metamask = connectOnlyDriver({
   },
   popupPath: "sidepanel.html",
   staysOpen: true,
+  transactionLabels: ["Confirm", "Approve"],
   unlockedText: "Receive",
   walletOption: "METAMASK",
   widgetLabel: "MetaMask",

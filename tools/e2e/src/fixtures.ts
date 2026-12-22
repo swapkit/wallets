@@ -12,7 +12,13 @@ type Options = {
   newSeed: boolean;
   walletName: WalletName;
 };
-type Fixtures = { funded: undefined; wallet: ConnectedWallet; widget: Widget };
+type Fixtures = {
+  funded: undefined;
+  // A second widget, on the keystore with the test wallet, to fund the wallet under test
+  funder: Widget;
+  wallet: ConnectedWallet;
+  widget: Widget;
+};
 
 export const test = base.extend<Options & Fixtures>({
   // Buying what is missing can take as long as a swap plus an unshield, so it has its own time limit
@@ -33,6 +39,14 @@ export const test = base.extend<Options & Fixtures>({
     },
     { timeout: 60 * 60_000 },
   ],
+  funder: async ({ video }, use, testInfo) => {
+    const { close, wallet } = await launchWallet("keystore", { newSeed: false, testInfo, video: video !== "off" });
+    try {
+      await withWidget(wallet, testInfo, "funder", use);
+    } finally {
+      await close();
+    }
+  },
   funds: [{}, { option: true }],
 
   newSeed: [false, { option: true }],

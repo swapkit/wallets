@@ -2,8 +2,9 @@ import { expect } from "@playwright/test";
 import { approveInPopup, unlockIfLocked } from "../popup";
 import type { WalletDriver } from "./types";
 
-type ConnectOnlyWallet = Pick<WalletDriver, "importSeed" | "walletOption" | "widgetLabel"> & {
+type SimpleWallet = Pick<WalletDriver, "importSeed" | "walletOption" | "widgetLabel"> & {
   approveLabels: string[];
+  transactionLabels: string[];
   popupPath: string;
   // The wallet asks for approval in this same page instead of opening a window
   staysOpen?: boolean;
@@ -11,27 +12,31 @@ type ConnectOnlyWallet = Pick<WalletDriver, "importSeed" | "walletOption" | "wid
   unlockedText: string | RegExp;
 };
 
-// Wallets whose connection is automated, but not their transactions or signatures
-export function connectOnlyDriver({
+// Wallets whose approvals are one button; their message signatures are not automated
+export function simpleDriver({
   approveLabels,
   importSeed,
   popupPath,
   staysOpen,
+  transactionLabels,
   unlockedText,
   walletOption,
   widgetLabel,
-}: ConnectOnlyWallet): WalletDriver {
+}: SimpleWallet): WalletDriver {
   const connectionPopup = { labels: approveLabels, prepare: unlockIfLocked };
-  const notAutomated = () => Promise.reject(new Error(`${widgetLabel} approvals are not automated yet`));
+  const transactionPopup = { labels: transactionLabels, mouse: true, prepare: unlockIfLocked };
 
   return {
     async approveConnection(context, extensionId) {
       await approveInPopup(context, extensionId, connectionPopup);
     },
-    approveSignature: notAutomated,
-    approveTransaction: notAutomated,
+    approveSignature: () => Promise.reject(new Error(`${widgetLabel} signatures are not automated yet`)),
+    async approveTransaction(context, extensionId) {
+      await approveInPopup(context, extensionId, transactionPopup);
+    },
     connectionPopup,
     importSeed,
+    transactionPopup,
     async unlock(context, extensionId) {
       const page = await context.newPage();
       await page.goto(`chrome-extension://${extensionId}/${popupPath}`);

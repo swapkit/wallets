@@ -1,9 +1,9 @@
 import { expect } from "@playwright/test";
 import { pasteSecret } from "../seed";
-import { connectOnlyDriver } from "./connect-only";
+import { simpleDriver } from "./simple";
 import { EXTENSION_PASSWORD } from "./types";
 
-export const trust = connectOnlyDriver({
+export const trust = simpleDriver({
   approveLabels: ["Connect", "Confirm"],
   async importSeed(context, extensionId, seed) {
     const page = await context.newPage();
@@ -29,6 +29,7 @@ export const trust = connectOnlyDriver({
     await page.close();
   },
   popupPath: "popup.html",
+  transactionLabels: ["Confirm", "Approve", "Switch", "Connect"],
   unlockedText: "Receive",
   walletOption: "TRUSTWALLET_WEB",
   widgetLabel: "Trust Wallet",

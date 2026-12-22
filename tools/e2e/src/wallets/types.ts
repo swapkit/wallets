@@ -12,6 +12,8 @@ export type WalletDriver = {
   unlock(context: BrowserContext, extensionId: string): Promise<void>;
   // The window that asks to connect; built-in wallets have none
   connectionPopup?: PopupMatch;
+  // The windows a transaction goes through, for wallets that may ask more than once (e.g. to switch network)
+  transactionPopup?: PopupMatch;
   approveConnection(context: BrowserContext, extensionId: string): Promise<void>;
   approveTransaction(context: BrowserContext, extensionId: string): Promise<void>;
   approveSignature(context: BrowserContext, extensionId: string, message: string): Promise<void>;

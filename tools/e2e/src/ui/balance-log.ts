@@ -23,9 +23,19 @@ export class BalanceLog {
   }
 
   // Some chains are read from their own node, so the API is asked here through the browser
-  async of(chain: string, address: string) {
+  of(chain: string, address: string) {
     const seen = this.answers.get(`${chain}:${address}`);
-    if (seen) return seen;
+    return seen ?? this.ask(chain, address);
+  }
+
+  // The balance right now
+  async fresh(chain: string, address: string) {
+    const { gas, status } = await this.ask(chain, address);
+    if (status !== 200) throw new Error(`The API answered ${status} for the ${chain} balance`);
+    return gas;
+  }
+
+  private async ask(chain: string, address: string) {
     const response = await this.page.request.get(`${API_URL}/balance`, {
       headers: { "x-api-key": process.env.SWAPKIT_API_KEY ?? "" },
       params: { address, chain },

@@ -1,9 +1,9 @@
 import { expect } from "@playwright/test";
 import { pasteSecret } from "../seed";
-import { connectOnlyDriver } from "./connect-only";
+import { simpleDriver } from "./simple";
 import { EXTENSION_PASSWORD } from "./types";
 
-export const tronlink = connectOnlyDriver({
+export const tronlink = simpleDriver({
   approveLabels: ["Connect"],
   async importSeed(context, extensionId, seed) {
     const page = await context.newPage();
@@ -28,6 +28,7 @@ export const tronlink = connectOnlyDriver({
     await page.close();
   },
   popupPath: "popup/popup.html",
+  transactionLabels: ["Sign", "Confirm", "Approve"],
   unlockedText: "Receive",
   walletOption: "TRONLINK",
   widgetLabel: "TronLink",
