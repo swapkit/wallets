@@ -46,8 +46,8 @@ export class Widget {
     const formValues = {
       apiKey,
       devApiUrl: API_URL,
-      // Wallet mode only exists in develop mode, which calls devApiUrl whichever API that is
-      developMode: USE_DEV_API || this.walletMode,
+      // Wallet and limit modes only exist in develop mode, which calls devApiUrl whichever API that is
+      developMode: USE_DEV_API || this.walletMode || !!setup.modes?.includes("limit"),
       enabledChains: setup.chains,
       enabledWalletOptions: [this.wallet.driver.walletOption],
       inputAsset: setup.inputAsset,
@@ -166,7 +166,7 @@ export class Widget {
     return (await verdict.textContent())?.trim() ?? "";
   }
 
-  async swap(amount: string, beforeConfirm?: () => void) {
+  async swap(amount: string, beforeConfirm?: () => unknown) {
     assertMaySpend();
     await this.quote(amount);
     await expect(this.swapButton).toBeEnabled();
@@ -176,14 +176,24 @@ export class Widget {
     const confirm = this.page.getByRole("dialog").getByRole("button", { name: "Confirm swap" });
     await expect(confirm).toBeVisible({ timeout: 120_000 });
     assertWithinBudget(await readPayUsd(this.page.getByRole("dialog", { name: "Confirm swap" })));
-    beforeConfirm?.();
+    await beforeConfirm?.();
     await confirm.click();
     await this.wallet.driver.approveTransaction(this.wallet.context, this.wallet.extensionId);
 
     // The widget records the broadcast hash in its history, which is what the user sees afterwards.
     // Selling ALEO proves in the browser first, which takes minutes
+    const failure = this.page.getByText(/^Swap process failed/).first();
     await expect
-      .poll(async () => (await this.storedTransactions()).length, { timeout: 10 * 60_000 })
+      .poll(
+        async () => {
+          if (await failure.isVisible())
+            throw new Error(
+              `${await failure.textContent()}\nCheck on chain whether it was sent before running it again`,
+            );
+          return (await this.storedTransactions()).length;
+        },
+        { timeout: 10 * 60_000 },
+      )
       .toBe(before.length + 1);
     const [latest] = await this.storedTransactions();
     if (!latest) throw new Error("The swap was not recorded");

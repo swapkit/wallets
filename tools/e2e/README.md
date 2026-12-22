@@ -21,7 +21,7 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 | --- | --- |
 | `E2E_SEED_PHRASE` | Test wallet seed |
 | `E2E_KEYSTORE_JSON`, `E2E_KEYSTORE_PASSWORD` | Same wallet as an encrypted keystore |
-| `SWAPKIT_API_KEY` | API key the widget uses for balances and quotes. Only the tests that spend need it |
+| `SWAPKIT_API_KEY` | API key the widget uses for balances, quotes and tracking. Only `history` and the tests that spend need it |
 | `SWAPKIT_API_ENV=dev` | Uses the dev API |
 | `E2E_MAX_SPEND_USD` | Most a run may swap in total, 10 by default |
 | `E2E_WIDGET_URL` | Test an already running widget instead of starting the playground |
@@ -32,7 +32,7 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 
 | Path | What it holds |
 | --- | --- |
-| `tests/<feature>/` | The tests: `swap`, `send`, `sign` and `unshield` |
+| `tests/<feature>/` | The tests: `swap`, `history`, `send`, `sign` and `unshield` |
 | `src/fixtures.ts` | Prepares each test: its funds, its wallet and the widget |
 | `src/ui/` | Drives the widget |
 | `src/wallets/` | Launches and drives each wallet |
@@ -63,10 +63,13 @@ The run ends with a link per transaction, also in `test-results/links.md`: the S
 They fail until this is released:
 
 - `sign`: wallets PRs 320, 321 and 322, and sdk PRs 588, 589, 590, 593 and 594
+- `history`: wallets PR 325
 - `send` and `unshield`: sdk PR 554, plus the wallets branch `fix/aleo-unshield-fee-reserve` for `unshield`
 
 ## Notes per test
 
+- **`history/live-swap`** borrows somebody else's swap from Ethereum that THORChain is still streaming, so it needs no wallet or funds. It is skipped when there is none.
+- **`history/own-swap`** sells 0.3 AVAX for ETH through NEAR and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
 - **`sign/keystore`** creates a new wallet every time and talks to the real networks. That matters on TON and NEAR, where the chain only knows the key of a wallet once it has been used. Wallets already used there are not covered yet.
 - **`sign` with OneKey** fails at Connect where its backend (`*.onekeycn.com`) is unreachable: it shows "No account" and Approve stays disabled.
 - **`send/aleo-fees`** serves fixed balances instead of the API, so it can check a wallet with less than 1 ALEO.
