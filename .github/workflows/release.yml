@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - develop
+      - main
       - nightly
 
 jobs:
@@ -24,9 +25,8 @@ jobs:
       - run: bun lint
       - run: bun type-check:ci
 
-  # Opens or updates the Version Packages PR, and works out whether develop
-  # holds package versions npm doesn't have yet. Runs on every push to develop,
-  # so it gets no npm token and needs nobody's approval.
+  # Opens or updates the Version Packages PR. Merging it versions the packages
+  # on develop; they publish once promoted to main (publish, below).
   release-pr:
     needs: [build-lint-test]
     if: github.ref_name == 'develop'
@@ -37,9 +37,6 @@ jobs:
     permissions:
       contents: write
       pull-requests: write
-
-    outputs:
-      publish: ${{ steps.pending.outputs.any == 'true' }}
 
     steps:
       - uses: actions/checkout@v4
@@ -63,41 +60,60 @@ jobs:
           version: bun version-bump
           setupGitUser: false
 
-      # Only with no changesets pending, as the old single job published only
-      # then. The action leaves the checkout on develop in that case, and an npm
-      # outage can't hold up the Version Packages PR.
+  # Works out whether main holds package versions npm doesn't have yet. Runs on
+  # every push to main, so it gets no npm token and needs nobody's approval.
+  # main can also hold changesets for the next release; they don't matter here.
+  npm-check:
+    needs: [build-lint-test]
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    outputs:
+      publish: ${{ steps.pending.outputs.any == 'true' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Repo
+        uses: ./tools/github/setup-repo
+
       - name: Find versions not yet on npm
         id: pending
-        if: steps.changesets.outputs.hasChangesets == 'false'
         run: bun run tools/unpublished-packages.ts
 
   # Publishes to npm. Runs in the npm-publish environment, so it waits until a
   # reviewer other than whoever triggered the run approves, and npm's trusted
   # publishers accept only this environment (swapkit/devops
-  # infrastructure/widget/github). On develop it starts only when release-pr
-  # succeeded and found unpublished versions with no changesets pending, which
-  # is the merge of the Version Packages PR.
+  # infrastructure/widget/github). On main it starts only when npm-check found
+  # unpublished versions, which is the promotion of a merged Version Packages PR.
+  # Code review happens in the PR to main; the approval here is "publish now".
   #
   # A newer publish on the same branch replaces one still waiting for approval.
-  # That loses nothing: the newer run publishes every version its commit holds
-  # that npm doesn't have.
+  # The newer run publishes every version its commit holds that npm doesn't
+  # have; a version it has already moved past is never published, as before.
   publish:
-    needs: [build-lint-test, release-pr]
+    needs: [build-lint-test, npm-check]
     if: >-
       !cancelled() && needs.build-lint-test.result == 'success' && (
-        (github.ref_name == 'develop' && needs.release-pr.result == 'success' &&
-          needs.release-pr.outputs.publish == 'true') ||
+        (github.ref_name == 'main' && needs.npm-check.result == 'success' &&
+          needs.npm-check.outputs.publish == 'true') ||
         github.ref_name == 'nightly')
     runs-on: ubuntu-latest
     environment: npm-publish
+    outputs:
+      published: ${{ steps.published.outputs.packages }}
     concurrency:
       group: npm-publish-${{ github.ref_name }}
       cancel-in-progress: false
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+    # Read-only contents: tags and releases are the github-releases job's, so the
+    # one job holding an npm token can't push to the repository.
     permissions:
-      contents: write
+      contents: read
       id-token: write
 
     steps:
@@ -135,37 +151,88 @@ jobs:
         if: github.ref_name == 'nightly'
         run: bun changeset version --snapshot nightly
 
-      # No changesets are pending here, so the action publishes and creates the
-      # GitHub releases instead of opening a PR.
-      - name: Publish to npm
-        id: changesets
-        if: github.ref_name == 'develop'
-        uses: changesets/action@v1.4.10
-        with:
-          title: ":tada: Publish Wallets Release"
-          version: bun version-bump
-          publish: bun publish-packages
-          setupGitUser: false
-          createGithubReleases: true
+      # Checked again after approval: npm-check ran before the wait, and another
+      # run may have published since.
+      - name: Versions not on npm before publishing
+        id: before
+        if: github.ref_name == 'main'
+        run: bun run tools/unpublished-packages.ts
 
-      # Only when packages were actually published to npm (not on a failed
-      # publish). No-op until the secret is set.
+      # Not changesets/action: main may hold changesets for the next release, and
+      # the action would then open a Version Packages PR against main instead of
+      # publishing. `changeset publish` publishes every version npm doesn't have.
+      # No tags here: the github-releases job tags and releases whatever reached
+      # npm, so a partly failed publish still gets them.
+      - name: Publish to npm
+        if: github.ref_name == 'main' && steps.before.outputs.any == 'true'
+        run: bun publish-packages --no-git-tag
+
+      # Also after a failed publish: changeset publish fails the step if any one
+      # package failed, and the ones that did publish still need their tags,
+      # releases and announcement.
+      - name: Versions not on npm after publishing
+        id: after
+        if: "!cancelled() && github.ref_name == 'main' && steps.before.outputs.any == 'true'"
+        run: bun run tools/unpublished-packages.ts
+
+      # What this run published: github-releases tags these at this commit and
+      # announces them.
+      - name: List what was published
+        id: published
+        if: "!cancelled() && github.ref_name == 'main' && steps.after.outcome == 'success'"
+        env:
+          BEFORE: ${{ steps.before.outputs.packages }}
+          AFTER: ${{ steps.after.outputs.packages }}
+        run: echo "packages=$(jq -c -n --argjson before "$BEFORE" --argjson after "$AFTER" '$before - $after')" >> "$GITHUB_OUTPUT"
+
+      # Directly, not through changesets/action: the action pushes tags after
+      # publishing, and this job can't push.
+      - name: Publish Nightly to npm
+        if: github.ref_name == 'nightly'
+        run: bun publish-packages --tag nightly --no-git-tag
+
+  # Tags and creates the GitHub release for every package version on npm that
+  # lacks them (tools/github-releases.ts). Runs after publish on every push to
+  # main, whether publish ran, failed or was skipped, and creates only what is
+  # missing, so a rerun or the next push to main repairs a partial failure.
+  github-releases:
+    needs: [build-lint-test, publish]
+    if: "!cancelled() && github.ref_name == 'main' && needs.build-lint-test.result == 'success'"
+    runs-on: ubuntu-latest
+    concurrency:
+      group: github-releases-main
+      cancel-in-progress: false
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Repo
+        uses: ./tools/github/setup-repo
+
+      - name: Set job params
+        shell: bash
+        run: |
+          git config --global user.email "swapkit@users.noreply.github.com"
+          git config --global user.name "swapkit"
+
+      - name: Tag and release versions on npm
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PUBLISHED_PACKAGES: ${{ needs.publish.outputs.published }}
+        run: bun run tools/github-releases.ts
+
+      # After the releases it links to, and even if one failed (the announcement
+      # still lists what reached npm). No-op until the secret is set.
       - name: Announce release to Discord
-        if: github.ref_name == 'develop' && steps.changesets.outputs.published == 'true'
+        if: "!cancelled() && needs.publish.outputs.published != '' && needs.publish.outputs.published != '[]'"
         continue-on-error: true
         env:
           DISCORD_RELEASE_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
-          PUBLISHED_PACKAGES: ${{ steps.changesets.outputs.publishedPackages }}
+          PUBLISHED_PACKAGES: ${{ needs.publish.outputs.published }}
           RELEASE_LABEL: SwapKit Wallets
           EMBED_COLOR: "3066993"
         run: bun run tools/announce-release.ts
-
-      - name: Publish Nightly to npm
-        if: github.ref_name == 'nightly'
-        uses: changesets/action@v1.4.10
-        with:
-          title: ":tada: Publish Wallets Nightly"
-          version: bun version-bump
-          publish: bun publish-packages --tag nightly --no-git-tag
-          setupGitUser: false
-          createGithubReleases: false

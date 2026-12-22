@@ -58,8 +58,39 @@ describe("unpublished", () => {
     expect(await unpublished(pkgs, fetchFn)).toEqual([]);
   });
 
-  test("fails on any registry answer other than found or not found", async () => {
-    const { fetchFn } = registry({}, 503);
-    await expect(unpublished(pkgs, fetchFn)).rejects.toThrow("503");
+  const noWait = () => Promise.resolve();
+
+  // Answers in order for every request, then 200.
+  function flaky(...answers: (number | Error)[]) {
+    let calls = 0;
+    const fetchFn = () => {
+      const a = answers[calls++];
+      if (a instanceof Error) return Promise.reject(a);
+      return Promise.resolve(new Response("", { status: a ?? 200 }));
+    };
+    return { calls: () => calls, fetchFn: fetchFn as typeof fetch };
+  }
+
+  test("retries a server error or network failure, then uses the answer", async () => {
+    const one = [{ name: "@swapkit/sdk", version: "4.1.0" }];
+    const server = flaky(503, 502);
+    expect(await unpublished(one, server.fetchFn, noWait)).toEqual([]);
+    expect(server.calls()).toBe(3);
+
+    const network = flaky(new Error("ECONNRESET"), 404);
+    expect(await unpublished(one, network.fetchFn, noWait)).toEqual(one);
+    expect(network.calls()).toBe(2);
+  });
+
+  test("fails after three server errors in a row", async () => {
+    const { fetchFn, calls } = registry({}, 503);
+    await expect(unpublished(pkgs, fetchFn, noWait)).rejects.toThrow("503");
+    expect(calls).toHaveLength(3);
+  });
+
+  test("fails at once on a client error other than not found", async () => {
+    const { fetchFn, calls } = registry({}, 403);
+    await expect(unpublished(pkgs, fetchFn, noWait)).rejects.toThrow("403");
+    expect(calls).toHaveLength(1);
   });
 });

@@ -55,10 +55,12 @@ Versioning goes through [changesets](https://github.com/changesets/changesets):
 every user-facing change ships a `.changeset/*.md` entry, and `@swapkit/*`
 dependency bumps additionally need the generated changeset from
 `bun generate:dep-changeset` (CI enforces it). Merges to `develop` roll up
-into a "Version Packages" PR. Merging that starts the publish, which waits in
-the `npm-publish` environment until a reviewer other than the merger approves
-it in the Actions run (reviewers and reasoning: devops
-`infrastructure/widget/github/README.md`).
+into a "Version Packages" PR, and merging that versions the packages. They
+publish to npm when that commit is promoted to `main`: the publish waits in the
+`npm-publish` environment until a reviewer other than whoever pushed to `main`
+approves it in the Actions run (reviewers and reasoning: devops
+`infrastructure/widget/github/README.md`). Code review happens in the PR to
+`main`, so npm and the production widget ship the same reviewed code.
 
 ## Deploying the widget
 
