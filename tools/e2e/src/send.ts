@@ -12,7 +12,7 @@ export async function fakeBalances(widget: Widget, chain: string, balances: Fake
   await widget.page.route(new RegExp(`/balance\\?chain=${chain}&`), (route) => route.fulfill({ json }));
 }
 
-// The wallet-mode Send screen, up to the confirmation dialog; nothing is ever confirmed here
+// The wallet-mode Send screen; only confirm() broadcasts
 export class SendForm {
   constructor(readonly widget: Widget) {}
 
@@ -64,5 +64,19 @@ export class SendForm {
     await dialog.getByRole("button", { name: "Close" }).click();
     await expect(dialog).toBeHidden();
     return fee?.replace("Network fee", "").trim();
+  }
+
+  // The keystore wallet proves in the browser, which takes minutes the first time
+  async confirm() {
+    await (await this.settledButton()).click();
+    await this.widget.page
+      .getByRole("dialog", { name: "Confirm send" })
+      .getByRole("button", { name: "Confirm send" })
+      .click();
+    const outcome = this.screen.getByText("Payment sent").or(this.screen.getByRole("button", { name: "Try again" }));
+    await expect(outcome).toBeVisible({ timeout: 10 * 60_000 });
+    if (await this.screen.getByRole("button", { name: "Try again" }).isVisible())
+      throw new Error(`The send failed: ${await this.screen.textContent()}`);
+    return (await this.screen.getByRole("link").first().getAttribute("href")) ?? "";
   }
 }

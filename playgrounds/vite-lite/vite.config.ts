@@ -33,7 +33,8 @@ export default defineConfig({
     // Aleo SDK's browser build — serve it as native ESM so WebAssembly loads.
     exclude: ["@provablehq/sdk"],
     // CJS dependencies of the excluded package still need pre-bundling to ESM.
-    include: ["@provablehq/sdk > core-js/proposals/json-parse-with-source.js"],
+    // node:crypto is only found when a keystore is opened, and finding it late reloads the page.
+    include: ["@provablehq/sdk > core-js/proposals/json-parse-with-source.js", "node:crypto"],
   },
 
   plugins: [

@@ -1,14 +1,26 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 import { USE_DEV_API, WIDGET_URL } from "./env";
 import type { ExtensionWallet } from "./fixtures";
 
-export type WidgetSetup = { chains: string[]; inputAsset: string; outputAsset: string; wallets: string[] };
+export type WidgetSetup = {
+  chains: string[];
+  inputAsset: string;
+  modes?: string[];
+  outputAsset: string;
+  wallets: string[];
+};
 
 export type SignedMessage = { address: string; fields: Record<string, string>; scheme: string; signature: string };
 
 export type VerifyInput = { address?: string; fields?: Record<string, string>; message: string; signature: string };
 
-type StoredTransaction = { hash: string; sellAsset: string; status: string };
+export type StoredTransaction = {
+  buyAsset?: string;
+  hash: string;
+  sellAsset: string;
+  shieldedDeliveryHash?: string;
+  status: string;
+};
 
 // Drives the widget the way a user does; every step goes through the visible UI.
 export class Widget {
@@ -38,9 +50,11 @@ export class Widget {
       enabledChains: setup.chains,
       enabledWalletOptions: setup.wallets,
       inputAsset: setup.inputAsset,
+      ...(setup.modes && { modes: setup.modes }),
       outputAsset: setup.outputAsset,
       useApiKeyAuth: true,
     };
+    this.walletMode = setup.modes?.includes("wallet") ?? false;
     await this.page.addInitScript((values) => {
       if (!localStorage.getItem("formValues")) localStorage.setItem("formValues", values);
     }, JSON.stringify(formValues));
@@ -76,14 +90,16 @@ export class Widget {
     await expect(this.panel.getByText("Pay")).toBeVisible({ timeout: 60_000 });
   }
 
-  async connect(chainName: string) {
+  async connect(...chainNames: string[]) {
     await this.panel.getByRole("button", { name: "Connect wallet" }).first().click();
     const dialog = this.page.getByRole("dialog");
 
     // Without a chain filter the widget asks the wallet for every chain it supports
     await dialog.getByRole("button", { name: /^Chains/ }).click();
-    await this.page.getByPlaceholder("Search chains").fill(chainName);
-    await this.page.getByText(chainName, { exact: true }).filter({ visible: true }).last().click();
+    for (const chainName of chainNames) {
+      await this.page.getByPlaceholder("Search chains").fill(chainName);
+      await this.page.getByText(chainName, { exact: true }).filter({ visible: true }).last().click();
+    }
     await dialog.getByText("Connect wallet", { exact: true }).first().click({ force: true });
 
     await dialog.getByText(this.wallet.driver.widgetLabel, { exact: true }).first().click();
@@ -150,7 +166,7 @@ export class Widget {
     return (await verdict.textContent())?.trim() ?? "";
   }
 
-  async swap(amount: string) {
+  async swap(amount: string, review?: (dialog: Locator) => Promise<void>) {
     await this.panel.getByRole("textbox").first().fill(amount);
     // The Swap button turns enabled before the quote arrives, and clicking it then does nothing
     await expect(this.panel.getByText(/^Fees:/)).toBeVisible({ timeout: 90_000 });
@@ -158,7 +174,10 @@ export class Widget {
 
     const before = await this.storedTransactions();
     await this.swapButton.click();
-    await this.page.getByRole("dialog").getByRole("button", { name: "Confirm swap" }).click({ timeout: 120_000 });
+    const confirm = this.page.getByRole("dialog").getByRole("button", { name: "Confirm swap" });
+    await expect(confirm).toBeVisible({ timeout: 120_000 });
+    await review?.(this.page.getByRole("dialog", { name: "Confirm swap" }));
+    await confirm.click();
     await this.wallet.driver.approveTransaction(this.wallet.context, this.wallet.extensionId);
 
     // The widget records the broadcast hash in its history, which is what the user sees afterwards

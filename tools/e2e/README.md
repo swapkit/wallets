@@ -85,7 +85,16 @@ bun install && bun tools/e2e/link-local-sdk.ts ../sdk && bun run build
 cd tools/e2e && E2E_KEYSTORE_JSON="$(cat keystore.json)" E2E_KEYSTORE_PASSWORD="..." bun run test:aleo
 ```
 
-`src/send.ts` drives the wallet-mode Send screen up to the confirmation dialog and can fake balances for any chain, for other send checks.
+### With real transactions (`bun run test:aleo:live`)
+
+Same SDK link and keystore as above, plus `SWAPKIT_API_KEY` with a key for the dev API. **This spends real funds.** Not run end to end yet: the dev API was down when it was written.
+
+1. `tests/aleo.setup.ts` runs first and reads the wallet's public ALEO from the network. With 0.05 ALEO or more it does nothing. Otherwise it uses the widget to swap 0.2 AVAX for ALEO and, if the ALEO arrives shielded, to unshield it.
+2. `tests/*.aleo-live.ts` only run if the setup passed. The send test sends the whole balance minus 0.005 ALEO to the same wallet, then checks on the network that it was accepted and what it cost.
+
+The setup refuses a swap above `E2E_MAX_SPEND_USD` (3 by default) or without a price; `E2E_ALEO_SELL_AVAX` changes the amount. It keeps the swap in `~/.swapkit-e2e/aleo-session.json` until the ALEO is usable, so an interrupted run continues instead of buying again.
+
+`src/send.ts` drives the wallet-mode Send screen and can fake balances for any chain, for other send checks.
 
 ## Adding coverage
 

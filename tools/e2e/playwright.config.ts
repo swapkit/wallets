@@ -11,6 +11,15 @@ export default defineConfig({
     { name: "signing", testMatch: "**/*.signing.ts", timeout: 4 * 60_000, use: { actionTimeout: 20_000 } },
     // Never traced: the keystore password is typed in the page
     { name: "aleo", testMatch: "**/*.aleo.ts", use: { trace: "off" } },
+    // Buys ALEO when the wallet is short of it, so it can take as long as a swap plus an unshield
+    { name: "aleo-setup", testMatch: "**/aleo.setup.ts", timeout: 60 * 60_000, use: { trace: "off" } },
+    {
+      dependencies: ["aleo-setup"],
+      name: "aleo-live",
+      testMatch: "**/*.aleo-live.ts",
+      timeout: 20 * 60_000,
+      use: { trace: "off" },
+    },
   ],
   reporter: [["list"], ["html", { open: "never", outputFolder: "playwright-report" }]],
   // Real funds move: a failed run is investigated, never retried blindly.
