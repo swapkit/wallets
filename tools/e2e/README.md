@@ -13,6 +13,7 @@ bun run extensions:download   # first time only
 export E2E_SEED_PHRASE="..." SWAPKIT_API_KEY="..."
 bun run test                  # everything that spends nothing
 bun run test:all              # everything, spending real funds
+bun run test:wallet-mode      # every wallet on every chain, see "Wallet mode"
 ```
 
 Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo`. `HEADED=1` shows the browser and `bun run report` opens the last report.
@@ -32,7 +33,7 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 
 | Path | What it holds |
 | --- | --- |
-| `tests/<feature>/` | The tests: `swap`, `send`, `sign` and `unshield` |
+| `tests/<feature>/` | The tests: `swap`, `send`, `sign`, `unshield` and `wallet-mode` |
 | `src/fixtures.ts` | Prepares each test: its funds, its wallet and the widget |
 | `src/ui/` | Drives the widget |
 | `src/wallets/` | Launches and drives each wallet |
@@ -47,7 +48,8 @@ test.use({ funds: { "ALEO.ALEO": "70.005" }, walletName: "keystore" });
 test("sells 70 ALEO for AVAX", { tag: "@funds" }, async ({ widget }) => { ... });
 ```
 
-- **`walletName`**: `keystore` (default), `new-keystore` (a wallet nobody has used), `bitget`, `okx` or `onekey`.
+- **`walletName`**: `keystore` (default), `new-keystore` (a wallet nobody has used), `bitget`, `keplr`, `metamask`, `okx`, `onekey`, `phantom`, `tronlink` or `trust`.
+- **`newSeed`**: imports a wallet nobody has used into the extension, instead of the test wallet.
 - **`funds`**: read from the network before the test. If something is missing, the widget buys Aleo assets with 0.3 AVAX (`E2E_SELL_AVAX`), and unshields them if they arrive shielded. An interrupted purchase is kept in `~/.swapkit-e2e` and continued by the next run. Other assets are not bought: the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
 
@@ -57,6 +59,29 @@ test("sells 70 ALEO for AVAX", { tag: "@funds" }, async ({ widget }) => { ... })
 - **Skipped**: could not be checked, for example because the provider is not quoting the pair or an extension is not downloaded. The reasons are listed at the end of the run.
 
 The run ends with a link per transaction, also in `test-results/links.md`: the SwapKit tracker for swaps, the explorer for the rest.
+
+## Wallet mode (`bun run test:wallet-mode`)
+
+Finds out which wallets have problems and on which chains. Nothing is signed or sent. It ends with a table per wallet, also in `test-results/wallet-mode.md`.
+
+| Test | What it checks |
+| --- | --- |
+| `chains` | With an unused wallet, on every chain the widget offers for it: it connects, the address belongs to the seed, the balance is the one the API gave, Receive shows that address, and Send is blocked for a wrong address or amount. Then refresh, reconnect after a reload and disconnect |
+| `funded` | With the test wallet, on every chain where it has funds: the balance is right, a send reaches the review with a fee that matches its network, and more than the balance is blocked |
+| `address-path` | The keystore wallet moves to the next account of each chain and gets the address of that path |
+
+- **It bundles the widget first**, about 90 seconds. The dev server cannot be used: it drops Cardano, NEAR and TON from the keystore wallet. To skip the build, serve `playgrounds/vite-lite/node_modules/.e2e-widget` with `vite preview` on port 5180.
+- **It needs `SWAPKIT_API_KEY`** for the balances. Only `funded` needs the test wallet.
+- **One wallet**: `bun run test:wallet-mode -g "metamask works"`.
+- **Only Bitget, OKX and the keystore get the test wallet.** The other extensions only ever see unused seeds.
+- **Run at most two at a time**: with more, wallets answer late and tests fail for it.
+
+It fails on known problems, so a red run is expected until they are fixed:
+
+- Avalanche and BNB fees with Bitget and OKX: read from the network the wallet has active.
+- MetaMask on networks it does not have yet, such as Avalanche or Gnosis.
+- TON with Trust: the extension does not support it.
+- A widget limited to some chains still connects the rest when the wallet is picked under "Detected".
 
 ## Tests that need unreleased code
 

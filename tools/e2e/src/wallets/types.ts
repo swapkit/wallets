@@ -1,12 +1,17 @@
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, Locator } from "@playwright/test";
+import type { PopupMatch } from "../popup";
 
 export type WalletDriver = {
   // Label the widget shows in its "Connect wallet" dialog
   widgetLabel: string;
   // WalletOption the widget uses for this wallet, e.g. in `enabledWalletOptions`
   walletOption: string;
+  // Types the password of the connected wallet, where the widget itself asks for it
+  enterPassword?(input: Locator): Promise<void>;
   importSeed(context: BrowserContext, extensionId: string, seed: string): Promise<void>;
   unlock(context: BrowserContext, extensionId: string): Promise<void>;
+  // The window that asks to connect; built-in wallets have none
+  connectionPopup?: PopupMatch;
   approveConnection(context: BrowserContext, extensionId: string): Promise<void>;
   approveTransaction(context: BrowserContext, extensionId: string): Promise<void>;
   approveSignature(context: BrowserContext, extensionId: string, message: string): Promise<void>;

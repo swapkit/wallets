@@ -2,6 +2,7 @@
   "devDependencies": {
     "@playwright/test": "1.63.0",
     "@swapkit/wallet-keystore": "^7.0.0",
+    "@ton/ton": "16.2.4",
     "@types/bun": "1.4.5",
     "ethers": "6.16.0"
   },
@@ -12,7 +13,8 @@
     "extensions:download": "bun run src/extension-updates.ts download",
     "report": "playwright show-report",
     "test": "playwright test",
-    "test:all": "E2E_SPEND=1 playwright test"
+    "test:all": "E2E_SPEND=1 playwright test",
+    "test:wallet-mode": "E2E_BUNDLED=1 playwright test wallet-mode"
   },
   "type": "module",
   "version": "0.0.0"

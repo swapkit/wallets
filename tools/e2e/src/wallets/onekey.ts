@@ -15,9 +15,11 @@ async function unlockIfLocked(page: Page) {
   await expect(passcode).toBeHidden({ timeout: 15_000 });
 }
 
+const connectionPopup = { labels: ["Approve", "Connect", "Confirm"], prepare: unlockIfLocked };
+
 export const onekey: WalletDriver = {
   async approveConnection(context, extensionId) {
-    await approveInPopup(context, extensionId, { labels: ["Approve", "Connect", "Confirm"], prepare: unlockIfLocked });
+    await approveInPopup(context, extensionId, connectionPopup);
   },
 
   async approveSignature(context, extensionId) {
@@ -27,6 +29,8 @@ export const onekey: WalletDriver = {
   approveTransaction() {
     return Promise.reject(new Error("OneKey transactions are not automated yet"));
   },
+
+  connectionPopup,
 
   async importSeed(context, extensionId, seed) {
     const page = await context.newPage();

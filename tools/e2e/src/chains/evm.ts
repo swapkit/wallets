@@ -1,4 +1,5 @@
-import { Contract, HDNodeWallet, JsonRpcProvider } from "ethers";
+import { type Chain, getRPCUrl } from "@swapkit/helpers";
+import { Contract, formatEther, HDNodeWallet, JsonRpcProvider } from "ethers";
 import { loadSeedPhrase } from "../seed";
 
 const RPC_URLS: Record<string, string> = {
@@ -25,4 +26,10 @@ export async function waitForSuccessfulTransaction(chain: string, hash: string) 
 export function tokenBalance(chain: string, token: string, owner: string): Promise<bigint> {
   const erc20 = new Contract(token, ["function balanceOf(address) view returns (uint256)"], evmProvider(chain));
   return erc20.getFunction("balanceOf")(owner);
+}
+
+// What a plain transfer costs right now on the chain's own network, in its native coin
+export async function transferFee(chain: Chain) {
+  const { gasPrice } = await new JsonRpcProvider(await getRPCUrl(chain)).getFeeData();
+  return Number(formatEther((gasPrice ?? 0n) * 21_000n));
 }

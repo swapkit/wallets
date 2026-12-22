@@ -39,9 +39,11 @@ async function prepareConnection(page: Page) {
   }
 }
 
+const connectionPopup = { contains: /connection request/i, labels: ["Connect"], prepare: prepareConnection };
+
 export const bitget: WalletDriver = {
   async approveConnection(context, extensionId) {
-    const match = { contains: /connection request/i, labels: ["Connect"], prepare: prepareConnection };
+    const match = connectionPopup;
     await approveInPopup(context, extensionId, match);
     // The add-key prompt shows up after Connect and holds the request open until Connect is pressed again
     for (let round = 0; round < 3; round++) {
@@ -74,6 +76,8 @@ export const bitget: WalletDriver = {
       });
     }
   },
+
+  connectionPopup,
 
   async importSeed(context, extensionId, seed) {
     const page = await context.newPage();

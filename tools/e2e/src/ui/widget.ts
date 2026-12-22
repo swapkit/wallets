@@ -68,18 +68,22 @@ export class Widget {
   }
 
   // Wallet mode only needs the wallet itself: no API key, no quotes
-  async openWalletMode(chains: string[]) {
+  async openWalletMode(chains: string[], { addressPath = false } = {}) {
     // TON Connect wallets refuse to connect without a dApp manifest; the test serves one
     const manifestUrl = `${WIDGET_URL}/tonconnect-manifest.json`;
     await this.wallet.context.route(manifestUrl, (route) =>
       route.fulfill({ json: { iconUrl: `${WIDGET_URL}/swapkit-emblem.svg`, name: "SwapKit e2e", url: WIDGET_URL } }),
     );
     const formValues = {
+      allowDerivationSelection: addressPath,
+      apiKey: process.env.SWAPKIT_API_KEY ?? "",
+      devApiUrl: API_URL,
       developMode: true,
       enabledChains: chains,
       enabledWalletOptions: [this.wallet.driver.walletOption],
       integrations: { tonConnect: { manifestUrl } },
       modes: ["swap", "wallet"],
+      useApiKeyAuth: true,
     };
     this.walletMode = true;
     await this.page.addInitScript((values) => {

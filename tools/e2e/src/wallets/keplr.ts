@@ -1,0 +1,27 @@
+import { expect } from "@playwright/test";
+import { pasteSecret } from "../seed";
+import { connectOnlyDriver } from "./connect-only";
+import { EXTENSION_PASSWORD } from "./types";
+
+export const keplr = connectOnlyDriver({
+  approveLabels: ["Approve"],
+  async importSeed(context, extensionId, seed) {
+    const page = await context.newPage();
+    await page.goto(`chrome-extension://${extensionId}/register.html`);
+    await page.getByRole("button", { name: "Import an existing wallet" }).click();
+    await page.getByRole("button", { name: "Use recovery phrase or private key" }).click();
+    await pasteSecret(page.locator("input:visible").first(), seed);
+    await page.getByRole("button", { exact: true, name: "Import" }).click();
+    await page.getByPlaceholder(/^e\.g\. Trading/).fill("SwapKit e2e");
+    for (const field of await page.getByPlaceholder("At least 8 characters in length").all())
+      await field.fill(EXTENSION_PASSWORD);
+    await page.getByRole("button", { exact: true, name: "Next" }).click();
+    await page.getByRole("button", { exact: true, name: "Save" }).click({ timeout: 60_000 });
+    await expect(page.getByText("Account Created!")).toBeVisible({ timeout: 120_000 });
+    await page.close();
+  },
+  popupPath: "popup.html",
+  unlockedText: /Deposit|Available/,
+  walletOption: "KEPLR",
+  widgetLabel: "Keplr",
+});

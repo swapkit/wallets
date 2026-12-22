@@ -14,15 +14,21 @@ async function unlockIfLocked(page: Page) {
     .filter({ visible: true })
     .first();
   if (!(await password.isVisible().catch(() => false))) return;
-  await password.fill(EXTENSION_PASSWORD);
-  // OKX sometimes unlocks as soon as the password is complete and drops the field under the key press
-  await password.press("Enter", { timeout: 3000 }).catch(() => {});
-  await expect(password).toBeHidden({ timeout: 15_000 });
+  // OKX ignores a password entered while it is still starting, and sometimes unlocks before Enter is pressed
+  await expect(async () => {
+    if (await password.isEnabled({ timeout: 1000 }).catch(() => false)) {
+      await password.fill(EXTENSION_PASSWORD, { timeout: 3000 }).catch(() => {});
+      await password.press("Enter", { timeout: 3000 }).catch(() => {});
+    }
+    await expect(password).toBeHidden({ timeout: 5000 });
+  }).toPass({ timeout: 45_000 });
 }
+
+const connectionPopup = { labels: ["Connect", "Approve", "Confirm"], prepare: unlockIfLocked };
 
 export const okx: WalletDriver = {
   async approveConnection(context, extensionId) {
-    await approveInPopup(context, extensionId, { labels: ["Connect", "Approve", "Confirm"], prepare: unlockIfLocked });
+    await approveInPopup(context, extensionId, connectionPopup);
   },
 
   async approveSignature(context, extensionId) {
@@ -32,6 +38,8 @@ export const okx: WalletDriver = {
   approveTransaction() {
     return Promise.reject(new Error("OKX transactions are not automated yet"));
   },
+
+  connectionPopup,
 
   async importSeed(context, extensionId, seed) {
     const page = await context.newPage();
@@ -72,7 +80,7 @@ export const okx: WalletDriver = {
     for (const placeholder of ["Enter at least 8 characters", "Re-enter new password"])
       await ui(page).getByPlaceholder(placeholder).fill(EXTENSION_PASSWORD);
     await click("Confirm");
-    // The welcome screen opens in a tab of its own
+    // Some runs end on a welcome tab with this button, others go straight to the wallet
     await expect
       .poll(
         async () => {
@@ -85,6 +93,7 @@ export const okx: WalletDriver = {
               )
             )
               return true;
+            if (await ui(tab).getByText("Receive", { exact: true }).first().isVisible()) return true;
           }
           return false;
         },

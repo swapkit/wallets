@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
-import { homedir } from "node:os";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
 export const EXTENSIONS = {
@@ -9,6 +9,16 @@ export const EXTENSIONS = {
     id: "jiidiaalihmmhddjgbnbgdfflelocpak",
     sha256: "b6a5d73b597838aee6fe34384135cbc47750a00b7466e04713615e4c65c92db8",
     version: "2.21.16",
+  },
+  keplr: {
+    id: "dmkamcknogkgcdfhhbddcghachkejeap",
+    sha256: "f8668c23905842aecf2a0b199beffa5dcc27bd8c63c8131471eef0a293c156f5",
+    version: "0.13.53",
+  },
+  metamask: {
+    id: "nkbihfbeogaeaoehlefnkodbefgpgknn",
+    sha256: "53700bf91dceb1f09b196ed70312aa8bac2846e085c87e010e8ad00a6d3f566f",
+    version: "13.61.1.0",
   },
   okx: {
     id: "mcohilncbfahbmgdjkbpemcciiolgcge",
@@ -19,6 +29,16 @@ export const EXTENSIONS = {
     id: "jnmbobjmhlngoefaiojfljckilhhlhcj",
     sha256: "e0193b9842cff24820565907766cb527702a96e6659a18966a638e3c575253f0",
     version: "6.8.0",
+  },
+  phantom: {
+    id: "bfnaelmomeimhlpmgjnjophhpkkoljpa",
+    sha256: "173b12434774dd23745cf37c779dac19d63827a371f82e9524f44f051b3bdaba",
+    version: "26.49.0",
+  },
+  tronlink: {
+    id: "ibnejdfjmmkpcnlpebklmnkoeoihofec",
+    sha256: "1d73979578cc8362cba6106f73d4577f169d7d3aa87a5dd83ca700e14781c84c",
+    version: "4.12.2",
   },
   trust: {
     id: "egjidjbpglichdcondbcbdnbeeppgdph",
@@ -47,9 +67,8 @@ export function ensureExtension(name: ExtensionName) {
   if (!existsSync(crx)) throw new Error(`${crx} is missing. See "Extension versions" in tools/e2e/README.md`);
   if (sha256(readFileSync(crx)) !== expected) throw new Error(`${crx} does not match the pinned sha256`);
 
-  const path = join(EXTENSIONS_DIR, "unpacked", name);
-  rmSync(path, { force: true, recursive: true });
-  mkdirSync(path, { recursive: true });
+  // A folder per test: one shared folder breaks when two tests unpack the same extension at once
+  const path = mkdtempSync(join(tmpdir(), `e2e-extension-${name}-`));
   // unzip exits 1 on the CRX header even when it unpacks everything
   const { status } = spawnSync("unzip", ["-qo", crx, "-d", path], { stdio: "ignore" });
   if ((status ?? 2) > 1) throw new Error(`Could not unpack ${crx}`);
