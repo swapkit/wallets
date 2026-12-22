@@ -2,7 +2,8 @@
 // Usage: bun tools/e2e/link-local-sdk.ts <path to a built swapkit/sdk checkout>
 // Undo: git checkout package.json bun.lock && bun install
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const sdkDir = process.argv[2] && resolve(process.argv[2]);
@@ -24,7 +25,13 @@ for (const dir of readdirSync(join(sdkDir, "packages"))) {
     .trim()
     .split("\n")
     .at(-1);
-  overrides[pkg.name] = `file:${file}`;
+  if (!file) throw new Error(`Nothing packed for ${pkg.name}`);
+
+  // Bun reuses an installed tarball with the same name, so a rebuilt package needs a new one
+  const hash = createHash("sha256").update(readFileSync(file)).digest("hex").slice(0, 12);
+  const linked = file.replace(/\.tgz$/, `-${hash}.tgz`);
+  renameSync(file, linked);
+  overrides[pkg.name] = `file:${linked}`;
 }
 
 const manifestPath = join(root, "package.json");

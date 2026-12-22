@@ -62,9 +62,9 @@ bun run build
 cd tools/e2e && E2E_SEED_PHRASE="..." bun run test:signing
 ```
 
-`tests/keystore.signing.ts` covers the five SDK PRs (Zcash, Sui, TON, Cardano and NEAR) with the keystore wallet built into the widget. It needs no extension and no funds, only the SDK branches and wallets PR 320. Run it alone with `bun run test:signing keystore`.
+`tests/keystore.signing.ts` covers the five SDK PRs (Zcash, Sui, TON, Cardano and NEAR) with the keystore wallet built into the widget. It needs no extension, seed or funds, only the SDK branches and wallets PR 320. Run it alone with `bun run test:signing keystore`.
 
-Verify looks up the key of a TON or NEAR wallet on chain, where it only exists once the wallet has been used. The keystore test answers that lookup itself (`src/used-wallet.ts`), so it does not show that Verify says "Invalid signature" for a genuine signature from an unused TON or NEAR wallet.
+Every run creates a new wallet and talks to the real networks. That matters on TON and NEAR, where the chain only knows the key of a wallet once it has been used. Wallets that were already used there are not covered yet: that needs a wallet with a past transaction on both. The test depends on the public TON and NEAR nodes, so a node outage fails it.
 
 Merge conflicts you will hit:
 

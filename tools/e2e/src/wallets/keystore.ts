@@ -12,12 +12,12 @@ async function enterPassword(page: Page, password: string) {
 }
 
 // The keystore wallet lives in the widget itself: connecting unlocks a keystore file, and it signs without prompts.
-export const keystore: WalletDriver = {
+export const createKeystoreDriver = (getKeystore = loadKeystore): WalletDriver => ({
   async approveConnection(context) {
     const page = context.pages().at(-1);
     if (!page) throw new Error("No widget page to unlock the keystore in");
     const dialog = page.getByRole("dialog").filter({ hasText: "Connect keystore wallet" });
-    const { json, password } = await loadKeystore();
+    const { json, password } = await getKeystore();
 
     await dialog
       .locator('input[type="file"]')
@@ -34,4 +34,4 @@ export const keystore: WalletDriver = {
   async unlock() {},
   walletOption: "KEYSTORE",
   widgetLabel: "Keystore",
-};
+});

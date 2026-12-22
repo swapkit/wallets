@@ -1,5 +1,5 @@
 import type { Locator } from "@playwright/test";
-import { decryptFromKeystore, encryptToKeyStore } from "@swapkit/wallet-keystore";
+import { decryptFromKeystore, encryptToKeyStore, generatePhrase } from "@swapkit/wallet-keystore";
 
 // E2E_SEED_PHRASE for local runs, or the encrypted keystore of the same wallet.
 export async function loadSeedPhrase() {
@@ -45,6 +45,15 @@ export async function loadKeystore() {
   const { E2E_KEYSTORE_JSON, E2E_KEYSTORE_PASSWORD } = process.env;
   if (E2E_KEYSTORE_JSON && E2E_KEYSTORE_PASSWORD) return { json: E2E_KEYSTORE_JSON, password: E2E_KEYSTORE_PASSWORD };
 
+  return wrapInKeystore(await loadSeedPhrase());
+}
+
+// A wallet nobody has used before, so every chain answers as it does for a new user
+export function createUnusedKeystore() {
+  return wrapInKeystore(generatePhrase());
+}
+
+async function wrapInKeystore(phrase: string) {
   const password = crypto.randomUUID();
-  return { json: JSON.stringify(await encryptToKeyStore(await loadSeedPhrase(), password)), password };
+  return { json: JSON.stringify(await encryptToKeyStore(phrase, password)), password };
 }
