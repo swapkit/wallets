@@ -66,7 +66,7 @@ function usePickerAssets({
       ? { filterBySwapTo: true, isLoadingSwapTo, isStrict: true, swapToAssets: assetFilter.assets ?? undefined }
       : { filterBySwapTo: isOutputSelect, isLoadingSwapTo, swapToAssets },
   );
-  return { ...filtered, isLoading: isLoadingSwapTo || filtered.isLoadingTokenData, isLoadingSwapTo };
+  return { ...filtered, isLoadingSwapTo };
 }
 
 export const SwapAssetSelect = memo(function SwapAssetSelect({

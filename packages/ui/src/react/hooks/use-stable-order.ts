@@ -7,6 +7,8 @@ const MAX_ROWS = 100;
 // The full token lists can bring a token already shown with its ticker in another case
 const rowKey = (asset: AssetValue) => `${asset.ticker.toLowerCase()}|${verifiedTokenKey(asset.toString())}`;
 
+const hasBalance = (asset: AssetValue) => asset.getValue("number") > 0;
+
 /** Splits the list into balances and the rest. Rows on screen keep their place and group until `view` changes. */
 export function useStableOrder({ assets, isShown, view }: { assets: AssetValue[]; isShown: boolean; view: string }) {
   const shown = useRef({ held: [] as string[], rest: [] as string[], view: "" });
@@ -15,13 +17,13 @@ export function useStableOrder({ assets, isShown, view }: { assets: AssetValue[]
     const byKey = new Map<string, AssetValue>();
     for (const asset of assets) {
       const key = rowKey(asset);
-      // The list comes sorted, so of two spellings of a token the first is the one with a balance
-      if (!byKey.has(key)) byKey.set(key, asset);
+      // Of two spellings of a token, the one with a balance wins
+      if (!byKey.has(key) || hasBalance(asset)) byKey.set(key, asset);
     }
     const unique = [...byKey.values()];
     // Only the rest is capped, a balance is always listed
-    const held = unique.filter((asset) => asset.getValue("number") > 0);
-    const rest = unique.filter((asset) => !(asset.getValue("number") > 0)).slice(0, MAX_ROWS);
+    const held = unique.filter(hasBalance);
+    const rest = unique.filter((asset) => !hasBalance(asset)).slice(0, MAX_ROWS);
 
     const onScreen = new Set([...shown.current.held, ...shown.current.rest]);
     if (shown.current.view !== view || onScreen.size === 0) return { held, rest };

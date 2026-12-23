@@ -244,7 +244,7 @@ export function useFilteredSortedAssets(options?: {
   const categoryAssets = categoryTokens?.assets;
   // Waits a little for these, so the list doesn't reorder under the user's eyes.
   const isWaitingForOrder = useFirstLoad("tokenData", isLoadingVerifiedTokens || rwaTokens.isLoading);
-  const isLoadingTokenData = isWaitingForOrder || Boolean(categoryTokens?.isLoading);
+  const isLoading = isWaitingForOrder || Boolean(categoryTokens?.isLoading) || Boolean(options?.isLoadingSwapTo);
   const hasCategoryError = Boolean(categoryTokens?.isLoadingError);
   const categoryApiAssets = useMemo(
     () => [...rwaTokens.assets, ...stablecoinTokens.assets],
@@ -330,7 +330,7 @@ export function useFilteredSortedAssets(options?: {
 
   const { held, rest } = useStableOrder({
     assets: filteredAssets,
-    isShown: !(isLoadingTokenData || options?.isLoadingSwapTo),
+    isShown: !isLoading,
     view: [category, debouncedSearchQuery, ...selectedNetworks].join("|"),
   });
 
@@ -347,7 +347,7 @@ export function useFilteredSortedAssets(options?: {
       filters,
       hasCategoryError,
       held,
-      isLoadingTokenData,
+      isLoading,
       isSearchingTokens,
       rest,
       rwaTokens: rwaTokens.keys,
@@ -360,7 +360,7 @@ export function useFilteredSortedAssets(options?: {
       filters,
       hasCategoryError,
       held,
-      isLoadingTokenData,
+      isLoading,
       isSearchingTokens,
       rest,
       rwaTokens.keys,
