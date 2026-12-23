@@ -103,7 +103,7 @@ test("a category whose list fails says so and offers all tokens", async ({ widge
 });
 
 // The hanging request is simulated; everything else is the live API
-test("a token can be picked while the verified list hangs, and badges appear when it answers", async ({ widget }) => {
+test("a token can be picked while the verified list hangs, and late badges move no row", async ({ widget }) => {
   const selector = new TokenSelector(widget);
   const { promise: answer, resolve: release } = Promise.withResolvers<void>();
   await widget.page.route(/\/tokens\?.*isVerified=true/, async (route) => {
@@ -124,10 +124,17 @@ test("a token can be picked while the verified list hangs, and badges appear whe
   await selector.open("Pay");
   await expect(ethOnBase).toBeVisible({ timeout: WAIT_CAP });
   await expect(ethOnBase.getByLabel("Verified token")).toBeHidden();
+  const keys = async () => (await selector.read()).map((row) => row.key);
+  const shown = await keys();
   release();
   await expect(ethOnBase.getByLabel("Verified token")).toBeVisible();
+  expect(await keys(), "no row moves under the pointer").toEqual(shown);
+  await selector.close();
+
+  await selector.open("Pay");
+  await expect(selector.rows.first()).toBeVisible();
   const flags = (await selector.read()).map((row) => row.verified);
-  expect(flags.slice(0, 20), "verified tokens move to the top").not.toContain(false);
+  expect(flags.slice(0, 20), "verified tokens come first at the next opening").not.toContain(false);
   await selector
     .row(USDC_ON_BASE)
     .getByRole("button", { name: / on Base$/ })

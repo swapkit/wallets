@@ -66,7 +66,9 @@ async function withWidget(
   });
   page.on("requestfinished", async (request) => {
     pending.delete(request);
-    const status = (await request.response())?.status();
+    // The browser may be closing already
+    const response = await request.response().catch(() => null);
+    const status = response?.status();
     if (isApi(request) && request.method() !== "GET") logs.push(`[api] ${request.method()} ${request.url()} ${status}`);
   });
 
