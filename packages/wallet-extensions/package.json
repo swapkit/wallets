@@ -89,6 +89,12 @@
       "require": "./dist/src/keplr/index.cjs",
       "types": "./dist/types/keplr/index.d.ts"
     },
+    "./message-signing": {
+      "bun": "./src/helpers/messageSigning.ts",
+      "default": "./dist/src/helpers/messageSigning.js",
+      "require": "./dist/src/helpers/messageSigning.cjs",
+      "types": "./dist/types/helpers/messageSigning.d.ts"
+    },
     "./noir-wallet": {
       "bun": "./src/noir-wallet/index.ts",
       "default": "./dist/src/noir-wallet/index.js",
