@@ -42,9 +42,9 @@ async function connectTrust({
       },
       tronLink: {
         // Like the extension, which only adds its signer once the site is approved
-        request: async () => {
+        request: () => {
           if (canSign) tronWeb.trx.signMessageV2 = (message: string) => tronSigner.signMessage(message);
-          return { code: 200 };
+          return Promise.resolve({ code: 200 });
         },
         tronWeb,
       },
