@@ -1,3 +1,4 @@
+import { requireApi, widgetAuthHeaders } from "./api";
 import { API_URL } from "./env";
 
 const THORCHAIN_API = "https://gateway.liquify.com/chain/thorchain_api/thorchain";
@@ -7,7 +8,7 @@ export type TrackerAnswer = { status?: string; transient?: { estimatedTimeToComp
 async function track(hash: string): Promise<TrackerAnswer> {
   const response = await fetch(`${API_URL}/track`, {
     body: JSON.stringify({ chainId: "1", hash }),
-    headers: { "content-type": "application/json", "x-api-key": process.env.SWAPKIT_API_KEY ?? "" },
+    headers: { "content-type": "application/json", ...(await widgetAuthHeaders()) },
     method: "POST",
   });
   return response.ok ? response.json() : {};
@@ -15,6 +16,7 @@ async function track(hash: string): Promise<TrackerAnswer> {
 
 // Somebody else's swap from Ethereum that THORChain is still streaming, with enough time left to outlast a test
 export async function findLiveSwap() {
+  await requireApi();
   const response = await fetch(`${THORCHAIN_API}/swaps/streaming`);
   if (!response.ok) throw new Error(`The THORChain node answered ${response.status}`);
   const swaps: { source_asset: string; target_asset: string; tx_id: string }[] = await response.json();

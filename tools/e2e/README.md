@@ -10,7 +10,7 @@ cd tools/e2e
 bunx playwright install chromium
 bun run extensions:download   # first time only
 
-export E2E_SEED_PHRASE="..." SWAPKIT_API_KEY="..."
+export E2E_SEED_PHRASE="..." SWAPKIT_WIDGET_ID="..." SWAPKIT_WIDGET_KEY="..."
 bun run test                  # everything that spends nothing
 bun run test:all              # everything, spending real funds
 ```
@@ -21,7 +21,7 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 | --- | --- |
 | `E2E_SEED_PHRASE` | Test wallet seed |
 | `E2E_KEYSTORE_JSON`, `E2E_KEYSTORE_PASSWORD` | Same wallet as an encrypted keystore |
-| `SWAPKIT_API_KEY` | API key the widget uses for balances, quotes and tracking. Only `history` and the tests that spend need it |
+| `SWAPKIT_WIDGET_ID`, `SWAPKIT_WIDGET_KEY` | Widget key from the SwapKit dashboard, used for balances, quotes and tracking. The dev API needs its own. Only `history` and the tests that spend need it |
 | `SWAPKIT_API_ENV=dev` | Uses the dev API |
 | `E2E_MAX_SPEND_USD` | Most a run may swap in total, 10 by default |
 | `E2E_WIDGET_URL` | Test an already running widget instead of starting the playground |

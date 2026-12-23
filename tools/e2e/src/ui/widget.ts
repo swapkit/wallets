@@ -1,5 +1,6 @@
 import { expect, type Page, type Response, test } from "@playwright/test";
-import { API_URL, requireApi, USE_DEV_API, WIDGET_URL } from "../env";
+import { requireApi, WIDGET_ID, WIDGET_KEY } from "../api";
+import { API_URL, USE_DEV_API, WIDGET_URL } from "../env";
 import { reportSwap } from "../links";
 import { assertMaySpend, assertWithinBudget, readPayUsd } from "../spending";
 import type { ConnectedWallet } from "../wallets/launch";
@@ -37,14 +38,11 @@ export class Widget {
   }
 
   async open(setup: WidgetSetup) {
-    const apiKey = process.env.SWAPKIT_API_KEY;
-    test.info().skip(!apiKey, "Set SWAPKIT_API_KEY so the widget can fetch balances and quotes");
     await requireApi();
 
     // The playground reads its settings from localStorage, same as a user who configured it
     this.walletMode = setup.modes?.includes("wallet") ?? false;
     const formValues = {
-      apiKey,
       devApiUrl: API_URL,
       // Wallet and limit modes only exist in develop mode, which calls devApiUrl whichever API that is
       developMode: USE_DEV_API || this.walletMode || !!setup.modes?.includes("limit"),
@@ -53,7 +51,9 @@ export class Widget {
       inputAsset: setup.inputAsset,
       ...(setup.modes && { modes: setup.modes }),
       outputAsset: setup.outputAsset,
-      useApiKeyAuth: true,
+      useApiKeyAuth: false,
+      widgetId: WIDGET_ID,
+      widgetKey: WIDGET_KEY,
     };
     await this.page.addInitScript((values) => {
       if (!localStorage.getItem("formValues")) localStorage.setItem("formValues", values);
@@ -67,7 +67,7 @@ export class Widget {
     return this.page.getByRole("dialog");
   }
 
-  // Wallet mode only needs the wallet itself: no API key, no quotes
+  // Wallet mode only needs the wallet itself: no credentials, no quotes
   async openWalletMode(chains: string[]) {
     // TON Connect wallets refuse to connect without a dApp manifest; the test serves one
     const manifestUrl = `${WIDGET_URL}/tonconnect-manifest.json`;
