@@ -1,7 +1,7 @@
 import { createHmac, createPrivateKey, createPublicKey, pbkdf2Sync } from "node:crypto";
 import { loadSeedPhrase } from "./seed";
 
-// Checks signatures outside the widget with the SDK verifiers, against the address derived from the test seed
+// What the test seed derives to on each chain, and the SDK verifier for Solana
 export async function solanaAddressFromSeed() {
   const { getSolanaToolbox } = await import("@swapkit/toolboxes/solana");
   return getSolanaToolbox({ phrase: await loadSeedPhrase() }).getAddress();
@@ -15,16 +15,6 @@ export async function verifySolana(params: { address: string; message: string; s
 export async function suiAddressFromSeed() {
   const { getSuiToolbox } = await import("@swapkit/toolboxes/sui");
   return getSuiToolbox({ phrase: await loadSeedPhrase() }).getAddress();
-}
-
-type Verifier = (params: { address: string; message: string; signature: string }) => Promise<boolean>;
-
-export async function verifySui(params: Parameters<Verifier>[0]) {
-  // Not in the published SDK yet (see README): typed by hand so this file still compiles without it
-  const { verifySuiSignedMessage } = (await import("@swapkit/toolboxes/sui")) as unknown as {
-    verifySuiSignedMessage: Verifier;
-  };
-  return verifySuiSignedMessage(params);
 }
 
 // BIP39 extension wallets derive TON keys at m/44'/607'/0' (SLIP-10), unlike the SDK keystore's TON-native mnemonic
@@ -45,14 +35,4 @@ export async function tonPublicKeyFromSeed() {
     type: "spki",
   });
   return new Uint8Array(spki.subarray(-32));
-}
-
-type TonParams = { address: string; domain: string; message: string; signature: string; timestamp: number };
-
-// Without a public key the SDK reads it from the wallet contract, which an unused (undeployed) wallet does not have
-export async function verifyTon(params: TonParams & { publicKey?: Uint8Array }) {
-  const { verifyTonSignedData } = (await import("@swapkit/toolboxes/ton")) as unknown as {
-    verifyTonSignedData: (params: TonParams & { publicKey?: Uint8Array }) => Promise<boolean>;
-  };
-  return verifyTonSignedData(params);
 }

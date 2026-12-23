@@ -1,5 +1,6 @@
 import { expect, test } from "../../src/fixtures";
-import { suiAddressFromSeed, verifySui } from "../../src/signatures";
+import { INDEPENDENT_CHECKS } from "../../src/independent-signatures";
+import { suiAddressFromSeed } from "../../src/signatures";
 
 const WALLETS = ["bitget", "okx", "onekey"] as const;
 
@@ -17,9 +18,9 @@ for (const walletName of WALLETS) {
       expect(signed.address).toBe(await suiAddressFromSeed());
       expect(signed.scheme).toBe("Sui personal message");
 
-      await test.step("the SDK accepts it for this address and message only", async () => {
-        expect(await verifySui({ ...signed, message })).toBe(true);
-        expect(await verifySui({ ...signed, message: `${message}!` })).toBe(false);
+      await test.step("a check that shares no code with the SDK accepts it for this message only", () => {
+        expect(INDEPENDENT_CHECKS.SUI({ ...signed, message })).toBe(true);
+        expect(INDEPENDENT_CHECKS.SUI({ ...signed, message: `${message}!` })).toBe(false);
       });
 
       await test.step("the widget's Verify screen agrees", async () => {

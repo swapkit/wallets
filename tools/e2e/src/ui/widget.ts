@@ -127,6 +127,11 @@ export class Widget {
     return address;
   }
 
+  // Results are on screen for an instant otherwise, too short to be seen in a recording
+  private async holdForVideo() {
+    if (process.env.E2E_VIDEO) await this.page.waitForTimeout(2_000);
+  }
+
   async signMessage(chainName: string, message: string): Promise<SignedMessage> {
     const address = await this.openChainAction(chainName, "Sign message");
     await this.drawer.getByRole("textbox", { name: "Message" }).fill(message);
@@ -147,6 +152,7 @@ export class Widget {
         return [label, value.join(": ")];
       }),
     );
+    await this.holdForVideo();
     return { address, fields, scheme, signature };
   }
 
@@ -163,6 +169,7 @@ export class Widget {
 
     const verdict = this.drawer.getByRole("status").filter({ hasText: /signature/ });
     await expect(verdict).toBeVisible({ timeout: 60_000 });
+    await this.holdForVideo();
     return (await verdict.textContent())?.trim() ?? "";
   }
 
