@@ -63,8 +63,7 @@ export function NearNameFlow({
     const sender = swapKit?.getAddress(Chain.Near);
     if (!(swapKit && sender && label) || issue || isSigning || !hasEnoughBalance) return;
 
-    const registeredName = `${label}.near`;
-    setSubmittedName(registeredName);
+    setSubmittedName(accountId);
     setFormError(null);
     setIsSigning(true);
     addSentryBreadcrumb("Registering .near name", "transaction", { chain });
@@ -74,7 +73,7 @@ export function NearNameFlow({
       setOutcome({ kind: "registered", txHash });
       void refreshBalances();
     } catch (error) {
-      const failure = getNearNameFailure(error, registeredName);
+      const failure = getNearNameFailure(error, accountId);
       if (failure.kind === "form") {
         setFormError(failure.message);
       } else {

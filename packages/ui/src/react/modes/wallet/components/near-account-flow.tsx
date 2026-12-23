@@ -41,19 +41,14 @@ export function NearAccountFlow({
   const canUseName = !!label && !issue && !!password && accountId !== currentAddress && !pending;
 
   const switchAccount = async (target: "name" | "original") => {
+    const targetAccountId = target === "name" ? accountId : undefined;
     setPending(target);
     setError(null);
     try {
-      const { address } = await switchKeystoreNearAccount({
-        accountId: target === "name" ? accountId : undefined,
-        password,
-      });
+      const { address } = await switchKeystoreNearAccount({ accountId: targetAccountId, password });
       setSwitchedTo(address);
     } catch (switchError) {
-      setError(
-        getNearAccountSwitchError(switchError, target === "name" ? accountId : undefined) ??
-          connectErrorMessage(switchError),
-      );
+      setError(getNearAccountSwitchError(switchError, targetAccountId) ?? connectErrorMessage(switchError));
     } finally {
       setPending(null);
     }
@@ -74,7 +69,7 @@ export function NearAccountFlow({
           icon={Check}
           text={
             named
-              ? "Balances, sends and swaps on NEAR now use this account. You can switch back from More at any time."
+              ? "Balances, sends and swaps on NEAR now use this account. You can switch back from More at any time. When you connect this wallet again, it starts on your original account."
               : "Balances, sends and swaps on NEAR use your original account again."
           }
           title={named ? `Now using ${switchedTo}` : "Back to your original account"}
@@ -112,7 +107,7 @@ export function NearAccountFlow({
       title="Use a .near name">
       <p className="sk-ui-m-0 sk-ui-text-muted-foreground sk-ui-text-sm">
         A .near name you registered with this wallet is a separate account with the same key. Use it here to see its
-        balance and send or swap from it.
+        balance and send or swap from it. When you connect this wallet again, it starts on your original account.
       </p>
 
       <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-1 sk-ui-rounded-lg sk-ui-bg-bg-surface sk-ui-p-3.5">
