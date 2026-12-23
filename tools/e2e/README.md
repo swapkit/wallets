@@ -21,7 +21,7 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 | --- | --- |
 | `E2E_SEED_PHRASE` | Test wallet seed |
 | `E2E_KEYSTORE_JSON`, `E2E_KEYSTORE_PASSWORD` | Same wallet as an encrypted keystore |
-| `SWAPKIT_WIDGET_ID`, `SWAPKIT_WIDGET_KEY` | Widget key from the SwapKit dashboard, used for balances, quotes and tracking. The dev API needs its own. Only `history` and the tests that spend need it |
+| `SWAPKIT_WIDGET_ID`, `SWAPKIT_WIDGET_KEY` | Widget key from the SwapKit dashboard, used for balances, quotes and tracking. The dev API needs its own. Only `select`, `history` and the tests that spend need it |
 | `SWAPKIT_API_ENV=dev` | Uses the dev API |
 | `E2E_MAX_SPEND_USD` | Most a run may swap in total, 10 by default |
 | `E2E_WIDGET_URL` | Test an already running widget instead of starting the playground |
@@ -32,7 +32,7 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 
 | Path | What it holds |
 | --- | --- |
-| `tests/<feature>/` | The tests: `swap`, `history`, `send`, `sign` and `unshield` |
+| `tests/<feature>/` | The tests: `select`, `swap`, `history`, `send`, `sign` and `unshield` |
 | `src/fixtures.ts` | Prepares each test: its funds, its wallet and the widget |
 | `src/ui/` | Drives the widget |
 | `src/wallets/` | Launches and drives each wallet |
@@ -62,6 +62,7 @@ The run ends with a link per transaction, also in `test-results/links.md`: the S
 
 They fail until this is released:
 
+- `select`: wallets PR 291 and sdk PR 587
 - `sign`: wallets PRs 320, 321 and 322, and sdk PRs 588, 589, 590, 593 and 594
 - `history`: wallets PR 325
 - `send` and `unshield`: sdk PR 554, plus the wallets branch `fix/aleo-unshield-fee-reserve` for `unshield`
