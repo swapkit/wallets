@@ -19,6 +19,19 @@ export function changelogCovers(changelog: string, version: string): boolean {
   return new RegExp(`^## ${version.replace(/\./g, "\\.")}(?:\\s|$)`, "m").test(changelog);
 }
 
+// The body of the version's section (`## x.y.z`), without its heading, up to
+// the next version heading or the end of the file. Throws if there is none.
+export function versionSection(changelog: string, version: string): string {
+  const lines = changelog.split("\n");
+  const start = lines.findIndex((l) => l.trimEnd() === `## ${version}`);
+  if (start === -1) throw new Error(`no ## ${version} section`);
+  const next = lines.findIndex((l, i) => i > start && l.startsWith("## "));
+  return lines
+    .slice(start + 1, next === -1 ? undefined : next)
+    .join("\n")
+    .trim();
+}
+
 // Stable identity for a changelog bullet so the same change isn't listed twice
 // when it appears in both its origin package and a dependent's enriched note.
 // The changeset-github format leads with a PR link and a `commit` backtick.
