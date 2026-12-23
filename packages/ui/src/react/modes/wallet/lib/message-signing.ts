@@ -217,7 +217,7 @@ export function getSignMessageErrorText(error: unknown) {
   const infoMessage = (error as { info?: { message?: unknown } } | null)?.info?.message;
   if (errorKey === "wallet_ledger_signing_error" && typeof infoMessage === "string" && infoMessage) return infoMessage;
   if (errorKey === "helpers_chain_rpc_connection_failed") {
-    return "Your wallet signed the message, but the signature couldn’t be checked because the network didn’t answer. Try again.";
+    return "Your wallet signed the message, but the signature couldn’t be checked on the network. Try again.";
   }
   if (errorKey?.startsWith("wallet_ledger_")) {
     return "Your Ledger couldn’t sign the message. Check it is unlocked with the app for this chain open, then try again.";
