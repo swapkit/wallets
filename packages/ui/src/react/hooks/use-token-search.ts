@@ -83,12 +83,10 @@ function searchTokens(
 
 export function useTokenSearch({
   category = "all",
-  enabled = true,
   query,
   selectedNetworks,
 }: {
   category?: TokenCategory;
-  enabled?: boolean;
   query: string;
   selectedNetworks: Chain[];
 }) {
@@ -99,7 +97,7 @@ export function useTokenSearch({
   useDebouncedEffect(() => setDebouncedQuery(query), [query], { delay: 300, runImmediately: true });
 
   const requests = getTokenSearchParams(debouncedQuery, selectedNetworks, category);
-  const canSearch = enabled && requests.length > 0 && apiConfig.hasAuth && apiConfig.settled;
+  const canSearch = requests.length > 0 && apiConfig.hasAuth && apiConfig.settled;
 
   const { data, isFetching } = useSwapKitQuery({
     enabled: canSearch,

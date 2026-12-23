@@ -1,6 +1,6 @@
 "use client";
 
-import { Chain } from "@swapkit/helpers";
+import { Chain, type TokenCategory } from "@swapkit/helpers";
 import { ChevronDownIcon, ListFilterIcon, Loader2Icon, SearchIcon } from "lucide-react";
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createStore, type StoreApi, useStore } from "zustand";
@@ -13,7 +13,13 @@ import { useTokenCategories } from "../../hooks/use-token-categories";
 import { useTokenPrices } from "../../hooks/use-token-prices";
 import { useVerifiedTokens } from "../../hooks/use-verified-tokens";
 import { getChainName } from "../../lib/chain-catalog";
-import { getCategoryEmptyTitle, getCategoryGroupTitle, TOKEN_CATEGORY_TABS } from "../../lib/token-categories";
+import { useApiConfig } from "../../lib/query-client";
+import {
+  getCategoryEmptyTitle,
+  getCategoryErrorTitle,
+  getCategoryGroupTitle,
+  TOKEN_CATEGORY_TABS,
+} from "../../lib/token-categories";
 import { getTokenName, isVerifiedAsset, verifiedTokenKey } from "../../lib/verified-tokens";
 import { RowGroup } from "../../modes/wallet/components/drawer-rows";
 import { useWalletsConfig } from "../../swapkit-config-context";
@@ -60,7 +66,7 @@ function usePickerAssets({
       : { filterBySwapTo: isOutputSelect, swapToAssets },
   );
   const isLoadingSwapTo = assetFilter ? assetFilter.assets === null : isOutputSelect && isFetchingSwapTo;
-  return { ...filtered, isLoadingSwapTo };
+  return { ...filtered, isLoading: isLoadingSwapTo || filtered.isLoadingTokenData, isLoadingSwapTo };
 }
 
 export const SwapAssetSelect = memo(function SwapAssetSelect({
@@ -125,8 +131,9 @@ export function SwapAssetSelectTokenDialog({
   const {
     assets,
     filters,
-    isLoadingSwapTo: isLoadingSwapToPairs,
-    isLoadingTokenData,
+    hasCategoryError,
+    isLoading,
+    isLoadingSwapTo,
     isSearchingTokens,
     rwaTokens,
     setFilters,
@@ -134,7 +141,6 @@ export function SwapAssetSelectTokenDialog({
     tokenNames,
     verifiedTokens,
   } = usePickerAssets({ assetFilter, isOutputSelect, sellAsset });
-  const isLoadingSwapTo = isLoadingSwapToPairs || isLoadingTokenData;
   const { pricesByTokenId } = useTokenPrices();
   const { effectiveChains, isChainAllowed } = useWalletsConfig();
   const filterChains = assetFilter?.chains;
@@ -162,10 +168,7 @@ export function SwapAssetSelectTokenDialog({
 
   const searchQuery = filters?.searchQuery ?? "";
   const category = filters?.category ?? "all";
-  const setCategory = useCallback(
-    (next: NonNullable<typeof filters.category>) => setFilters((f) => ({ ...f, category: next })),
-    [setFilters],
-  );
+  const setCategory = useCallback((next: TokenCategory) => setFilters((f) => ({ ...f, category: next })), [setFilters]);
   const singleChainName =
     selectedNetworks.length === 1 && selectedNetworks[0] ? getChainName(selectedNetworks[0]) : undefined;
   const hasActiveFilters = searchQuery.length > 0 || selectedNetworks.length > 0;
@@ -284,57 +287,25 @@ export function SwapAssetSelectTokenDialog({
           })}
         </div>
 
-        <div
-          aria-label="Token category"
-          className="sk-ui-flex sk-ui-gap-4 sk-ui-border-b sk-ui-border-border"
-          role="tablist">
-          {TOKEN_CATEGORY_TABS.map(({ label, value }) => (
-            <button
-              aria-selected={category === value}
-              className={cn(
-                "sk-ui-relative sk-ui--mb-px sk-ui-cursor-pointer sk-ui-border-0 sk-ui-bg-transparent sk-ui-px-0 sk-ui-pb-2.5 sk-ui-font-medium sk-ui-text-[13px] sk-ui-leading-4 sk-ui-transition-colors",
-                category === value
-                  ? "sk-ui-text-foreground"
-                  : "sk-ui-text-muted-foreground hover:sk-ui-text-foreground",
-              )}
-              key={value}
-              onClick={() => setCategory(value)}
-              role="tab"
-              type="button">
-              {label}
-              {category === value && (
-                <span
-                  aria-hidden="true"
-                  className="sk-ui-absolute sk-ui-inset-x-0 sk-ui-bottom-0 sk-ui-h-0.5 sk-ui-rounded-full sk-ui-bg-foreground"
-                />
-              )}
-            </button>
-          ))}
-        </div>
+        <TokenCategoryTabs category={category} onChange={setCategory} />
 
         {/* Scrollable grouped list. DialogContent is a fixed height on desktop (620px), so flex-1 here fills the remaining space. */}
         <div className="sk-ui--mx-6 sk-ui--mb-4 sk-ui-relative sk-ui-flex sk-ui-min-h-0 sk-ui-flex-1 sk-ui-flex-col sk-ui-overflow-auto sk-ui-px-6 sk-ui-pb-6 [&::-webkit-scrollbar]:sk-ui-hidden [scrollbar-width:none]">
-          {isLoadingSwapTo && (
+          {isLoading && (
             <div className="sk-ui-flex sk-ui-flex-1 sk-ui-items-center sk-ui-justify-center sk-ui-gap-2 sk-ui-py-10 sk-ui-text-muted-foreground">
               <Loader2Icon className="sk-ui-size-4 sk-ui-animate-spin" />
-              <span className="sk-ui-text-sm">
-                {isLoadingSwapToPairs ? "Finding available pairs…" : "Loading tokens…"}
-              </span>
+              <span className="sk-ui-text-sm">{isLoadingSwapTo ? "Finding available pairs…" : "Loading tokens…"}</span>
             </div>
           )}
 
-          {!isLoadingSwapTo && held.length === 0 && rest.length === 0 ? (
-            category !== "all" && searchQuery ? (
-              <div className="sk-ui-flex sk-ui-flex-col sk-ui-items-center sk-ui-gap-1.5 sk-ui-rounded-card sk-ui-bg-bg-surface sk-ui-px-4 sk-ui-py-10 sk-ui-text-center">
-                <SearchIcon aria-hidden="true" className="sk-ui-size-5 sk-ui-text-muted-foreground" />
-                <span className="sk-ui-font-medium sk-ui-text-foreground sk-ui-text-sm">
-                  {getCategoryEmptyTitle(category, searchQuery)}
-                </span>
-                <span className="sk-ui-text-muted-foreground sk-ui-text-xs">It may be in another category.</span>
-                <Button className="sk-ui-mt-2" onClick={() => setCategory("all")} size="sm" variant="ghost">
-                  Search all tokens
-                </Button>
-              </div>
+          {!isLoading && held.length === 0 && rest.length === 0 ? (
+            category !== "all" && (searchQuery || hasCategoryError) ? (
+              <TokenCategoryEmptyState
+                category={category}
+                hasError={hasCategoryError}
+                onSearchAll={() => setCategory("all")}
+                query={searchQuery}
+              />
             ) : (
               <div className="sk-ui-flex sk-ui-flex-1 sk-ui-flex-col sk-ui-items-center sk-ui-justify-center sk-ui-gap-2 sk-ui-py-10 sk-ui-text-center">
                 <span className="sk-ui-font-medium sk-ui-text-foreground">{emptyState.title}</span>
@@ -352,7 +323,7 @@ export function SwapAssetSelectTokenDialog({
                 )}
               </div>
             )
-          ) : !isLoadingSwapTo ? (
+          ) : !isLoading ? (
             <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-4">
               {[
                 { assets: held, key: "held", title: "Your balances" },
@@ -381,5 +352,70 @@ export function SwapAssetSelectTokenDialog({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function TokenCategoryTabs({
+  category,
+  onChange,
+}: {
+  category: TokenCategory;
+  onChange: (category: TokenCategory) => void;
+}) {
+  // The category lists come from the API, which needs credentials
+  const { hasAuth } = useApiConfig();
+  if (!hasAuth) return null;
+
+  return (
+    <div
+      aria-label="Token category"
+      className="sk-ui-flex sk-ui-gap-4 sk-ui-border-b sk-ui-border-border"
+      role="tablist">
+      {TOKEN_CATEGORY_TABS.map(({ label, value }) => (
+        <button
+          aria-selected={category === value}
+          className={cn(
+            "sk-ui-relative sk-ui--mb-px sk-ui-cursor-pointer sk-ui-border-0 sk-ui-bg-transparent sk-ui-px-0 sk-ui-pb-2.5 sk-ui-font-medium sk-ui-text-[13px] sk-ui-leading-4 sk-ui-transition-colors",
+            category === value ? "sk-ui-text-foreground" : "sk-ui-text-muted-foreground hover:sk-ui-text-foreground",
+          )}
+          key={value}
+          onClick={() => onChange(value)}
+          role="tab"
+          type="button">
+          {label}
+          {category === value && (
+            <span
+              aria-hidden="true"
+              className="sk-ui-absolute sk-ui-inset-x-0 sk-ui-bottom-0 sk-ui-h-0.5 sk-ui-rounded-full sk-ui-bg-foreground"
+            />
+          )}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function TokenCategoryEmptyState({
+  category,
+  hasError,
+  onSearchAll,
+  query,
+}: {
+  category: TokenCategory;
+  hasError: boolean;
+  onSearchAll: () => void;
+  query: string;
+}) {
+  return (
+    <div className="sk-ui-flex sk-ui-flex-col sk-ui-items-center sk-ui-gap-1.5 sk-ui-rounded-card sk-ui-bg-bg-surface sk-ui-px-4 sk-ui-py-10 sk-ui-text-center">
+      <SearchIcon aria-hidden="true" className="sk-ui-size-5 sk-ui-text-muted-foreground" />
+      <span className="sk-ui-font-medium sk-ui-text-foreground sk-ui-text-sm">
+        {hasError ? getCategoryErrorTitle(category) : getCategoryEmptyTitle(category, query)}
+      </span>
+      {!hasError && <span className="sk-ui-text-muted-foreground sk-ui-text-xs">It may be in another category.</span>}
+      <Button className="sk-ui-mt-2" onClick={onSearchAll} size="sm" variant="ghost">
+        Search all tokens
+      </Button>
+    </div>
   );
 }

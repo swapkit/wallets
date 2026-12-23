@@ -27,7 +27,14 @@ export function getCategoryGroupTitle(category: TokenCategory, chainName?: strin
   return chainName ? `${base} on ${chainName}` : base;
 }
 
+function getCategoryNoun(category: TokenCategory) {
+  return category === "stablecoin" ? "stablecoins" : category === "rwa" ? "real-world assets" : "tokens";
+}
+
 export function getCategoryEmptyTitle(category: TokenCategory, query: string) {
-  const noun = category === "stablecoin" ? "stablecoins" : category === "rwa" ? "real-world assets" : "tokens";
-  return `No ${noun} match “${query}”`;
+  return `No ${getCategoryNoun(category)} match “${query}”`;
+}
+
+export function getCategoryErrorTitle(category: TokenCategory) {
+  return `The list of ${getCategoryNoun(category)} couldn’t be loaded`;
 }

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 
 import { AssetValue, Chain } from "@swapkit/helpers";
 import type { SwapToAsset } from "@swapkit/helpers/api";
+import { verifiedTokenKey } from "../../lib/verified-tokens";
 import { filterAndSortAssets } from "../use-filtered-sorted-assets";
 import { resolveTokenSearchAssets } from "../use-token-search";
 
@@ -471,7 +472,7 @@ describe("filterAndSortAssets", () => {
         searchQuery: "tether",
         selectedNetworks: [],
         swapToAssets: [],
-        tokenNames: new Map([["eth.usdt-0xdac17f958d2ee523a2206206994597c13d831ec7", "Tether USD"]]),
+        tokenNames: new Map([[verifiedTokenKey("ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7"), "Tether USD"]]),
       });
 
       expect(result.map((asset) => asset.toString())).toEqual(["ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7"]);
@@ -496,7 +497,7 @@ describe("filterAndSortAssets", () => {
         selectedNetworks: [Chain.Ethereum],
         swapToAssets: [],
         tokenSearchAssets: resolveTokenSearchAssets([apiToken(SWAPTO_ONLY_IDENTIFIER, "UNI")]),
-        verifiedTokens: new Set([USDT.toLowerCase(), SWAPTO_ONLY_IDENTIFIER.toLowerCase()]),
+        verifiedTokens: new Set([verifiedTokenKey(USDT), verifiedTokenKey(SWAPTO_ONLY_IDENTIFIER)]),
       });
 
       expect(result.map((asset) => asset.toString())).toEqual([USDT, SWAPTO_ONLY_IDENTIFIER, "ETH.ETH", USDC]);
@@ -511,7 +512,7 @@ describe("filterAndSortAssets", () => {
         selectedNetworks: [Chain.Ethereum],
         swapToAssets: [],
         tokenSearchAssets: resolveTokenSearchAssets([apiToken(USDCX, "USDCX")]),
-        verifiedTokens: new Set([USDCX.toLowerCase()]),
+        verifiedTokens: new Set([verifiedTokenKey(USDCX)]),
       });
 
       expect(result.map((asset) => asset.toString())).toEqual([USDCX, USDC]);
@@ -525,7 +526,7 @@ describe("filterAndSortAssets", () => {
         searchQuery: "tether",
         selectedNetworks: [Chain.Ethereum],
         swapToAssets: [],
-        tokenNames: new Map([["eth.usdt-0xdac17f958d2ee523a2206206994597c13d831ec7", "Tether"]]),
+        tokenNames: new Map([[verifiedTokenKey("ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7"), "Tether"]]),
         tokenSearchAssets: resolveTokenSearchAssets([apiToken(USDCX, "USDCX", "Tether Lookalike Token")]),
       });
 
@@ -543,7 +544,7 @@ describe("filterAndSortAssets", () => {
         searchQuery: "",
         selectedNetworks: [],
         swapToAssets: [makeSwapToAsset(USDC), makeSwapToAsset(SWAPTO_ONLY_IDENTIFIER)],
-        verifiedTokens: new Set([SWAPTO_ONLY_IDENTIFIER.toLowerCase()]),
+        verifiedTokens: new Set([verifiedTokenKey(SWAPTO_ONLY_IDENTIFIER)]),
       });
 
       expect(result.map((asset) => asset.toString())).toEqual([SWAPTO_ONLY_IDENTIFIER, USDC]);

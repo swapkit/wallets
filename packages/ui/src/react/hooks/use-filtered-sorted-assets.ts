@@ -146,7 +146,7 @@ export function filterAndSortAssets({
   tokenSearchAssets?: TokenSearchAsset[];
   verifiedTokens?: ReadonlySet<string>;
 }) {
-  const lowerSearchQuery = searchQuery.toLowerCase();
+  const lowerSearchQuery = searchQuery.trim().toLowerCase();
 
   const assetsToFilter = collectAssetsToFilter({
     assetsByChain,
@@ -186,12 +186,7 @@ export function filterAndSortAssets({
     apiOnlyResults.push(asset);
   }
 
-  const names = new Map(tokenNames);
-  for (const { asset, name } of tokenSearchAssets) {
-    const key = verifiedTokenKey(asset.toString());
-    if (name && !names.has(key)) names.set(key, name);
-  }
-  return sortVerifiedFirst([...localResults, ...apiOnlyResults], verifiedTokens, lowerSearchQuery, names);
+  return sortVerifiedFirst([...localResults, ...apiOnlyResults], verifiedTokens, lowerSearchQuery, tokenNames);
 }
 
 const NO_SWAP_TO_ASSETS: { identifier: string }[] = [];
@@ -238,9 +233,11 @@ export function useFilteredSortedAssets(options?: {
   } = useVerifiedTokens();
   const { rwa: rwaTokens, stablecoin: stablecoinTokens } = useTokenCategories();
   const categoryTokens = category === "rwa" ? rwaTokens : category === "stablecoin" ? stablecoinTokens : undefined;
+  const categoryAssets = categoryTokens?.assets;
   // Waits a little for these, so the list doesn't reorder under the user's eyes.
   const isWaitingForOrder = useFirstLoad("tokenData", isLoadingVerifiedTokens || rwaTokens.isLoading);
   const isLoadingTokenData = isWaitingForOrder || Boolean(categoryTokens?.isLoading);
+  const hasCategoryError = Boolean(categoryTokens?.isLoadingError);
   const categoryApiAssets = useMemo(
     () => [...rwaTokens.assets, ...stablecoinTokens.assets],
     [rwaTokens.assets, stablecoinTokens.assets],
@@ -248,24 +245,24 @@ export function useFilteredSortedAssets(options?: {
 
   // Stablecoins and RWA come from their own lists; the static lists carry no category.
   const sourceByChain = useMemo(() => {
-    if (!categoryTokens) return assetsByChain;
+    if (!categoryAssets) return assetsByChain;
     const byChain = new Map<Chain, AssetValue[]>();
-    for (const { asset } of categoryTokens.assets) {
+    for (const { asset } of categoryAssets) {
       byChain.set(asset.chain, [...(byChain.get(asset.chain) ?? []), asset]);
     }
     return byChain;
-  }, [categoryTokens]);
+  }, [categoryAssets]);
 
   // Search results and the open category carry the flag too. Other categories would outrank ETH while the verified list is missing.
   const verifiedTokens = useMemo(() => {
-    const flagged = [...tokenSearchAssets, ...(categoryTokens?.assets ?? [])].filter(({ isVerified }) => isVerified);
+    const flagged = [...tokenSearchAssets, ...(categoryAssets ?? [])].filter(({ isVerified }) => isVerified);
     if (flagged.length === 0) return verifiedTokenList;
     const merged = new Set(verifiedTokenList);
     for (const { asset } of flagged) merged.add(verifiedTokenKey(asset.toString()));
     return merged as ReadonlySet<string>;
-  }, [tokenSearchAssets, categoryTokens?.assets, verifiedTokenList]);
+  }, [tokenSearchAssets, categoryAssets, verifiedTokenList]);
 
-  // Static token lists have no names. The verified list's name is a consensus across providers, so search only fills gaps.
+  // Static token lists have no names. The verified list's name wins, so search only fills gaps.
   const tokenNames = useMemo(() => {
     if (tokenSearchAssets.length === 0 && categoryApiAssets.length === 0) return verifiedTokenNames;
     const names = new Map(verifiedTokenNames);
@@ -335,6 +332,7 @@ export function useFilteredSortedAssets(options?: {
     () => ({
       assets: filteredAssets,
       filters,
+      hasCategoryError,
       isLoadingTokenData,
       isSearchingTokens,
       rwaTokens: rwaTokens.keys,
@@ -346,6 +344,7 @@ export function useFilteredSortedAssets(options?: {
     [
       filters,
       filteredAssets,
+      hasCategoryError,
       isLoadingTokenData,
       isSearchingTokens,
       rwaTokens.keys,
