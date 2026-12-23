@@ -12,5 +12,6 @@ export function assertSenderUnchanged(
   chain: Chain,
   reviewedSender: string,
 ) {
-  if (swapKit.getAddress(chain) !== reviewedSender) throw new SenderChangedError();
+  // EVM wallets report the same account in different letter cases
+  if (swapKit.getAddress(chain).toLowerCase() !== reviewedSender.toLowerCase()) throw new SenderChangedError();
 }
