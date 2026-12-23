@@ -73,13 +73,14 @@ async function getWeb3WalletMethods({
   walletProvider: Eip1193Provider | undefined;
   chain: EVMChain;
 }) {
-  const { getEvmToolboxAsync } = await import("@swapkit/toolboxes/evm");
+  const { getEvmToolboxAsync, getFallbackProvider } = await import("@swapkit/toolboxes/evm");
   const { BrowserProvider } = await import("ethers");
   if (!walletProvider) throw new SwapKitError("wallet_okx_not_found");
 
   const provider = new BrowserProvider(walletProvider, "any");
   const signer = await provider.getSigner();
-  const toolbox = await getEvmToolboxAsync(chain, { provider, signer });
+  // The wallet reads from whatever network it has active, so balances and fees come from the chain's own node
+  const toolbox = await getEvmToolboxAsync(chain, { provider: getFallbackProvider(chain), signer });
 
   return prepareNetworkSwitch({ chain, provider, toolbox });
 }
