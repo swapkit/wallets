@@ -70,6 +70,7 @@ function applySearchAndBalance(
   searchQuery: string,
   balanceLookup: Map<string, AssetValue>,
   tokenNames?: ReadonlyMap<string, string>,
+  matchingKeys?: ReadonlySet<string>,
 ): AssetValue[] {
   const results: AssetValue[] = [];
   const seenIdentifiers = new Set<string>();
@@ -82,10 +83,12 @@ function applySearchAndBalance(
 
     if (searchQuery.length >= 1) {
       const identifier = assetIdentifier.toLowerCase();
+      const key = verifiedTokenKey(assetIdentifier);
       const matchesSearch =
         identifier.includes(searchQuery) ||
         asset.symbol?.toLowerCase()?.includes(searchQuery) ||
-        tokenNames?.get(verifiedTokenKey(assetIdentifier))?.toLowerCase().includes(searchQuery);
+        tokenNames?.get(key)?.toLowerCase().includes(searchQuery) ||
+        matchingKeys?.has(key);
 
       if (!matchesSearch) continue;
     }
@@ -158,12 +161,20 @@ export function filterAndSortAssets({
     swapToAssets,
   });
 
+  // In a swap-to list a search result only helps to find the listed token, which keeps the identifier that list accepts
+  const matchingKeys = options?.filterBySwapTo
+    ? new Set(
+        applyTokenSearchAndBalance(tokenSearchAssets, lowerSearchQuery, balanceLookup).map((asset) =>
+          verifiedTokenKey(asset.toString()),
+        ),
+      )
+    : undefined;
+
   const localResults = sortAssets({
-    assets: applySearchAndBalance(assetsToFilter, lowerSearchQuery, balanceLookup, tokenNames),
+    assets: applySearchAndBalance(assetsToFilter, lowerSearchQuery, balanceLookup, tokenNames, matchingKeys),
     searchQuery: lowerSearchQuery,
   });
 
-  // Every token of a swap-to list is already in the local results, under the identifier that list accepts
   if (options?.filterBySwapTo || tokenSearchAssets.length === 0) {
     return sortVerifiedFirst(localResults, verifiedTokens, lowerSearchQuery, tokenNames);
   }

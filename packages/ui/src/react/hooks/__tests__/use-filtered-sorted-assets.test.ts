@@ -458,22 +458,19 @@ describe("filterAndSortAssets", () => {
         searchQuery: "tether",
         selectedNetworks: [],
         swapToAssets: [makeSwapToAsset("ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7")],
-        tokenNames: new Map(
-          tokenSearchAssets.map(({ asset, name }) => [verifiedTokenKey(asset.toString()), name] as const),
-        ),
         tokenSearchAssets,
       });
 
       expect(result.map((asset) => asset.toString())).toEqual(["ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7"]);
     });
 
-    test("in a swap-to list, a contract keeps the identifier that list accepts", () => {
+    test("in a swap-to list, another ticker of the contract finds the token under the identifier that list accepts", () => {
       const contract = "0x1aBaEA1f7C830bD89Acc67eC4af516284b1bC33c";
       const result = filterAndSortAssets({
         assetsByChain: makeAssetsByChain(STATIC_IDENTIFIERS),
         balanceLookup: new Map(),
         options: { filterBySwapTo: true },
-        searchQuery: "eur",
+        searchQuery: "eurc",
         selectedNetworks: [],
         swapToAssets: [makeSwapToAsset(`ETH.EUROC-${contract}`)],
         tokenSearchAssets: resolveTokenSearchAssets([

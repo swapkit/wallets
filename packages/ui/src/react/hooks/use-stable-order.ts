@@ -12,7 +12,12 @@ export function useStableOrder({ assets, isShown, view }: { assets: AssetValue[]
   const shown = useRef({ held: [] as string[], rest: [] as string[], view: "" });
 
   const rows = useMemo(() => {
-    const byKey = new Map(assets.map((asset) => [rowKey(asset), asset]));
+    const byKey = new Map<string, AssetValue>();
+    for (const asset of assets) {
+      const key = rowKey(asset);
+      // The list comes sorted, so of two spellings of a token the first is the one with a balance
+      if (!byKey.has(key)) byKey.set(key, asset);
+    }
     const unique = [...byKey.values()];
     // Only the rest is capped, a balance is always listed
     const held = unique.filter((asset) => asset.getValue("number") > 0);

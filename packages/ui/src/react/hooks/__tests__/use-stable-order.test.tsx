@@ -49,12 +49,18 @@ test("a late balance shows its amount without moving the token to the balances",
   await show([token("BTC.BTC", 1), ETH, SOL]);
   expect(await show([token("SOL.SOL", 5), token("BTC.BTC", 1), ETH])).toEqual({ held: ["BTC"], rest: ["ETH", "SOL"] });
   expect(rows.rest[1]?.getValue("number")).toBe(5);
+  expect(await show([token("SOL.SOL", 5), BTC, ETH])).toEqual({ held: ["BTC"], rest: ["ETH", "SOL"] });
   expect((await show([token("SOL.SOL", 5), ETH], { view: "rwa" })).held).toEqual(["SOL"]);
 });
 
 test("a token that comes back with its ticker in another case keeps its place", async () => {
   await show([token(`BASE.CBBTC-${CBBTC}`), ETH]);
   expect((await show([ETH, token(`BASE.cbBTC-${CBBTC}`)])).rest).toEqual(["cbBTC", "ETH"]);
+});
+
+test("a token listed with two spellings shows once, with its balance", async () => {
+  const mint = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
+  expect(await show([token(`SOL.Bonk-${mint}`, 5), token(`SOL.BONK-${mint}`)])).toEqual({ held: ["Bonk"], rest: [] });
 });
 
 test("a late token that ranks among the first 100 is listed even when 100 rows are already shown", async () => {
