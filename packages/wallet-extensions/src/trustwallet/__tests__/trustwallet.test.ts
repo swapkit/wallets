@@ -27,6 +27,8 @@ async function connectTrust({
   const tronAddress = await getTronToolbox({ phrase: PHRASE }).getAddress();
   const tronSigner = getTronToolbox({ phrase: signerPhrase });
 
+  const tronWeb = { defaultAddress: { base58: tronAddress }, trx: {} };
+
   globalThis.window = {
     trustwallet: {
       solana: {
@@ -39,11 +41,12 @@ async function connectTrust({
         }),
       },
       tronLink: {
-        request: async () => ({ code: 200 }),
-        tronWeb: {
-          defaultAddress: { base58: tronAddress },
-          trx: { ...(canSign && { signMessageV2: (message: string) => tronSigner.signMessage(message) }) },
+        // Like the extension, which only adds its signer once the site is approved
+        request: async () => {
+          if (canSign) tronWeb.trx.signMessageV2 = (message: string) => tronSigner.signMessage(message);
+          return { code: 200 };
         },
+        tronWeb,
       },
     },
   };
