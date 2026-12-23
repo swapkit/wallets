@@ -6,7 +6,11 @@ import type { SuiChainSigner } from "@swapkit/toolboxes/sui";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
 import { isEvmChain } from "../helpers/evmChain";
-import { createBitcoinMessageSigner, createSolanaMessageSigner } from "../helpers/messageSigning";
+import {
+  createBitcoinMessageSigner,
+  createSolanaMessageSigner,
+  createSuiMessageSigner,
+} from "../helpers/messageSigning";
 import { applySolanaSignatures, type SolanaTransaction, solanaMessageOf } from "../helpers/solanaSigner";
 import { getTonConnectWallet } from "../helpers/tonConnect";
 import { createTronSigner } from "../helpers/tronSigner";
@@ -210,7 +214,19 @@ async function getSuiWalletMethods() {
     toSuiAddress: () => account.address,
   };
 
-  return { ...getSuiToolbox({ signer }), address: account.address };
+  // The extension answers the JSON string of { bytes, messageBytes, signature }
+  const signMessage = createSuiMessageSigner({
+    address: account.address,
+    sign:
+      provider.signPersonalMessage &&
+      (async (message: Uint8Array) => {
+        const signed = await provider.signPersonalMessage?.({ account, message });
+        return typeof signed === "string" && signed.startsWith("{") ? JSON.parse(signed) : signed;
+      }),
+    wallet: WalletOption.BITGET,
+  });
+
+  return { ...getSuiToolbox({ signer }), address: account.address, signing: { message: !!signMessage }, signMessage };
 }
 
 const XRP_WALLET_FIELDS = ["Fee", "LastLedgerSequence", "Sequence", "SigningPubKey"];
