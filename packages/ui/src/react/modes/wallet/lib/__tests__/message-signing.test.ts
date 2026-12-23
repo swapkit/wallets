@@ -5,6 +5,7 @@ import {
   canSignMessages,
   getMessageScheme,
   getSignMessageErrorText,
+  getUncheckedText,
   signWithWallet,
   verifySignedMessage,
 } from "../message-signing";
@@ -106,6 +107,8 @@ describe("TON wallets that were never used", () => {
       scheme: "tonConnect",
       valid: undefined,
     });
+    expect(getUncheckedText(Chain.Ton, fields)).toContain("wallet state init");
+    expect(getUncheckedText(Chain.Ton, params.fields)).not.toContain("wallet state init");
   });
 });
 
@@ -124,6 +127,9 @@ describe("getSignMessageErrorText", () => {
     expect(getSignMessageErrorText(transport)).toStartWith("Your Ledger couldn’t sign the message.");
     expect(getSignMessageErrorText(new Error("User rejected the request"))).toBe(
       "You rejected the signature in your wallet.",
+    );
+    expect(getSignMessageErrorText(new SwapKitError("helpers_chain_rpc_connection_failed"))).toStartWith(
+      "Your wallet signed the message, but",
     );
     expect(getSignMessageErrorText(new Error("boom"))).toBe("Your wallet couldn’t sign the message. Try again.");
   });

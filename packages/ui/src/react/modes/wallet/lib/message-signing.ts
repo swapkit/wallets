@@ -195,7 +195,18 @@ export async function verifySignedMessage({ chain, ...params }: VerifyParams & {
   return { scheme, valid: await verifyWithScheme(chain, scheme, params) };
 }
 
+export const VERIFY_FAILED = "Couldn’t verify the signature. Try again.";
 const SIGN_FAILED = "Your wallet couldn’t sign the message. Try again.";
+
+export function getUncheckedText(chain: Chain, fields: Record<string, string | undefined> = {}) {
+  if (chain === Chain.Sui) {
+    return "Couldn’t verify the signature. zkLogin, multisig and passkey accounts can’t be checked here.";
+  }
+  if (chain === Chain.Ton && !fields.walletStateInit) {
+    return "Couldn’t verify the signature without the wallet state init. Add the one returned with it, or try again.";
+  }
+  return VERIFY_FAILED;
+}
 
 export function getSignMessageErrorText(error: unknown) {
   if (isUserRejection(error)) return "You rejected the signature in your wallet.";
@@ -203,6 +214,9 @@ export function getSignMessageErrorText(error: unknown) {
   const errorKey = getErrorKey(error);
   const infoMessage = (error as { info?: { message?: unknown } } | null)?.info?.message;
   if (errorKey === "wallet_ledger_signing_error" && typeof infoMessage === "string" && infoMessage) return infoMessage;
+  if (errorKey === "helpers_chain_rpc_connection_failed") {
+    return "Your wallet signed the message, but the signature couldn’t be checked because the network didn’t answer. Try again.";
+  }
   if (errorKey?.startsWith("wallet_ledger_")) {
     return "Your Ledger couldn’t sign the message. Check it is unlocked with the app for this chain open, then try again.";
   }

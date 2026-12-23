@@ -18,8 +18,10 @@ import {
   getSchemeLabel,
   getSignatureFields,
   getSignMessageErrorText,
+  getUncheckedText,
   type MessageScheme,
   signWithWallet,
+  VERIFY_FAILED,
   verifySignedMessage,
 } from "../lib/message-signing";
 import { FormNotice } from "./drawer-feedback";
@@ -158,7 +160,7 @@ export function SignMessageView({ chain, onBack }: { chain: Chain; onBack: () =>
   );
 }
 
-type Verdict = { valid: boolean; scheme: MessageScheme | undefined } | "error";
+type Verdict = { valid: boolean; scheme: MessageScheme | undefined } | { unchecked: string };
 
 export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () => void }) {
   const { swapKit } = useSwapKit();
@@ -180,9 +182,9 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
       const trimmedFields = Object.fromEntries(signatureFields.map(({ key }) => [key, fields[key]?.trim() ?? ""]));
       const params = { address: address.trim(), chain, fields: trimmedFields, message, signature: signature.trim() };
       const { scheme, valid } = await verifySignedMessage(params);
-      setVerdict(valid === undefined ? "error" : { scheme, valid });
+      setVerdict(valid === undefined ? { unchecked: getUncheckedText(chain, trimmedFields) } : { scheme, valid });
     } catch (verifyError) {
-      setVerdict("error");
+      setVerdict({ unchecked: VERIFY_FAILED });
       captureWidgetError(verifyError, { category: "wallet", tags: { chain, stage: "verify_message" } });
     } finally {
       setIsPending(false);
@@ -191,7 +193,7 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
 
   const signatureFields = getSignatureFields(chain);
   const hasFields = signatureFields.every(({ key, optional }) => optional || fields[key]?.trim());
-  const schemeSuffix = verdict && verdict !== "error" && verdict.scheme ? ` (${getSchemeLabel(verdict.scheme)})` : "";
+  const schemeSuffix = verdict && "valid" in verdict && verdict.scheme ? ` (${getSchemeLabel(verdict.scheme)})` : "";
 
   return (
     <DrawerScreen
@@ -269,9 +271,9 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
         </Field>
       ))}
 
-      {verdict === "error" && <FormNotice tone="error">Couldn’t verify the signature. Try again.</FormNotice>}
+      {verdict && "unchecked" in verdict && <FormNotice tone="error">{verdict.unchecked}</FormNotice>}
       {verdict &&
-        verdict !== "error" &&
+        "valid" in verdict &&
         (verdict.valid ? (
           <Notice icon={CircleCheck} role="status" tone="success" variant="filled">
             <span>{`Valid signature${schemeSuffix}. This address signed this exact message.`}</span>
