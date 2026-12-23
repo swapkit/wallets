@@ -1,9 +1,11 @@
 import { AssetValue } from "@swapkit/helpers";
-import { ChevronDown, MoveDownIcon } from "lucide-react";
+import { ChevronDown, ExternalLinkIcon, MoveDownIcon } from "lucide-react";
 import { useMemo } from "react";
 import { formatTokenAmount } from "../../../lib/utils";
 import { useModal } from "../../hooks/use-modal";
 import type { useSwapQuote } from "../../hooks/use-swap-quote";
+import { getSafeExplorerAddressUrl } from "../../lib/explorer";
+import { getDisplayContractAddress } from "../../lib/token-contract";
 import { truncateMiddle } from "../../lib/truncate";
 import { SummaryList } from "../simple/summary-list";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "../ui/accordion";
@@ -43,7 +45,10 @@ export const SwapConfirmDialog = ({
       { title: "Exchange fee", value: swapRoute.formattedExchangeFeeUSD },
     ];
 
-    const buyTicker = swapRoute.route?.buyAsset ? AssetValue.from({ asset: swapRoute.route.buyAsset }).ticker : "";
+    const buyAsset = swapRoute.route?.buyAsset ? AssetValue.from({ asset: swapRoute.route.buyAsset }) : undefined;
+    const buyTicker = buyAsset?.ticker ?? "";
+    const buyTokenAddress = getDisplayContractAddress(buyAsset);
+    const buyTokenUrl = buyAsset ? getSafeExplorerAddressUrl(buyAsset.chain, buyTokenAddress) : undefined;
 
     const truncatedAddress = destinationAddress ? truncateMiddle(destinationAddress) : "";
 
@@ -51,6 +56,25 @@ export const SwapConfirmDialog = ({
       { title: "Estimated time", value: swapRoute.formattedEstimatedTime },
       { title: "Max. slippage", value: swapRoute?.formattedMaxSlippagePercentage },
       { title: "Recipient", value: truncatedAddress },
+      ...(buyTokenAddress
+        ? [
+            {
+              title: "Token contract",
+              value: buyTokenUrl ? (
+                <a
+                  className="sk-ui-inline-flex sk-ui-items-center sk-ui-gap-1.5 sk-ui-font-mono hover:sk-ui-underline"
+                  href={buyTokenUrl}
+                  rel="noopener noreferrer"
+                  target="_blank">
+                  {truncateMiddle(buyTokenAddress)}
+                  <ExternalLinkIcon className="sk-ui-size-3.5 sk-ui-text-muted-foreground" />
+                </a>
+              ) : (
+                <span className="sk-ui-font-mono">{truncateMiddle(buyTokenAddress)}</span>
+              ),
+            },
+          ]
+        : []),
       {
         title: "Min received",
         value: `${formatConfirmAmount(sweepAmounts?.expectedBuyAmountMaxSlippage ?? swapRoute.expectedBuyAmountMaxSlippage)} ${buyTicker}`,

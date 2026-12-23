@@ -135,7 +135,7 @@ function RowSub({ sub, action }: { sub?: ReactNode; action?: ReactNode }) {
   }
 
   return (
-    <span className="sk-ui-flex sk-ui-min-w-0 sk-ui-items-center sk-ui-gap-1 sk-ui-text-muted-foreground sk-ui-text-xs sk-ui-leading-4">
+    <span className="sk-ui-flex sk-ui-min-w-0 sk-ui-flex-wrap sk-ui-items-center sk-ui-gap-x-1 sk-ui-text-muted-foreground sk-ui-text-xs sk-ui-leading-4">
       {sub && <span className="sk-ui-min-w-0 sk-ui-truncate">{sub}</span>}
       <span className="sk-ui-relative sk-ui-z-10 sk-ui-flex sk-ui-shrink-0">{action}</span>
     </span>
