@@ -49,7 +49,9 @@ export class NearNames {
     try {
       if (password) await field.fill(password);
       else await this.widget.wallet.driver.enterPassword?.(field);
-      await this.screen.getByRole("button", { name: button }).click();
+      // A typed password is sent with Enter, the rest with the button, so both ways are covered
+      if (password) await field.press("Enter");
+      else await this.screen.getByRole("button", { name: button }).click();
       await expect(this.screen.getByText(outcome)).toBeVisible({ timeout: 60_000 });
     } finally {
       // A failed test saves the text of every field on the page
