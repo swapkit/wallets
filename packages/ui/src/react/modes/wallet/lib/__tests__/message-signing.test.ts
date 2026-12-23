@@ -25,9 +25,13 @@ describe("canSignMessages", () => {
     expect(canSignMessages(undefined)).toBe(false);
   });
 
-  test("offers TON, Cardano and NEAR signing on the keystore only", () => {
+  test("offers TON signing on the keystore and on wallets that declare it, Cardano and NEAR on the keystore only", () => {
+    const signing = { message: true };
     expect(canSignMessages({ chain: Chain.Ton, signMessage, walletType: WalletOption.KEYSTORE })).toBe(true);
     expect(canSignMessages({ chain: Chain.Ton, signMessage, walletType: WalletOption.OKX })).toBe(false);
+    expect(canSignMessages({ chain: Chain.Ton, signing, signMessage, walletType: WalletOption.ONEKEY })).toBe(true);
+    expect(canSignMessages({ chain: Chain.Ton, signing, walletType: WalletOption.ONEKEY })).toBe(false);
+    expect(canSignMessages({ chain: Chain.Cardano, signing, signMessage, walletType: WalletOption.OKX })).toBe(false);
     expect(canSignMessages({ chain: Chain.Near, signMessage, walletType: WalletOption.KEYSTORE })).toBe(false);
   });
 });

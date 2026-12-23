@@ -1,10 +1,11 @@
 // @ts-nocheck - Test file with intentional mocking of browser globals
 import { afterEach, describe, expect, test } from "bun:test";
-import { createHash } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey } from "node:crypto";
 import { base58, base64, hex } from "@scure/base";
 import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder } from "@stellar/stellar-sdk";
 import { Chain, SKConfig, UTXOScriptType } from "@swapkit/helpers";
 import { getSolanaToolbox, verifySolanaSignedMessage } from "@swapkit/toolboxes/solana";
+import { getTONToolbox, signTonData, verifyTonSignedData } from "@swapkit/toolboxes/ton";
 import { getTronToolbox, verifyTronSignedMessage } from "@swapkit/toolboxes/tron";
 import { getUtxoToolbox, verifyBitcoinSignedMessage } from "@swapkit/toolboxes/utxo";
 import { actions, createTransaction, KeyPair } from "near-api-js";
@@ -395,5 +396,137 @@ describe("OneKey message signing", () => {
     for (const wallet of await connectWallets(OTHER_PHRASE)) {
       await expect(wallet.signMessage(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
     }
+  });
+});
+
+describe("OneKey TON message signing", () => {
+  const SEED = new Uint8Array(32).fill(1, 31);
+  const PUBLIC_KEY = createPublicKey(
+    createPrivateKey({
+      format: "der",
+      key: Buffer.concat([hex.decode("302e020100300506032b657004220420"), SEED]),
+      type: "pkcs8",
+    }),
+  )
+    .export({ format: "der", type: "spki" })
+    .subarray(12);
+  const ADDRESS = "0:6e55f7885c3f91f1a62c9bc3fd3d3e6cf8211d3bcdcecbdd0fa5c730de694943";
+  const MESSAGE = '{"action":"cancel_and_withdraw","chain":"TON","payload":{"orderId":"abc ü"}}';
+  async function getUnusedWallet() {
+    const signer = { publicKey: Buffer.from(PUBLIC_KEY), secretKey: Buffer.concat([SEED, PUBLIC_KEY]) };
+    const signed = await getTONToolbox({ signer }).signMessage?.(MESSAGE, { domain: "app.example" });
+    if (!signed?.walletStateInit) throw new Error("The toolbox returned no state init");
+    return { address: signed.address, walletStateInit: signed.walletStateInit };
+  }
+  const SIGN_DATA = { name: "SignData", types: ["text", "binary", "cell"] };
+  const originalFetch = globalThis.fetch;
+  const requests: Record<string, any>[] = [];
+
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+    requests.length = 0;
+    SKConfig.set({ integrations: { tonConnect: undefined } });
+  });
+
+  function connectTon({
+    account = { address: ADDRESS },
+    deployed = true,
+    features = [SIGN_DATA],
+    reply,
+  }: {
+    account?: { address: string; walletStateInit?: string };
+    deployed?: boolean;
+    features?: unknown[];
+    reply: (text: string) => object;
+  }) {
+    SKConfig.set({
+      integrations: { tonConnect: { manifestUrl: "https://app.example/manifest.json" } },
+      rpcUrls: { [Chain.Ton]: ["https://ton-rpc.test/api/v2/jsonRPC"] },
+    });
+    // Every RPC call answers get_public_key: the signer's key, or the exit code of a wallet that was never deployed.
+    globalThis.fetch = (() =>
+      Promise.resolve(
+        Response.json({
+          ok: true,
+          result: deployed
+            ? { exit_code: 0, gas_used: 1, stack: [["num", `0x${Buffer.from(PUBLIC_KEY).toString("hex")}`]] }
+            : { exit_code: -13, gas_used: 0, stack: [] },
+        }),
+      )) as typeof fetch;
+    globalThis.window = {
+      $onekey: {
+        tonconnect: {
+          deviceInfo: { features: ["SendTransaction", ...features] },
+          restoreConnection: () =>
+            Promise.resolve({
+              event: "connect",
+              payload: { items: [{ ...account, name: "ton_addr", network: "-239" }] },
+            }),
+          send: (request) => {
+            requests.push({ ...request, payload: JSON.parse(request.params[0]) });
+            return Promise.resolve({ id: request.id, ...reply(requests.at(-1).payload.text) });
+          },
+        },
+      },
+    };
+    return getWalletMethods(Chain.Ton);
+  }
+
+  const signedBy = (seed: Uint8Array, text: string, address = ADDRESS) => ({
+    result: signTonData({ address, domain: "localhost:5173", message: text, privateKey: seed, timestamp: 1794279198 }),
+  });
+
+  test("signs the text with TON Connect signData and keeps the domain and timestamp the wallet chose", async () => {
+    const wallet = await connectTon({ reply: (text) => signedBy(SEED, text) });
+    const signature = await wallet.signMessage(MESSAGE);
+
+    expect(wallet.signing.message).toBe(true);
+    expect(requests[0]).toMatchObject({ method: "signData", payload: { from: ADDRESS, text: MESSAGE, type: "text" } });
+    expect(signature).toMatchObject({ address: ADDRESS, domain: "localhost:5173", timestamp: 1794279198 });
+    expect(await verifyTonSignedData({ ...signature, address: wallet.address, message: MESSAGE })).toBe(true);
+  });
+
+  test("refuses a signature from another key or over another text, and reports a rejection as one", async () => {
+    const otherKey = await connectTon({ reply: (text) => signedBy(new Uint8Array(32).fill(2), text) });
+    await expect(otherKey.signMessage(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
+
+    const otherText = await connectTon({ reply: () => signedBy(SEED, "something else") });
+    await expect(otherText.signMessage(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
+
+    const rejected = await connectTon({ reply: () => ({ error: { code: 300, message: "User declined" } }) });
+    await expect(rejected.signMessage(MESSAGE)).rejects.toThrow("core_transaction_user_rejected");
+  });
+
+  test("a node that does not answer is not reported as a bad signature", async () => {
+    const wallet = await connectTon({ reply: (text) => signedBy(SEED, text) });
+    globalThis.fetch = () => Promise.reject(new TypeError("Failed to fetch"));
+
+    await expect(wallet.signMessage(MESSAGE)).rejects.toThrow("helpers_chain_rpc_connection_failed");
+  });
+
+  test("signs with a wallet that was never deployed, and only trusts the state init of its own address", async () => {
+    const { address: unusedAddress, walletStateInit } = await getUnusedWallet();
+    const connectUnused = (address: string, seed: Uint8Array) =>
+      connectTon({
+        account: { address, walletStateInit },
+        deployed: false,
+        reply: (text) => signedBy(seed, text, address),
+      });
+
+    const unused = await connectUnused(unusedAddress, SEED);
+    expect(await unused.signMessage(MESSAGE)).toMatchObject({ address: unusedAddress, walletStateInit });
+
+    const otherKey = await connectUnused(unusedAddress, new Uint8Array(32).fill(2));
+    await expect(otherKey.signMessage(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
+
+    const otherAddress = await connectUnused(ADDRESS, SEED);
+    await expect(otherAddress.signMessage(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
+  });
+
+  test("offers no TON message signing when the wallet does not advertise text signData", async () => {
+    const wallet = await connectTon({ features: [{ name: "SignData", types: ["cell"] }], reply: () => ({}) });
+
+    expect(wallet.signing.message).toBe(false);
+    expect(wallet.signMessage).toBeUndefined();
   });
 });

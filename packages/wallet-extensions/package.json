@@ -77,6 +77,12 @@
       "require": "./dist/src/evm-extensions/index.cjs",
       "types": "./dist/types/evm-extensions/index.d.ts"
     },
+    "./helpers/messageSigning": {
+      "bun": "./src/helpers/messageSigning.ts",
+      "default": "./dist/src/helpers/messageSigning.js",
+      "require": "./dist/src/helpers/messageSigning.cjs",
+      "types": "./dist/types/helpers/messageSigning.d.ts"
+    },
     "./keepkey-bex": {
       "bun": "./src/keepkey-bex/index.ts",
       "default": "./dist/src/keepkey-bex/index.js",

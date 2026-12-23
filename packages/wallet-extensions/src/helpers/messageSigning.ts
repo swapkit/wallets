@@ -82,3 +82,60 @@ export async function createBitcoinMessageSigner({
     return signature;
   };
 }
+
+type TonSignDataReply = {
+  address?: unknown;
+  domain?: unknown;
+  payload?: unknown;
+  signature?: unknown;
+  timestamp?: unknown;
+};
+
+// TON Connect signData of a text payload; the domain and timestamp signed are the ones the wallet chose.
+export function createTonMessageSigner({
+  address,
+  signData,
+  wallet,
+  walletStateInit,
+}: SignerParams & { signData?: (text: string) => Promise<TonSignDataReply>; walletStateInit?: string }) {
+  if (!signData) return undefined;
+
+  return async (message: string) => {
+    const { address: signer, domain, payload, signature, timestamp } = await signData(message);
+    const { Address } = await import("@ton/core");
+    const { verifyTonSignedData } = await import("@swapkit/toolboxes/ton");
+    const signedText = payload as { text?: unknown; type?: unknown } | undefined;
+    const signerAddress =
+      typeof signer === "string" && (Address.isRaw(signer) || Address.isFriendly(signer))
+        ? Address.parse(signer)
+        : undefined;
+
+    if (
+      !(
+        signerAddress?.equals(Address.parse(address)) &&
+        signedText?.type === "text" &&
+        signedText.text === message &&
+        typeof domain === "string" &&
+        typeof signature === "string" &&
+        typeof timestamp === "number"
+      )
+    ) {
+      throw invalidSignatureError({ address, chain: Chain.Ton, wallet });
+    }
+
+    const isValid = await verifyTonSignedData({ address, domain, message, signature, timestamp, walletStateInit });
+    if (isValid === undefined) {
+      throw new SwapKitError("helpers_chain_rpc_connection_failed", { address, chain: Chain.Ton, wallet });
+    }
+    if (!isValid) throw invalidSignatureError({ address, chain: Chain.Ton, wallet });
+
+    return {
+      address: signerAddress.toRawString(),
+      domain,
+      payload: { text: message, type: "text" as const },
+      signature,
+      timestamp,
+      walletStateInit,
+    };
+  };
+}
