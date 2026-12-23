@@ -56,8 +56,10 @@ export async function loadKeystore() {
 }
 
 // A wallet nobody has used before, so every chain answers as it does for a new user
+export const generateSeedPhrase = () => generatePhrase(12);
+
 export function createUnusedKeystore() {
-  return wrapInKeystore(generatePhrase());
+  return wrapInKeystore(generateSeedPhrase());
 }
 
 async function wrapInKeystore(phrase: string) {

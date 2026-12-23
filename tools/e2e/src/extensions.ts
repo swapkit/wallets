@@ -10,6 +10,11 @@ export const EXTENSIONS = {
     sha256: "b6a5d73b597838aee6fe34384135cbc47750a00b7466e04713615e4c65c92db8",
     version: "2.21.16",
   },
+  metamask: {
+    id: "nkbihfbeogaeaoehlefnkodbefgpgknn",
+    sha256: "53700bf91dceb1f09b196ed70312aa8bac2846e085c87e010e8ad00a6d3f566f",
+    version: "13.61.1.0",
+  },
   okx: {
     id: "mcohilncbfahbmgdjkbpemcciiolgcge",
     sha256: "48c2d677bdf21e0b5ce2990b10e16529b2d44345f29da40ebcb1824bdf81a48b",

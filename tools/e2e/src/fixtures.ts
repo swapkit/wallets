@@ -8,6 +8,8 @@ import { type ConnectedWallet, launchWallet, type WalletName } from "./wallets/l
 type Options = {
   // What the test wallet must hold before the test starts, e.g. { "ALEO.ALEO": "2" }
   funds: Partial<Record<Asset, string>>;
+  // Use a wallet nobody has used instead of the test wallet
+  newSeed: boolean;
   walletName: WalletName;
 };
 type Fixtures = { funded: undefined; wallet: ConnectedWallet; widget: Widget };
@@ -33,8 +35,10 @@ export const test = base.extend<Options & Fixtures>({
   ],
   funds: [{}, { option: true }],
 
-  wallet: async ({ funded: _, walletName }, use, testInfo) => {
-    const { close, wallet } = await launchWallet(walletName, testInfo);
+  newSeed: [false, { option: true }],
+
+  wallet: async ({ funded: _, newSeed, walletName }, use, testInfo) => {
+    const { close, wallet } = await launchWallet(walletName, testInfo, newSeed);
     await use(wallet);
     await close();
   },

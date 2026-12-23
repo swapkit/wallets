@@ -49,7 +49,7 @@ test.use({ funds: { "ALEO.ALEO": "70.005" }, walletName: "keystore" });
 test("sells 70 ALEO for AVAX", { tag: "@funds" }, async ({ widget }) => { ... });
 ```
 
-- **`walletName`**: `keystore` (default), `new-keystore` (a wallet nobody has used), `bitget`, `okx` or `onekey`.
+- **`walletName`**: `keystore` (default), `new-keystore` (a wallet nobody has used), `bitget`, `metamask`, `okx` or `onekey`. With `newSeed: true` an extension gets a wallet nobody has used.
 - **`funds`**: read from the network before the test. If something is missing, the widget buys Aleo assets or NEAR with 0.3 AVAX (`E2E_SELL_AVAX`), and unshields the Aleo ones if they arrive shielded. An interrupted purchase is kept in `~/.swapkit-e2e` and continued by the next run. Other assets are not bought: the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
 
@@ -66,6 +66,7 @@ They fail until this is released:
 
 - `select`: wallets PR 291 and sdk PR 587
 - `sign`: wallets PRs 320, 321 and 322, and sdk PRs 588, 589, 590, 593 and 594
+- `sign/metamask-solana`: wallets PR 330
 - `history`: wallets PR 325
 - `send/dogecoin`: sdk PR 595
 - `near-name`: wallets PR 278

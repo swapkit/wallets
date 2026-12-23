@@ -1,4 +1,5 @@
-import type { BrowserContext, Frame, Page } from "@playwright/test";
+import { type BrowserContext, expect, type Frame, type Page } from "@playwright/test";
+import { EXTENSION_PASSWORD } from "./wallets/types";
 
 const POLL_MS = 1000;
 
@@ -22,10 +23,14 @@ async function readText(page: Page) {
   return texts.filter(Boolean).join("\n");
 }
 
-// Pages under SES lockdown (OneKey) refuse evaluate; Playwright's own click still checks the button is on top
+// Pages under SES lockdown (OneKey, MetaMask) refuse evaluate; Playwright's own click still checks the button is on top
 async function clickVisibleButton(frame: Frame, labels: string[]) {
   for (const label of labels) {
-    const button = frame.getByRole("button", { exact: true, name: label }).filter({ visible: true }).last();
+    const button = frame
+      .getByRole("button", { exact: true, name: label })
+      .or(frame.getByText(label, { exact: true }))
+      .filter({ visible: true })
+      .last();
     if (!(await button.isEnabled().catch(() => false))) continue;
     if (
       await button.click({ timeout: 2000 }).then(
@@ -34,6 +39,22 @@ async function clickVisibleButton(frame: Frame, labels: string[]) {
       )
     )
       return label;
+  }
+  return null;
+}
+
+export async function unlockIfLocked(page: Page) {
+  const password = page.locator('input[type="password"]').filter({ visible: true }).first();
+  if (!(await password.isVisible().catch(() => false))) return;
+  await password.fill(EXTENSION_PASSWORD);
+  await password.press("Enter");
+  await expect(password).toBeHidden({ timeout: 60_000 });
+}
+
+async function clickWithMouse(page: Page, labels: string[]) {
+  for (const frame of [...page.frames()].reverse()) {
+    const clicked = await clickVisibleButton(frame, labels);
+    if (clicked) return clicked;
   }
   return null;
 }
@@ -68,7 +89,7 @@ function clickTopmostButtonIn(frame: Frame, labels: string[]) {
       }
       return null;
     }, labels)
-    .catch((error: Error) => (/SES_NO_EVAL/.test(error.message) ? clickVisibleButton(frame, labels) : null));
+    .catch((error: Error) => (/SES_NO_EVAL|LavaMoat/.test(error.message) ? clickVisibleButton(frame, labels) : null));
 }
 
 export async function isPopupOpen(context: BrowserContext, extensionId: string, contains: RegExp) {
@@ -85,6 +106,8 @@ export type PopupMatch = {
   labels: string[];
   // Runs on every extension window first, e.g. to unlock a wallet that locked itself
   prepare?: (page: Page) => Promise<void>;
+  // Presses with the mouse: some wallets ignore a click made by a script when it signs something
+  mouse?: boolean;
   timeoutMs?: number;
 };
 
@@ -102,7 +125,7 @@ export async function approveInPopup(context: BrowserContext, extensionId: strin
       await page.waitForTimeout(1500);
       if ((await readText(page)) !== before) continue;
 
-      const clicked = await clickTopmostButton(page, match.labels);
+      const clicked = await (match.mouse ? clickWithMouse(page, match.labels) : clickTopmostButton(page, match.labels));
       if (clicked) return { clicked, text: before };
     }
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));

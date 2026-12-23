@@ -91,6 +91,18 @@ export class Widget {
   }
 
   async connect(...chainNames: string[]) {
+    await this.chooseWallet(chainNames);
+    await this.wallet.driver.approveConnection(this.wallet.context, this.wallet.extensionId);
+    await this.expectConnected();
+  }
+
+  // For a wallet that remembers the site and connects without asking
+  async reconnect(...chainNames: string[]) {
+    await this.chooseWallet(chainNames);
+    await this.expectConnected();
+  }
+
+  private async chooseWallet(chainNames: string[]) {
     await this.panel.getByRole("button", { name: "Connect wallet" }).first().click();
     const dialog = this.page.getByRole("dialog");
 
@@ -103,8 +115,9 @@ export class Widget {
     await dialog.getByText("Connect wallet", { exact: true }).first().click({ force: true });
 
     await dialog.getByText(this.wallet.driver.widgetLabel, { exact: true }).first().click();
-    await this.wallet.driver.approveConnection(this.wallet.context, this.wallet.extensionId);
+  }
 
+  private async expectConnected() {
     // Wallet mode has no receive field to wait for; the swap tests keep their original check
     const connected = this.walletMode ? this.walletButton : this.panel.getByText(/Receiving at \w/);
     await expect(connected).toBeVisible({ timeout: 60_000 });
@@ -135,10 +148,28 @@ export class Widget {
     if (process.env.E2E_VIDEO) await this.page.waitForTimeout(2_000);
   }
 
-  async signMessage(chainName: string, message: string): Promise<SignedMessage> {
+  private async requestSignature(chainName: string, message: string) {
     const address = await this.openChainAction(chainName, "Sign message");
     await this.drawer.getByRole("textbox", { name: "Message" }).fill(message);
     await this.drawer.getByRole("button", { exact: true, name: "Sign message" }).click();
+    return address;
+  }
+
+  // What the widget says once the wallet has refused
+  async rejectMessage(chainName: string, message: string) {
+    const { context, driver, extensionId } = this.wallet;
+    if (!driver.rejectSignature) throw new Error(`${driver.widgetLabel} rejections are not automated yet`);
+    await this.requestSignature(chainName, message);
+    await driver.rejectSignature(context, extensionId, message);
+
+    const notice = this.drawer.getByRole("note");
+    await expect(notice).toBeVisible();
+    await this.holdForVideo();
+    return (await notice.textContent())?.trim() ?? "";
+  }
+
+  async signMessage(chainName: string, message: string): Promise<SignedMessage> {
+    const address = await this.requestSignature(chainName, message);
     await this.wallet.driver.approveSignature(this.wallet.context, this.wallet.extensionId, message);
 
     const heading = this.drawer.getByRole("heading", { name: /^Signature/ });

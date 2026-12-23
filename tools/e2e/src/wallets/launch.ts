@@ -3,14 +3,22 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type BrowserContext, chromium, type Page, type TestInfo } from "@playwright/test";
 import { type ExtensionName, ensureExtension, packagePath } from "../extensions";
-import { createUnusedKeystore, hasTestWallet, loadKeystore, loadSeedPhrase, NO_WALLET } from "../seed";
+import {
+  createUnusedKeystore,
+  generateSeedPhrase,
+  hasTestWallet,
+  loadKeystore,
+  loadSeedPhrase,
+  NO_WALLET,
+} from "../seed";
 import { bitget } from "./bitget";
 import { createKeystoreDriver } from "./keystore";
+import { metamask } from "./metamask";
 import { okx } from "./okx";
 import { onekey } from "./onekey";
 import type { WalletDriver } from "./types";
 
-const EXTENSION_DRIVERS = { bitget, okx, onekey } satisfies Partial<Record<ExtensionName, WalletDriver>>;
+const EXTENSION_DRIVERS = { bitget, metamask, okx, onekey } satisfies Partial<Record<ExtensionName, WalletDriver>>;
 // "keystore" is the test wallet; "new-keystore" is a wallet nobody has used, created for the test
 const KEYSTORES = { keystore: loadKeystore, "new-keystore": createUnusedKeystore };
 
@@ -35,11 +43,11 @@ async function attachVideos(testInfo: TestInfo, videos: (string | undefined)[]) 
 }
 
 // A browser with the wallet ready to be connected to the widget
-export function launchWallet(name: WalletName, testInfo: TestInfo) {
-  testInfo.skip(name !== "new-keystore" && !hasTestWallet(), NO_WALLET);
+export function launchWallet(name: WalletName, testInfo: TestInfo, newSeed = false) {
+  testInfo.skip(!newSeed && name !== "new-keystore" && !hasTestWallet(), NO_WALLET);
   return name in KEYSTORES
     ? launchKeystore(name as keyof typeof KEYSTORES, testInfo)
-    : launchExtension(name as keyof typeof EXTENSION_DRIVERS, testInfo);
+    : launchExtension(name as keyof typeof EXTENSION_DRIVERS, testInfo, newSeed);
 }
 
 // The keystore wallet is part of the widget, so a plain browser is enough
@@ -66,7 +74,11 @@ async function getExtensionId(context: BrowserContext) {
   return new URL(worker.url()).host;
 }
 
-async function launchExtension(name: keyof typeof EXTENSION_DRIVERS, testInfo: TestInfo): Promise<LaunchedWallet> {
+async function launchExtension(
+  name: keyof typeof EXTENSION_DRIVERS,
+  testInfo: TestInfo,
+  newSeed: boolean,
+): Promise<LaunchedWallet> {
   testInfo.skip(!existsSync(packagePath(name)), `Run \`bun run extensions:download ${name}\` first`);
   const driver = EXTENSION_DRIVERS[name];
   const { path, version } = ensureExtension(name);
@@ -96,10 +108,12 @@ async function launchExtension(name: keyof typeof EXTENSION_DRIVERS, testInfo: T
   };
   // Trace snapshots and screencast frames would show the pasted seed: nothing is recorded during the import
   await context.tracing.stopChunk().catch(() => {});
-  await driver.importSeed(context, extensionId, await loadSeedPhrase()).catch(async (error) => {
-    await closeBlank();
-    throw error;
-  });
+  await driver
+    .importSeed(context, extensionId, newSeed ? generateSeedPhrase() : await loadSeedPhrase())
+    .catch(async (error) => {
+      await closeBlank();
+      throw error;
+    });
   await context.tracing.startChunk().catch(() => {});
 
   // Extensions only open approval windows reliably after a restart that follows the import.

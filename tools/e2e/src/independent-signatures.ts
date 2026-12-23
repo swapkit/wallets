@@ -263,9 +263,15 @@ function verifyNear({ address, fields, message, signature }: Signed) {
   return publicKey.toString("hex") === address && verifyEd25519(digest, Buffer.from(signature, "base64"), publicKey);
 }
 
+// Solana signs the UTF-8 text as it is, and the address is the public key
+function verifySolana({ address, message, signature }: Signed) {
+  return verifyEd25519(Buffer.from(message), uint(decodeBase58(signature), 64), uint(decodeBase58(address), 32));
+}
+
 export const INDEPENDENT_CHECKS = {
   ADA: verifyCardano,
   NEAR: verifyNear,
+  SOL: verifySolana,
   SUI: verifySui,
   TON: verifyTon,
   ZEC: verifyZcash,
