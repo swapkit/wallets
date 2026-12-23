@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { formatUnits, parseEther, parseUnits } from "ethers";
 import { aleoAddressFromSeed, publicBalance, reportBroadcasts, usdcxBalance } from "./chains/aleo";
+import { dogeAddressFromSeed, dogeBalance } from "./chains/dogecoin";
 import { evmAddressFromSeed, evmProvider } from "./chains/evm";
 import { assertMaySpend } from "./spending";
 import { unshield } from "./ui/unshield";
@@ -23,6 +24,7 @@ const ASSETS = {
     decimals: 6,
   },
   "AVAX.AVAX": { balance: () => nativeBalance("AVAX"), buyable: false, decimals: 18 },
+  "DOGE.DOGE": { balance: async () => dogeBalance(await dogeAddressFromSeed()), buyable: false, decimals: 8 },
   "ETH.ETH": { balance: () => nativeBalance("ETH"), buyable: false, decimals: 18 },
 };
 

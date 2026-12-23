@@ -27,7 +27,7 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 | `E2E_VIDEO=1` | Keeps the video of the tests that pass too, slowing each step down and holding each signing result for two seconds |
 | `E2E_WIDGET_URL` | Test an already running widget instead of starting the playground |
 | `E2E_EXTENSIONS_DIR` | Folder with the extension packages, `~/.swapkit-e2e/extensions` by default |
-| `E2E_ETH_RPC`, `E2E_AVAX_RPC`, `E2E_ALEO_RPC` | Nodes used to check balances and transactions |
+| `E2E_ETH_RPC`, `E2E_AVAX_RPC`, `E2E_ALEO_RPC`, `E2E_DOGE_API` | Nodes used to check balances and transactions |
 
 ## How it is organised
 
@@ -66,7 +66,8 @@ They fail until this is released:
 - `select`: wallets PR 291 and sdk PR 587
 - `sign`: wallets PRs 320, 321 and 322, and sdk PRs 588, 589, 590, 593 and 594
 - `history`: wallets PR 325
-- `send` and `unshield`: sdk PR 554, plus the wallets branch `fix/aleo-unshield-fee-reserve` for `unshield`
+- `send/dogecoin`: sdk PR 595
+- `send/aleo` and `unshield`: sdk PR 554, plus the wallets branch `fix/aleo-unshield-fee-reserve` for `unshield`
 
 ## Notes per test
 
