@@ -201,10 +201,9 @@ describe("TON Connect message signing", () => {
 
     expect(wallet.signing.message).toBe(true);
     expect(signature).toMatchObject({ address: RAW_ADDRESS, domain: "app.example", timestamp: 1794279198 });
-    expect(
-      signature &&
-        (await verifyTonSignedData({ ...signature, address: NON_BOUNCEABLE, message: MESSAGE, publicKey: PUBLIC_KEY })),
-    ).toBe(true);
+    expect(signature && (await verifyTonSignedData({ ...signature, address: NON_BOUNCEABLE, message: MESSAGE }))).toBe(
+      true,
+    );
   });
 
   it("signs with a wallet that was never deployed, and only trusts the state init of its own address", async () => {

@@ -483,9 +483,7 @@ describe("OneKey TON message signing", () => {
     expect(wallet.signing.message).toBe(true);
     expect(requests[0]).toMatchObject({ method: "signData", payload: { from: ADDRESS, text: MESSAGE, type: "text" } });
     expect(signature).toMatchObject({ address: ADDRESS, domain: "localhost:5173", timestamp: 1794279198 });
-    expect(
-      await verifyTonSignedData({ ...signature, address: wallet.address, message: MESSAGE, publicKey: PUBLIC_KEY }),
-    ).toBe(true);
+    expect(await verifyTonSignedData({ ...signature, address: wallet.address, message: MESSAGE })).toBe(true);
   });
 
   test("refuses a signature from another key or over another text, and reports a rejection as one", async () => {
