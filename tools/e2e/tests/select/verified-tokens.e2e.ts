@@ -6,10 +6,11 @@ import type { Widget } from "../../src/ui/widget";
 test.use({ walletName: "new-keystore" });
 
 const USDC_ON_BASE = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913";
+const EURC_ON_ETHEREUM = "0x1aBaEA1f7C830bD89Acc67eC4af516284b1bC33c";
 const PEPE_ON_ETHEREUM = "0x6982508145454Ce325dDbE47a25d4ec3d2311933";
 
 // The list waits 3 seconds for the verified tokens; the rest is slack for a busy machine
-const WAIT_CAP = 8_000;
+const WAIT_CAP = 5_000;
 
 const openWidget = (widget: Widget) =>
   widget.open({ chains: ["ETH", "BASE"], inputAsset: "ETH.ETH", outputAsset: `ETH.PEPE-${PEPE_ON_ETHEREUM}` });
@@ -48,6 +49,18 @@ for (const { chain, first, query } of [
   });
 }
 
+test("a verified contract keeps its badge when it is listed with an old ticker", async ({ widget }) => {
+  const selector = new TokenSelector(widget);
+  await openWidget(widget);
+  await selector.open("Pay");
+  await selector.search("euroc");
+
+  const row = selector.row(EURC_ON_ETHEREUM).filter({ hasText: "EUROC" });
+  await expect(row.getByLabel("Verified token")).toBeVisible();
+  await row.getByRole("button", { name: / on Ethereum$/ }).click();
+  await expect(selector.selected("Pay")).toContainText("EUROC");
+});
+
 test("each tab only lists its category, and an empty search offers all tokens", async ({ widget }) => {
   const selector = new TokenSelector(widget);
   const [stablecoins, rwa] = await Promise.all([
@@ -75,6 +88,18 @@ test("each tab only lists its category, and an empty search offers all tokens", 
   await expect(selector.dialog.getByText("No stablecoins match “pepe”")).toBeVisible();
   await selector.dialog.getByRole("button", { name: "Search all tokens" }).click();
   await expect(selector.row(PEPE_ON_ETHEREUM)).toBeVisible();
+});
+
+test("a category whose list fails says so and offers all tokens", async ({ widget }) => {
+  const selector = new TokenSelector(widget);
+  await widget.page.route(/\/tokens\?.*category=rwa/, (route) => route.fulfill({ body: "{}", status: 500 }));
+  await openWidget(widget);
+  await selector.open("Pay");
+
+  await selector.tab("RWA").click();
+  await expect(selector.dialog.getByText("The list of real-world assets couldn’t be loaded")).toBeVisible();
+  await selector.dialog.getByRole("button", { name: "Search all tokens" }).click();
+  await expect(selector.rows.first()).toBeVisible();
 });
 
 // The hanging request is simulated; everything else is the live API
