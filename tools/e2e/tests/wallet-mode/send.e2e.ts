@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { Chain } from "@swapkit/helpers";
 import { getChainName } from "../../../../packages/ui/src/react/lib/chain-catalog";
+import { requireApi } from "../../src/api";
 import { BUNDLED_WIDGET } from "../../src/env";
 import { expect, test } from "../../src/fixtures";
 import { reportTransaction } from "../../src/links";
@@ -29,9 +30,9 @@ const WALLETS: { chains: SendChain[]; walletName: WalletName }[] = [
   { chains: [Chain.Tron], walletName: "tronlink" },
 ];
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   test.info().skip(!BUNDLED_WIDGET, "Run it with `bun run test:wallet-mode:send`, which bundles the widget first");
-  test.info().skip(!process.env.SWAPKIT_API_KEY, "Set SWAPKIT_API_KEY so the widget can fetch balances");
+  await requireApi();
 });
 // The wallet under test is always new: it gets a few cents from the test wallet and sends them back
 test.use({ newSeed: true, trace: "off", video: "off" });

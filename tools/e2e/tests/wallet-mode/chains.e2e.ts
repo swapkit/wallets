@@ -1,6 +1,7 @@
 import { Chain } from "@swapkit/helpers";
 import { CHAIN_CATALOG, getChainName } from "../../../../packages/ui/src/react/lib/chain-catalog";
 import { canSendOnChain } from "../../../../packages/ui/src/react/modes/wallet/lib/send-validation";
+import { requireApi } from "../../src/api";
 import { addressesFromSeed } from "../../src/chains/addresses";
 import { BUNDLED_WIDGET } from "../../src/env";
 import { expect, test } from "../../src/fixtures";
@@ -23,9 +24,9 @@ const WALLETS: WalletName[] = [
 ];
 const ALL_CHAINS = CHAIN_CATALOG.map(({ chain }) => chain);
 
-test.beforeEach(() => {
+test.beforeEach(async () => {
   test.info().skip(!BUNDLED_WIDGET, "Run it with `bun run test:wallet-mode`, which bundles the widget first");
-  test.info().skip(!process.env.SWAPKIT_API_KEY, "Set SWAPKIT_API_KEY so the widget can fetch balances");
+  await requireApi();
 });
 // A trace of dozens of chain screens weighs more than it helps: the matrix already names what failed
 test.use({ newSeed: true, trace: "off", video: "off" });

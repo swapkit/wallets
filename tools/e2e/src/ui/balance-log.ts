@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { widgetAuthHeaders } from "../api";
 import { API_URL } from "../env";
 
 type ApiBalance = { value: string };
@@ -37,7 +38,7 @@ export class BalanceLog {
 
   private async ask(chain: string, address: string) {
     const response = await this.page.request.get(`${API_URL}/balance`, {
-      headers: { "x-api-key": process.env.SWAPKIT_API_KEY ?? "" },
+      headers: await widgetAuthHeaders(),
       params: { address, chain },
     });
     const [gas] = response.ok() ? ((await response.json()) as ApiBalance[]) : [];

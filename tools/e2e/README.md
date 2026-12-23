@@ -10,7 +10,7 @@ cd tools/e2e
 bunx playwright install chromium
 bun run extensions:download   # first time only
 
-export E2E_SEED_PHRASE="..." SWAPKIT_API_KEY="..."
+export E2E_SEED_PHRASE="..." SWAPKIT_WIDGET_ID="..." SWAPKIT_WIDGET_KEY="..."
 bun run test                  # everything that spends nothing
 bun run test:all              # everything, spending real funds
 bun run test:wallet-mode      # every wallet on every chain, see "Wallet mode"
@@ -22,7 +22,7 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 | --- | --- |
 | `E2E_SEED_PHRASE` | Test wallet seed |
 | `E2E_KEYSTORE_JSON`, `E2E_KEYSTORE_PASSWORD` | Same wallet as an encrypted keystore |
-| `SWAPKIT_API_KEY` | API key the widget uses for balances, quotes and tracking. Only `history` and the tests that spend need it |
+| `SWAPKIT_WIDGET_ID`, `SWAPKIT_WIDGET_KEY` | Widget key from the SwapKit dashboard, used for balances, quotes and tracking. The dev API needs its own. Only `history` and the tests that spend need it |
 | `SWAPKIT_API_ENV=dev` | Uses the dev API |
 | `E2E_MAX_SPEND_USD` | Most a run may swap in total, 10 by default |
 | `E2E_WIDGET_URL` | Test an already running widget instead of starting the playground |
@@ -74,7 +74,7 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 - **`send` spends real funds**, network fees and a few cents. Each wallet is new: the keystore lends it a small amount and it sends most of it back, so the test wallet's seed never enters those extensions. What it does not send back stays in a wallet nobody keeps, and so does the whole loan if the send fails. TronLink needs TRX in the test wallet, which the suite does not buy.
 - **Phantom needs its own server.** Where that is blocked it cannot reach Ethereum and refuses Solana as unsafe, so both are left untested and nothing is lent.
 - **It bundles the widget first**, about 90 seconds. The dev server cannot be used: it drops Cardano, NEAR and TON from the keystore wallet. To skip the build, serve `playgrounds/vite-lite/node_modules/.e2e-widget` with `vite preview` on port 5180.
-- **It needs `SWAPKIT_API_KEY`** for the balances. Only `funded` needs the test wallet.
+- **It needs `SWAPKIT_WIDGET_ID` and `SWAPKIT_WIDGET_KEY`** for the balances. Only `funded` needs the test wallet.
 - **One wallet**: `bun run test:wallet-mode -g "metamask works"`.
 - **Only Bitget, OKX and the keystore get the test wallet.** The other extensions only ever see unused seeds.
 - **Run at most two at a time**: with more, wallets answer late and tests fail for it.
