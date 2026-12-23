@@ -128,7 +128,8 @@ test("a token can be picked while the verified list hangs, and late badges move 
   const shown = await keys();
   release();
   await expect(ethOnBase.getByLabel("Verified token")).toBeVisible();
-  expect(await keys(), "no row moves under the pointer").toEqual(shown);
+  const settled = Date.now() + 2_000;
+  while (Date.now() < settled) expect(await keys(), "no row moves under the pointer").toEqual(shown);
   await selector.close();
 
   await selector.open("Pay");
