@@ -106,7 +106,7 @@ export class Widget {
     await this.wallet.driver.approveConnection(this.wallet.context, this.wallet.extensionId);
 
     // Wallet mode has no receive field to wait for; the swap tests keep their original check
-    const connected = this.walletMode ? this.walletButton : this.panel.getByText(/Receiving at 0x/);
+    const connected = this.walletMode ? this.walletButton : this.panel.getByText(/Receiving at \w/);
     await expect(connected).toBeVisible({ timeout: 60_000 });
   }
 

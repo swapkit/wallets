@@ -1,20 +1,26 @@
 import { writeFileSync } from "node:fs";
-import { evmAddressFromSeed, evmProvider, waitForSuccessfulTransaction } from "../../src/chains/evm";
+import { evmAddressFromSeed, waitForSuccessfulTransaction } from "../../src/chains/evm";
 import { expect, test } from "../../src/fixtures";
+import { findOutputWithEstimate, hasEstimate } from "../../src/quotes";
 import type { TrackerAnswer } from "../../src/tracker";
 import { History, readTimeLeft } from "../../src/ui/history";
+
+const AMOUNT = "0.3";
+const CHAIN_NAMES: Record<string, string> = { "DOGE.DOGE": "Dogecoin", "ETH.ETH": "Ethereum", "LTC.LTC": "Litecoin" };
 
 type Entry = { at: number; estimate?: number | null; line?: string | null; status?: string };
 
 test.use({ funds: { "AVAX.AVAX": "0.32" } });
 
 test("the time left of an own swap appears, goes down and disappears", { tag: "@funds" }, async ({ widget }, info) => {
-  test.setTimeout(30 * 60_000);
+  test.setTimeout(35 * 60_000);
+  const outputAsset = await findOutputWithEstimate("AVAX.AVAX", AMOUNT, Object.keys(CHAIN_NAMES));
+  info.skip(!outputAsset, "No route from Avalanche gives a time estimate right now");
+  if (!outputAsset) return;
   const owner = await evmAddressFromSeed();
-  const ethBefore = await evmProvider("ETH").getBalance(owner);
   const history = new History(widget);
   const timeline: Entry[] = [];
-  let built: Promise<{ providers: string[] }> | undefined;
+  let built: Promise<{ destinationAddress: string; providers: string[] }> | undefined;
   widget.page.on("response", async (response) => {
     if (/\/swap$/.test(response.url())) built = response.json();
     if (!response.url().endsWith("/track")) return;
@@ -24,12 +30,20 @@ test("the time left of an own swap appears, goes down and disappears", { tag: "@
     Object.assign(entry, { estimate: transient?.estimatedTimeToComplete ?? null, status });
   });
 
-  await widget.open({ chains: ["AVAX", "ETH"], inputAsset: "AVAX.AVAX", outputAsset: "ETH.ETH" });
-  await widget.connect("Avalanche", "Ethereum");
-  const hash = await widget.swap("0.3", async () => {
+  await widget.open({ chains: ["AVAX", outputAsset.split(".")[0] ?? ""], inputAsset: "AVAX.AVAX", outputAsset });
+  await widget.connect("Avalanche", CHAIN_NAMES[outputAsset] ?? "");
+  const receiving = await widget.panel.getByText(/Receiving at \w/).textContent();
+  const [start = "", end = ""] =
+    receiving
+      ?.replace("Receiving at ", "")
+      .trim()
+      .split(/\.{3}|…/) ?? [];
+  const hash = await widget.swap(AMOUNT, async () => {
     const route = await built;
-    info.skip(route?.providers.join() !== "NEAR", `The best route is ${route?.providers}, not NEAR`);
-    expect(route).toMatchObject({ buyAsset: "ETH.ETH", destinationAddress: owner, sourceAddress: owner });
+    info.skip(!hasEstimate(route?.providers), `The best route is now ${route?.providers}, which gives no estimate`);
+    expect(route).toMatchObject({ buyAsset: outputAsset, sourceAddress: owner });
+    expect(end, "the widget shows where the funds go").not.toBe("");
+    expect(route?.destinationAddress.startsWith(start) && route.destinationAddress.endsWith(end)).toBe(true);
   });
   await history.open();
   const row = history.row(hash);
@@ -43,7 +57,7 @@ test("the time left of an own swap appears, goes down and disappears", { tag: "@
           timeline.push({ at: Date.now(), line, status });
           return status;
         },
-        { intervals: [1_000], timeout: 15 * 60_000 },
+        { intervals: [1_000], timeout: 25 * 60_000 },
       )
       .toBe("completed");
   } finally {
@@ -53,19 +67,14 @@ test("the time left of an own swap appears, goes down and disappears", { tag: "@
   }
   await expect(row).not.toContainText(/Time left|Checking for updates/);
 
-  await test.step("the funds arrive on Ethereum", async () => {
-    const receipt = await waitForSuccessfulTransaction("AVAX", hash);
-    expect(receipt.status).toBe(1);
-    expect(receipt.from).toBe(owner);
-    await expect
-      .poll(() => evmProvider("ETH").getBalance(owner), { intervals: [10_000], timeout: 5 * 60_000 })
-      .toBeGreaterThan(ethBefore);
-  });
+  const receipt = await waitForSuccessfulTransaction("AVAX", hash);
+  expect(receipt.status).toBe(1);
+  expect(receipt.from).toBe(owner);
 
-  const estimatedAt = timeline.find(({ estimate, status }) => status === "pending" && (estimate ?? 0) > 0)?.at;
-  info.skip(!estimatedAt, "The swap finished before the tracker gave an estimate");
-  const early = timeline.filter(({ at, line }) => line && at < (estimatedAt ?? 0));
-  expect(early, "nothing is shown before the first estimate").toEqual([]);
+  const estimates = timeline.filter(({ estimate, status }) => status === "pending" && typeof estimate === "number");
+  const early = timeline.filter(({ at, line }) => line && at < (estimates[0]?.at ?? Number.POSITIVE_INFINITY));
+  expect(early, "nothing is shown before the tracker answers with an estimate").toEqual([]);
+  info.skip(!estimates.some(({ estimate }) => (estimate ?? 0) > 0), "The swap finished before there was time left");
   const shown = timeline.flatMap(({ line }) => readTimeLeft(line ?? "")?.seconds ?? []);
   expect(shown.length, "the time left was visible").toBeGreaterThan(0);
   expect(

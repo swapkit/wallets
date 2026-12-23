@@ -69,7 +69,7 @@ They fail until this is released:
 ## Notes per test
 
 - **`history/live-swap`** borrows somebody else's swap from Ethereum that THORChain is still streaming, so it needs no wallet or funds. It is skipped when there is none.
-- **`history/own-swap`** sells 0.3 AVAX for ETH through NEAR and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
+- **`history/own-swap`** sells 0.3 AVAX through whichever route gives a time estimate right now, for ETH, LTC or DOGE, and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
 - **`sign/keystore`** creates a new wallet every time and talks to the real networks. That matters on TON and NEAR, where the chain only knows the key of a wallet once it has been used. Wallets already used there are not covered yet.
 - **`sign` with OneKey** fails at Connect where its backend (`*.onekeycn.com`) is unreachable: it shows "No account" and Approve stays disabled.
 - **`send/aleo-fees`** serves fixed balances instead of the API, so it can check a wallet with less than 1 ALEO.
