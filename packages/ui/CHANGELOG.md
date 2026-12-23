@@ -1,5 +1,15 @@
 # @swapkit/ui
 
+## 0.34.0
+
+### Minor Changes
+
+- [#325](https://github.com/swapkit/wallets/pull/325) [`81bad6f`](https://github.com/swapkit/wallets/commit/81bad6f58c0cc9433edd4e07455c71d8a3d0c7bd) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The transaction history now shows the estimated time left for swaps in progress, like the tracker does
+
+### Patch Changes
+
+- [#313](https://github.com/swapkit/wallets/pull/313) [`be03c03`](https://github.com/swapkit/wallets/commit/be03c03b16bbd846cb01c1b69bbb4f113639b308) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - A token coming from a widget link or a host prop only shows as selected once the API confirms it exists; until then that side stays empty. A malformed token no longer breaks the widget, and a failed lookup no longer hides a real token.
+
 ## 0.33.0
 
 ### Minor Changes
