@@ -34,20 +34,20 @@ export function TokenSelectRow({
   const contractAddress = getDisplayContractAddress(asset);
   const explorerUrl = contractAddress ? getSafeExplorerAddressUrl(asset.chain, contractAddress) : undefined;
   const title = name || asset.ticker;
+  const chainName = getChainName(asset.chain);
 
   return (
     <MediaRow
       amount={heldAmount > 0 ? formatTokenAmountExact(asset) : undefined}
       amountSub={heldAmount > 0 && priceUSD ? formatCurrency(priceUSD * heldAmount) : undefined}
       chevron={false}
-      label={`${title} on ${getChainName(asset.chain)}`}
+      label={`${title} on ${chainName}`}
       media={<AssetIcon asset={identifier} className="sk-ui-size-9 sk-ui-shrink-0" logoURI={logoURI} />}
       onClick={() => onSelect(identifier)}
-      sub={asset.isGasAsset ? `${asset.ticker} · Native` : asset.ticker}
+      sub={`${asset.ticker} · ${chainName}${asset.isGasAsset ? " · Native" : ""}${contractAddress ? " ·" : ""}`}
       subAction={
         contractAddress ? (
           <span className="sk-ui-inline-flex sk-ui-items-center sk-ui-gap-1.5">
-            <span aria-hidden="true">·</span>
             <CopyAddressButton address={contractAddress} variant="inline" />
             {explorerUrl ? (
               <a
