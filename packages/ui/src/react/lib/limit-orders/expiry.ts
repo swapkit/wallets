@@ -16,7 +16,7 @@ export const LIMIT_EXPIRY_PRESETS = [HOUR, DAY, 7 * DAY, 30 * DAY] as const;
 
 export const DEFAULT_LIMIT_EXPIRY: LimitExpiry = { kind: "preset", seconds: 7 * DAY };
 
-function plural(value: number, unit: string) {
+export function plural(value: number, unit: string) {
   return `${value} ${unit}${value === 1 ? "" : "s"}`;
 }
 
