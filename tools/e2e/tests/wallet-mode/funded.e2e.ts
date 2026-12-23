@@ -1,4 +1,4 @@
-import { type Chain, EVMChains } from "@swapkit/helpers";
+import { Chain, EVMChains } from "@swapkit/helpers";
 import { CHAIN_CATALOG, getChainName } from "../../../../packages/ui/src/react/lib/chain-catalog";
 import { canSendOnChain } from "../../../../packages/ui/src/react/modes/wallet/lib/send-validation";
 import { requireApi } from "../../src/api";
@@ -66,7 +66,8 @@ async function checkFundedChain({ balances, chain, matrix, mode }: FundedCheck) 
     await send.fill({ amount: (gas / 10).toFixed(6), recipient: address });
     await expect(await send.settledButton()).toHaveText("Review");
     const fee = (await send.reviewedFee()) ?? "";
-    expect(fee).toMatch(/\d/);
+    // Tron is free while the daily bandwidth lasts
+    expect(fee).toMatch(chain === Chain.Tron ? /\d|Free/ : /\d/);
     if (isEvm(chain)) {
       // Networks differ by far more than this, so a fee read from another one stands out
       const ratio = Number(fee.split(" ")[0]) / (await transferFee(chain));
