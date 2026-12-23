@@ -67,19 +67,24 @@ export class Widget {
     return this.page.getByRole("dialog");
   }
 
-  // Wallet mode only needs the wallet itself: no credentials, no quotes
-  async openWalletMode(chains: string[]) {
+  // Wallet mode only needs the wallet itself: no quotes, and credentials only for balances
+  async openWalletMode(chains: string[], { addressPath = false } = {}) {
     // TON Connect wallets refuse to connect without a dApp manifest; the test serves one
     const manifestUrl = `${WIDGET_URL}/tonconnect-manifest.json`;
     await this.wallet.context.route(manifestUrl, (route) =>
       route.fulfill({ json: { iconUrl: `${WIDGET_URL}/swapkit-emblem.svg`, name: "SwapKit e2e", url: WIDGET_URL } }),
     );
     const formValues = {
+      allowDerivationSelection: addressPath,
+      devApiUrl: API_URL,
       developMode: true,
       enabledChains: chains,
       enabledWalletOptions: [this.wallet.driver.walletOption],
       integrations: { tonConnect: { manifestUrl } },
       modes: ["swap", "wallet"],
+      useApiKeyAuth: false,
+      widgetId: WIDGET_ID,
+      widgetKey: WIDGET_KEY,
     };
     this.walletMode = true;
     await this.page.addInitScript((values) => {

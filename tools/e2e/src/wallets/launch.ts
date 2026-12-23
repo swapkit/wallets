@@ -3,19 +3,33 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type BrowserContext, chromium, type Page, type TestInfo } from "@playwright/test";
 import { type ExtensionName, ensureExtension, packagePath } from "../extensions";
-import { createUnusedKeystore, hasTestWallet, loadKeystore, loadSeedPhrase, NO_WALLET } from "../seed";
+import { generateSeedPhrase, hasTestWallet, loadKeystore, loadSeedPhrase, NO_WALLET, wrapInKeystore } from "../seed";
 import { bitget } from "./bitget";
+import { keplr } from "./keplr";
 import { createKeystoreDriver } from "./keystore";
+import { metamask } from "./metamask";
 import { okx } from "./okx";
 import { onekey } from "./onekey";
+import { phantom } from "./phantom";
+import { tronlink } from "./tronlink";
+import { trust } from "./trust";
 import type { WalletDriver } from "./types";
 
-const EXTENSION_DRIVERS = { bitget, okx, onekey } satisfies Partial<Record<ExtensionName, WalletDriver>>;
-// "keystore" is the test wallet; "new-keystore" is a wallet nobody has used, created for the test
-const KEYSTORES = { keystore: loadKeystore, "new-keystore": createUnusedKeystore };
+const EXTENSION_DRIVERS = { bitget, keplr, metamask, okx, onekey, phantom, tronlink, trust } satisfies Partial<
+  Record<ExtensionName, WalletDriver>
+>;
 
-export type WalletName = keyof typeof EXTENSION_DRIVERS | keyof typeof KEYSTORES;
-export type ConnectedWallet = { context: BrowserContext; driver: WalletDriver; extensionId: string };
+type ExtensionWalletName = keyof typeof EXTENSION_DRIVERS;
+// "keystore" is the test wallet; "new-keystore" is a wallet nobody has used, created for the test
+export type WalletName = ExtensionWalletName | "keystore" | "new-keystore";
+export type ConnectedWallet = {
+  context: BrowserContext;
+  driver: WalletDriver;
+  extensionId: string;
+  // A function, so printing the wallet never shows it
+  seedPhrase: () => string;
+};
+type LaunchOptions = { newSeed: boolean; testInfo: TestInfo; video: boolean };
 type LaunchedWallet = { close: () => Promise<void>; wallet: ConnectedWallet };
 
 const viewport = { height: 900, width: 1280 };
@@ -33,18 +47,26 @@ async function attachVideos(testInfo: TestInfo, videos: (string | undefined)[]) 
 }
 
 // A browser with the wallet ready to be connected to the widget
-export function launchWallet(name: WalletName, testInfo: TestInfo) {
-  testInfo.skip(name !== "new-keystore" && !hasTestWallet(), NO_WALLET);
-  return name in KEYSTORES
-    ? launchKeystore(name as keyof typeof KEYSTORES, testInfo)
-    : launchExtension(name as keyof typeof EXTENSION_DRIVERS, testInfo);
+export async function launchWallet(name: WalletName, { newSeed, testInfo, video }: LaunchOptions) {
+  const isNew = newSeed || name === "new-keystore";
+  testInfo.skip(!isNew && !hasTestWallet(), NO_WALLET);
+  const seedPhrase = isNew ? generateSeedPhrase() : await loadSeedPhrase();
+
+  if (name in EXTENSION_DRIVERS)
+    return launchExtension(name as ExtensionWalletName, seedPhrase, { newSeed, testInfo, video });
+  const driver = createKeystoreDriver(isNew ? () => wrapInKeystore(seedPhrase) : loadKeystore);
+  return launchKeystore(driver, seedPhrase, { newSeed, testInfo, video });
 }
 
 // The keystore wallet is part of the widget, so a plain browser is enough
-async function launchKeystore(name: keyof typeof KEYSTORES, testInfo: TestInfo): Promise<LaunchedWallet> {
+async function launchKeystore(
+  driver: WalletDriver,
+  seedPhrase: string,
+  { testInfo, video }: LaunchOptions,
+): Promise<LaunchedWallet> {
   const browser = await chromium.launch(browserOptions());
   const context = await browser.newContext({
-    recordVideo: { dir: testInfo.outputPath("video"), size: viewport },
+    recordVideo: video ? { dir: testInfo.outputPath("video"), size: viewport } : undefined,
     viewport,
   });
 
@@ -55,7 +77,7 @@ async function launchKeystore(name: keyof typeof KEYSTORES, testInfo: TestInfo):
       await browser.close();
       await attachVideos(testInfo, await Promise.all(videos.map((video) => video?.path())));
     },
-    wallet: { context, driver: createKeystoreDriver(KEYSTORES[name]), extensionId: "" },
+    wallet: { context, driver, extensionId: "", seedPhrase: () => seedPhrase },
   };
 }
 
@@ -64,7 +86,11 @@ async function getExtensionId(context: BrowserContext) {
   return new URL(worker.url()).host;
 }
 
-async function launchExtension(name: keyof typeof EXTENSION_DRIVERS, testInfo: TestInfo): Promise<LaunchedWallet> {
+async function launchExtension(
+  name: ExtensionWalletName,
+  seedPhrase: string,
+  { testInfo, video }: LaunchOptions,
+): Promise<LaunchedWallet> {
   testInfo.skip(!existsSync(packagePath(name)), `Run \`bun run extensions:download ${name}\` first`);
   const driver = EXTENSION_DRIVERS[name];
   const { path, version } = ensureExtension(name);
@@ -94,7 +120,7 @@ async function launchExtension(name: keyof typeof EXTENSION_DRIVERS, testInfo: T
   };
   // Trace snapshots and screencast frames would show the pasted seed: nothing is recorded during the import
   await context.tracing.stopChunk().catch(() => {});
-  await driver.importSeed(context, extensionId, await loadSeedPhrase()).catch(async (error) => {
+  await driver.importSeed(context, extensionId, seedPhrase).catch(async (error) => {
     await closeBlank();
     throw error;
   });
@@ -103,7 +129,7 @@ async function launchExtension(name: keyof typeof EXTENSION_DRIVERS, testInfo: T
   // Extensions only open approval windows reliably after a restart that follows the import.
   // Recording starts here so the seed phrase typed during the import never ends up in a video.
   await closeBlank();
-  context = await launch(true);
+  context = await launch(video);
   const opened: { at: number; page: Page }[] = [];
   context.on("page", (page) => opened.push({ at: Date.now(), page }));
   await getExtensionId(context);
@@ -112,7 +138,7 @@ async function launchExtension(name: keyof typeof EXTENSION_DRIVERS, testInfo: T
   return {
     async close() {
       await context.close();
-      rmSync(profile, { force: true, recursive: true });
+      for (const folder of [path, profile]) rmSync(folder, { force: true, recursive: true });
 
       // Each tab and wallet window is its own video; the timeline lets them be lined up afterwards
       const timeline = await Promise.all(
@@ -125,6 +151,6 @@ async function launchExtension(name: keyof typeof EXTENSION_DRIVERS, testInfo: T
         timeline.map(({ video }) => video),
       );
     },
-    wallet: { context, driver, extensionId },
+    wallet: { context, driver, extensionId, seedPhrase: () => seedPhrase },
   };
 }

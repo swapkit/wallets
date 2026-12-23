@@ -56,11 +56,9 @@ export async function loadKeystore() {
 }
 
 // A wallet nobody has used before, so every chain answers as it does for a new user
-export function createUnusedKeystore() {
-  return wrapInKeystore(generatePhrase());
-}
+export const generateSeedPhrase = () => generatePhrase(12);
 
-async function wrapInKeystore(phrase: string) {
+export async function wrapInKeystore(phrase: string) {
   const password = crypto.randomUUID();
   return { json: JSON.stringify(await encryptToKeyStore(phrase, password)), password };
 }

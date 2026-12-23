@@ -8,9 +8,17 @@ import { type ConnectedWallet, launchWallet, type WalletName } from "./wallets/l
 type Options = {
   // What the test wallet must hold before the test starts, e.g. { "ALEO.ALEO": "2" }
   funds: Partial<Record<Asset, string>>;
+  // Use a wallet nobody has used instead of the test wallet
+  newSeed: boolean;
   walletName: WalletName;
 };
-type Fixtures = { funded: undefined; wallet: ConnectedWallet; widget: Widget };
+type Fixtures = {
+  funded: undefined;
+  // A second widget, on the keystore with the test wallet, to fund the wallet under test
+  funder: Widget;
+  wallet: ConnectedWallet;
+  widget: Widget;
+};
 
 export const test = base.extend<Options & Fixtures>({
   // Buying what is missing can take as long as a swap plus an unshield, so it has its own time limit
@@ -19,7 +27,7 @@ export const test = base.extend<Options & Fixtures>({
       testInfo.skip(Object.keys(funds).length > 0 && !hasTestWallet(), NO_WALLET);
       for (const [asset, amount] of Object.entries(funds) as [Asset, string][]) {
         await ensureFunds(asset, amount, async (buy) => {
-          const { close, wallet } = await launchWallet("keystore", testInfo);
+          const { close, wallet } = await launchWallet("keystore", { newSeed: false, testInfo, video: true });
           try {
             await withWidget(wallet, testInfo, `funding-${asset.split("-")[0]}`, buy);
           } finally {
@@ -31,10 +39,20 @@ export const test = base.extend<Options & Fixtures>({
     },
     { timeout: 60 * 60_000 },
   ],
+  funder: async ({ video }, use, testInfo) => {
+    const { close, wallet } = await launchWallet("keystore", { newSeed: false, testInfo, video: video !== "off" });
+    try {
+      await withWidget(wallet, testInfo, "funder", use);
+    } finally {
+      await close();
+    }
+  },
   funds: [{}, { option: true }],
 
-  wallet: async ({ funded: _, walletName }, use, testInfo) => {
-    const { close, wallet } = await launchWallet(walletName, testInfo);
+  newSeed: [false, { option: true }],
+
+  wallet: async ({ funded: _, newSeed, video, walletName }, use, testInfo) => {
+    const { close, wallet } = await launchWallet(walletName, { newSeed, testInfo, video: video !== "off" });
     await use(wallet);
     await close();
   },
