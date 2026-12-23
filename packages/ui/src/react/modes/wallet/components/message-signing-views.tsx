@@ -70,7 +70,7 @@ type Signed = {
 
 function SignatureResult({ signed }: { signed: Signed }) {
   const scheme = signed.scheme ? getSchemeLabel(signed.scheme) : undefined;
-  const fields = getSignatureFields(signed.chain);
+  const fields = getSignatureFields(signed.chain).filter(({ key }) => signed.fields?.[key]);
   const proof = JSON.stringify({
     address: signed.address,
     message: signed.message,
@@ -85,7 +85,7 @@ function SignatureResult({ signed }: { signed: Signed }) {
         <span className="sk-ui-break-all sk-ui-font-mono sk-ui-text-foreground sk-ui-text-xs">{signed.signature}</span>
         {fields.map(({ key, label }) => (
           <span className="sk-ui-break-all sk-ui-font-mono sk-ui-text-muted-foreground sk-ui-text-xs" key={key}>
-            {`${label}: ${signed.fields?.[key] ?? ""}`}
+            {`${label}: ${signed.fields?.[key]}`}
           </span>
         ))}
         <div className="sk-ui-flex sk-ui-flex-wrap sk-ui-gap-2">
@@ -179,7 +179,8 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
     try {
       const trimmedFields = Object.fromEntries(signatureFields.map(({ key }) => [key, fields[key]?.trim() ?? ""]));
       const params = { address: address.trim(), chain, fields: trimmedFields, message, signature: signature.trim() };
-      setVerdict(await verifySignedMessage(params));
+      const { scheme, valid } = await verifySignedMessage(params);
+      setVerdict(valid === undefined ? "error" : { scheme, valid });
     } catch (verifyError) {
       setVerdict("error");
       captureWidgetError(verifyError, { category: "wallet", tags: { chain, stage: "verify_message" } });
@@ -189,7 +190,7 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
   };
 
   const signatureFields = getSignatureFields(chain);
-  const hasFields = signatureFields.every(({ key }) => fields[key]?.trim());
+  const hasFields = signatureFields.every(({ key, optional }) => optional || fields[key]?.trim());
   const schemeSuffix = verdict && verdict !== "error" && verdict.scheme ? ` (${getSchemeLabel(verdict.scheme)})` : "";
 
   return (

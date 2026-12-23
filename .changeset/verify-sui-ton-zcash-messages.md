@@ -2,4 +2,4 @@
 "@swapkit/ui": minor
 ---
 
-Sign and verify messages from Zcash, Sui, TON, Cardano and NEAR addresses in the wallet's More menu. Verifying works for any wallet; signing on TON, Cardano and NEAR is offered on the keystore only for now. TON, Cardano and NEAR signatures need extra fields the wallet returns with them (domain and timestamp, public key, or public key, nonce and recipient), shown after signing and asked for when verifying.
+Sign and verify messages from Zcash, Sui, TON, Cardano and NEAR addresses in the wallet's More menu. Verifying works for any wallet; signing on TON, Cardano and NEAR is offered on the keystore only for now. TON, Cardano and NEAR signatures need extra fields the wallet returns with them (domain and timestamp, plus the wallet state init on a TON wallet that was never used; public key; or public key, nonce and recipient), shown after signing and asked for when verifying.
