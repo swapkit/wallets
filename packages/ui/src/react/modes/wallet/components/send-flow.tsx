@@ -8,6 +8,7 @@ import { showModal } from "../../../hooks/use-modal";
 import { useTokenPrices } from "../../../hooks/use-token-prices";
 import { getBalanceUsd } from "../../../lib/balance";
 import { getChainName } from "../../../lib/chain-catalog";
+import { assertSenderUnchanged } from "../../../lib/sender-change";
 import { useSwapKit } from "../../../swapkit-context";
 import type { BalanceDetails } from "../../../types";
 import { useAddressValidation, useFeeEstimates } from "../hooks/use-send-estimates";
@@ -185,6 +186,7 @@ export function SendFlow({
     setSendError(null);
     addSendBreadcrumb("sign", telemetry);
     try {
+      assertSenderUnchanged(swapKit, chain, sender);
       const hash = await swapKit.transfer(params);
       setTxHash(String(hash));
       setStep("sent");

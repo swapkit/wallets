@@ -29,10 +29,12 @@ describe("getNearNameFailure", () => {
       message: "alice.near is already taken. Try another name.",
     });
 
-    const walletKey = new SwapKitError({ errorKey: "plugin_near_invalid_public_key", info: { source: "wallet" } });
-    const failure = getNearNameFailure(walletKey, ACCOUNT);
-    expect(failure.kind).toBe("form");
-    expect(failure.kind === "form" && failure.message).toContain("Try another NEAR wallet");
+    for (const errorKey of ["plugin_near_invalid_public_key", "wallet_walletconnect_method_not_supported"] as const) {
+      expect(getNearNameFailure(new SwapKitError(errorKey), ACCOUNT)).toEqual({
+        kind: "form",
+        message: expect.stringContaining("Try another NEAR wallet"),
+      });
+    }
   });
 
   test("tells a refunded registration apart from an unconfirmed one and keeps the hash", () => {
@@ -54,12 +56,11 @@ describe("getNearNameFailure", () => {
     });
   });
 
-  test("treats a wallet rejection as cancelled and anything else as a failure with its message", () => {
+  test("treats a wallet rejection as cancelled and never says that an unknown error registered nothing", () => {
     expect(getNearNameFailure(new Error("User rejected the request"), ACCOUNT)).toEqual({ kind: "cancelled" });
-    expect(getNearNameFailure(new Error("RPC down"), ACCOUNT)).toEqual({
+    expect(getNearNameFailure(new Error("Transaction timed out"), ACCOUNT)).toMatchObject({
       kind: "failed",
-      text: "RPC down",
-      title: "Name not registered",
+      title: "We couldn’t confirm the name",
     });
   });
 });

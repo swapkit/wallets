@@ -1,6 +1,7 @@
 import { type Chain, getChainConfig, SwapKitNumber, type WalletOption } from "@swapkit/helpers";
 import { getErrorKey } from "../../../lib/api-errors";
 import { getErrorMessage } from "../../../lib/error-message";
+import { SenderChangedError } from "../../../lib/sender-change";
 import { isUserRejection } from "../../../lib/user-rejection";
 import { addSentryBreadcrumb, captureWidgetError } from "../../../sentry";
 
@@ -48,6 +49,7 @@ function getTrustlineFullText(error: unknown) {
 const notSent = (text: string) => ({ header: "Not sent", text, title: "Payment not sent" });
 
 export function getSendFailure(error: unknown) {
+  if (error instanceof SenderChangedError) return notSent(error.message);
   const errorKey = getErrorKey(error);
   if (errorKey?.includes("insufficient") || /insufficient/i.test(getErrorMessage(error))) {
     return notSent("There isn’t enough balance to cover the amount and the network fee.");

@@ -36,6 +36,7 @@ import { getErrorMessage } from "../../lib/error-message";
 import { isLedgerTronDataNotAllowedError, LEDGER_TRON_ALLOW_DATA_MESSAGE } from "../../lib/ledger-tron-errors";
 import { getMaxAmountOption } from "../../lib/max-amount";
 import { getGasAsset, getGasShortfall, isInsufficientNetworkFeeError } from "../../lib/network-fee";
+import { assertSenderUnchanged } from "../../lib/sender-change";
 import { getSubmitState } from "../../lib/submit-state";
 import { addSentryBreadcrumb, captureWidgetError, isErrorCaptured, setSentryContext } from "../../sentry";
 import { useTransactionHistoryStore } from "../../stores/transaction-history-store";
@@ -347,6 +348,7 @@ export function SwapPanel({
         routeId: route.routeId,
       });
 
+      assertSenderUnchanged(swapKit, sourceAsset.chain, getRouteParams.sourceAddress);
       const txHash = await swapKit.swap({ route: swapRoute });
 
       const chainId = ChainToChainId[sourceAsset.chain];

@@ -48,10 +48,9 @@ export type NearNameFailure =
   | { kind: "failed"; title: string; text: string; txHash?: string };
 
 function getErrorInfo(error: unknown) {
-  const info = (error as { info?: { reason?: unknown; source?: unknown; txHash?: unknown } } | null)?.info;
+  const info = (error as { info?: { reason?: unknown; txHash?: unknown } } | null)?.info;
   return {
     reason: typeof info?.reason === "string" ? info.reason : undefined,
-    source: typeof info?.source === "string" ? info.source : undefined,
     txHash: typeof info?.txHash === "string" && info.txHash ? info.txHash : undefined,
   };
 }
@@ -60,7 +59,7 @@ export function getNearNameFailure(error: unknown, accountId: string): NearNameF
   if (isUserRejection(error)) return { kind: "cancelled" };
 
   const errorKey = getErrorKey(error);
-  const { reason, source, txHash } = getErrorInfo(error);
+  const { reason, txHash } = getErrorInfo(error);
 
   switch (errorKey) {
     case "plugin_near_name_unavailable":
@@ -68,39 +67,37 @@ export function getNearNameFailure(error: unknown, accountId: string): NearNameF
     case "plugin_near_invalid_name":
       return { kind: "form", message: NAME_RULES };
     case "plugin_near_invalid_public_key":
+    case "wallet_near_method_not_supported":
+    case "wallet_walletconnect_method_not_supported":
       return {
         kind: "form",
         message:
-          source === "wallet"
-            ? "Your wallet doesn’t share the public key the new account needs, so it can’t register a name. Try another NEAR wallet."
-            : "The public key for the new account isn’t valid.",
+          "Your wallet doesn’t share the public key the new account needs, so it can’t register a name. Try another NEAR wallet.",
       };
-    case "plugin_near_invalid_deposit_asset":
-    case "plugin_near_deposit_below_minimum":
-      return { kind: "form", message: "The initial balance for the new account isn’t valid." };
     case "plugin_near_no_connection":
       return { kind: "form", message: "Connect a NEAR wallet to register a name." };
     case "plugin_near_registration_failed":
-      return reason === "not_created"
-        ? {
-            kind: "failed",
-            text: `${accountId} wasn’t created and the NEAR was returned to your wallet. Someone may have registered it first.`,
-            title: "Name not created",
-            txHash,
-          }
-        : {
-            kind: "failed",
-            text: "It may have been created. Check your wallet activity or the explorer before you try again.",
-            title: "We couldn’t confirm the name",
-            txHash,
-          };
+      if (reason === "not_created") {
+        return {
+          kind: "failed",
+          text: `${accountId} wasn’t created and the NEAR was returned to your wallet. Someone may have registered it first.`,
+          title: "Name not created",
+          txHash,
+        };
+      }
   }
 
   if (errorKey?.includes("insufficient") || INSUFFICIENT_PATTERN.test(getErrorMessage(error))) {
     return { kind: "form", message: getNearNameInsufficientMessage() };
   }
 
-  return { kind: "failed", text: getErrorMessage(error), title: "Name not registered" };
+  // Any other error can come after the broadcast, so it never says that nothing was registered.
+  return {
+    kind: "failed",
+    text: "It may have been created. Check your wallet activity or the explorer before you try again.",
+    title: "We couldn’t confirm the name",
+    txHash,
+  };
 }
 
 export function getNearAccountSwitchError(error: unknown, accountId?: string) {

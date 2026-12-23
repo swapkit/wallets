@@ -78,6 +78,7 @@ describe("SendFlow", () => {
     useSwapKitStore.setState({
       swapKit: {
         estimateTransactionFee: async () => AssetValue.from({ chain: Chain.Ethereum, value: "0.001" }),
+        getAddress: () => SENDER,
         transfer: async () => "0xhash",
         validateAddress: () => true,
       } as never,
@@ -123,6 +124,7 @@ describe("SendFlow", () => {
     useSwapKitStore.setState({
       swapKit: {
         estimateTransactionFee: async () => AssetValue.from({ chain: Chain.Ethereum, value: "0.001" }),
+        getAddress: () => SENDER,
         transfer: (params: unknown) => {
           transfers.push(params);
           return Promise.resolve("0xhash");
@@ -169,6 +171,7 @@ describe("SendFlow", () => {
     useSwapKitStore.setState({
       swapKit: {
         estimateTransactionFee: async () => AssetValue.from({ chain: Chain.Ethereum, value: "0.001" }),
+        getAddress: () => SENDER,
         transfer: () => Promise.reject(new Error("rpc down")),
         validateAddress: () => true,
       } as never,
@@ -201,6 +204,7 @@ describe("SendFlow", () => {
     useSwapKitStore.setState({
       swapKit: {
         estimateTransactionFee: async () => AssetValue.from({ chain: Chain.Ethereum, value: "0.001" }),
+        getAddress: () => SENDER,
         transfer: () => Promise.reject(new Error("rpc down")),
         validateAddress: () => true,
       } as never,
@@ -235,6 +239,7 @@ describe("SendFlow", () => {
     useSwapKitStore.setState({
       swapKit: {
         estimateTransactionFee: async () => AssetValue.from({ chain: Chain.Ethereum, value: "0.001" }),
+        getAddress: () => SENDER,
         transfer: (params: GenericTransferParams) => {
           transfers.push(params);
           return Promise.resolve("0xhash");
