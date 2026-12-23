@@ -60,12 +60,12 @@ function usePickerAssets({
   sellAsset?: string;
 }) {
   const { swapToAssets, isFetchingSwapTo } = useSwapTo(isOutputSelect && !assetFilter ? sellAsset : undefined);
+  const isLoadingSwapTo = assetFilter ? assetFilter.assets === null : isOutputSelect && isFetchingSwapTo;
   const filtered = useFilteredSortedAssets(
     assetFilter
-      ? { filterBySwapTo: true, isStrict: true, swapToAssets: assetFilter.assets ?? undefined }
-      : { filterBySwapTo: isOutputSelect, swapToAssets },
+      ? { filterBySwapTo: true, isLoadingSwapTo, isStrict: true, swapToAssets: assetFilter.assets ?? undefined }
+      : { filterBySwapTo: isOutputSelect, isLoadingSwapTo, swapToAssets },
   );
-  const isLoadingSwapTo = assetFilter ? assetFilter.assets === null : isOutputSelect && isFetchingSwapTo;
   return { ...filtered, isLoading: isLoadingSwapTo || filtered.isLoadingTokenData, isLoadingSwapTo };
 }
 

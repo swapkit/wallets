@@ -8,6 +8,7 @@ import { assetsByChain, assetsByNormalizedIdentifier, assetsMap, useSwapKit } fr
 import type { UseFilteredSortedAssetsFilters } from "../types";
 import { useDebouncedEffect } from "./use-debounced-effect";
 import { useFirstLoad } from "./use-first-load";
+import { useStableOrder } from "./use-stable-order";
 import { useTokenCategories } from "./use-token-categories";
 import { type TokenSearchAsset, useTokenSearch } from "./use-token-search";
 import { useVerifiedTokens } from "./use-verified-tokens";
@@ -193,6 +194,7 @@ const NO_SWAP_TO_ASSETS: { identifier: string }[] = [];
 
 export function useFilteredSortedAssets(options?: {
   filterBySwapTo?: boolean;
+  isLoadingSwapTo?: boolean;
   isStrict?: boolean;
   swapToAssets?: { identifier: string }[];
 }) {
@@ -320,6 +322,12 @@ export function useFilteredSortedAssets(options?: {
     isChainAllowed,
   ]);
 
+  const assets = useStableOrder({
+    assets: filteredAssets,
+    isShown: !(isLoadingTokenData || options?.isLoadingSwapTo),
+    view: [category, debouncedSearchQuery, ...selectedNetworks].join("|"),
+  });
+
   const tokenLogoUrls = useMemo(() => {
     const logoUrls = new Map<string, string>();
     for (const { asset, logoURI } of [...categoryApiAssets, ...tokenSearchAssets]) {
@@ -330,7 +338,7 @@ export function useFilteredSortedAssets(options?: {
 
   return useMemo(
     () => ({
-      assets: filteredAssets,
+      assets,
       filters,
       hasCategoryError,
       isLoadingTokenData,
@@ -342,8 +350,8 @@ export function useFilteredSortedAssets(options?: {
       verifiedTokens,
     }),
     [
+      assets,
       filters,
-      filteredAssets,
       hasCategoryError,
       isLoadingTokenData,
       isSearchingTokens,
