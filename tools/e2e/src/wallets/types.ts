@@ -1,4 +1,4 @@
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, Locator } from "@playwright/test";
 
 export type WalletDriver = {
   // Label the widget shows in its "Connect wallet" dialog
@@ -10,6 +10,8 @@ export type WalletDriver = {
   approveConnection(context: BrowserContext, extensionId: string): Promise<void>;
   approveTransaction(context: BrowserContext, extensionId: string): Promise<void>;
   approveSignature(context: BrowserContext, extensionId: string, message: string): Promise<void>;
+  // Fills a "Keystore password" field; only the keystore wallet has one
+  enterPassword?(input: Locator): Promise<void>;
 };
 
 export const EXTENSION_PASSWORD = "SwapKit-e2e-2026!";

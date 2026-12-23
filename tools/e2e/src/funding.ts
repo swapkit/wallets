@@ -6,6 +6,7 @@ import { formatUnits, parseEther, parseUnits } from "ethers";
 import { aleoAddressFromSeed, publicBalance, reportBroadcasts, usdcxBalance } from "./chains/aleo";
 import { dogeAddressFromSeed, dogeBalance } from "./chains/dogecoin";
 import { evmAddressFromSeed, evmProvider } from "./chains/evm";
+import { nearAddressFromSeed, nearBalance } from "./chains/near";
 import { assertMaySpend } from "./spending";
 import { unshield } from "./ui/unshield";
 import type { Widget } from "./ui/widget";
@@ -15,17 +16,18 @@ const SESSION_KEYS = /^(swapkit-transaction-history$|sk-aleo-)/;
 
 const nativeBalance = async (chain: string) => evmProvider(chain).getBalance(await evmAddressFromSeed());
 
-// Read from the network. The widget can buy the Aleo assets with AVAX; the rest must already be in the wallet
+// Read from the network. The widget can buy the assets with a `buyOn` chain with AVAX; the rest must already be there
 const ASSETS = {
-  "ALEO.ALEO": { balance: async () => publicBalance(await aleoAddressFromSeed()), buyable: true, decimals: 6 },
+  "ALEO.ALEO": { balance: async () => publicBalance(await aleoAddressFromSeed()), buyOn: "Aleo", decimals: 6 },
   "ALEO.USDCX-usdcx_stablecoin.aleo": {
     balance: async () => usdcxBalance(await aleoAddressFromSeed()),
-    buyable: true,
+    buyOn: "Aleo",
     decimals: 6,
   },
-  "AVAX.AVAX": { balance: () => nativeBalance("AVAX"), buyable: false, decimals: 18 },
-  "DOGE.DOGE": { balance: async () => dogeBalance(await dogeAddressFromSeed()), buyable: false, decimals: 8 },
-  "ETH.ETH": { balance: () => nativeBalance("ETH"), buyable: false, decimals: 18 },
+  "AVAX.AVAX": { balance: () => nativeBalance("AVAX"), buyOn: "", decimals: 18 },
+  "DOGE.DOGE": { balance: async () => dogeBalance(await dogeAddressFromSeed()), buyOn: "", decimals: 8 },
+  "ETH.ETH": { balance: () => nativeBalance("ETH"), buyOn: "", decimals: 18 },
+  "NEAR.NEAR": { balance: async () => nearBalance(await nearAddressFromSeed()), buyOn: "NEAR", decimals: 24 },
 };
 
 export type Asset = keyof typeof ASSETS;
@@ -67,14 +69,14 @@ export async function ensureFunds(
   withWidget: (buy: (widget: Widget) => Promise<void>) => Promise<void>,
 ) {
   assertMaySpend();
-  const { balance, buyable, decimals } = ASSETS[asset];
+  const { balance, buyOn, decimals } = ASSETS[asset];
   const needed = parseUnits(amount, decimals);
   const held = await balance();
   if (held >= needed) return;
 
   test
     .info()
-    .skip(!buyable, `The test wallet holds ${formatUnits(held, decimals)} ${asset} and this test needs ${amount}`);
+    .skip(!buyOn, `The test wallet holds ${formatUnits(held, decimals)} ${asset} and this test needs ${amount}`);
   const avax = await nativeBalance("AVAX");
   // Leaves some for gas
   test
@@ -83,10 +85,16 @@ export async function ensureFunds(
       avax < parseEther(SELL_AVAX) + parseEther("0.01"),
       `The test wallet holds ${formatUnits(avax, 18)} AVAX, not enough to buy ${asset}`,
     );
-  await withWidget((widget) => buyWithAvax(widget, asset, needed, balance));
+  await withWidget((widget) => buyWithAvax(widget, asset, needed, balance, buyOn));
 }
 
-async function buyWithAvax(widget: Widget, asset: Asset, needed: bigint, balance: () => Promise<bigint>) {
+async function buyWithAvax(
+  widget: Widget,
+  asset: Asset,
+  needed: bigint,
+  balance: () => Promise<bigint>,
+  chainName: string,
+) {
   const session = purchaseSession(asset);
   const purchase = async () =>
     (await widget.storedTransactions()).find(({ buyAsset, status }) => buyAsset === asset && status !== "failed");
@@ -95,13 +103,13 @@ async function buyWithAvax(widget: Widget, asset: Asset, needed: bigint, balance
   // The tracker only looks for shielded deliveries while the wallet is connected, so it waits until then
   await widget.page.route(/\/track$/, (route) => route.abort());
   await widget.open({
-    chains: ["AVAX", "ALEO"],
+    chains: ["AVAX", asset.split(".")[0] ?? ""],
     inputAsset: "AVAX.AVAX",
     modes: ["swap", "wallet"],
     outputAsset: asset,
   });
   reportBroadcasts(widget);
-  await widget.connect("Avalanche", "Aleo");
+  await widget.connect("Avalanche", chainName);
   await widget.page.unroute(/\/track$/);
 
   if (!(await purchase())) {

@@ -24,16 +24,17 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 | `SWAPKIT_WIDGET_ID`, `SWAPKIT_WIDGET_KEY` | Widget key from the SwapKit dashboard, used for balances, quotes and tracking. The dev API needs its own. Only `select`, `history` and the tests that spend need it |
 | `SWAPKIT_API_ENV=dev` | Uses the dev API |
 | `E2E_MAX_SPEND_USD` | Most a run may swap in total, 10 by default |
+| `E2E_NEAR_NAME` | A .near name of the test wallet, without `.near`, for `near-name`. If nobody has it, the test registers it for good |
 | `E2E_VIDEO=1` | Keeps the video of the tests that pass too, slowing each step down and holding each signing result for two seconds |
 | `E2E_WIDGET_URL` | Test an already running widget instead of starting the playground |
 | `E2E_EXTENSIONS_DIR` | Folder with the extension packages, `~/.swapkit-e2e/extensions` by default |
-| `E2E_ETH_RPC`, `E2E_AVAX_RPC`, `E2E_ALEO_RPC`, `E2E_DOGE_API` | Nodes used to check balances and transactions |
+| `E2E_ETH_RPC`, `E2E_AVAX_RPC`, `E2E_ALEO_RPC`, `E2E_DOGE_API`, `E2E_NEAR_RPC` | Nodes used to check balances and transactions |
 
 ## How it is organised
 
 | Path | What it holds |
 | --- | --- |
-| `tests/<feature>/` | The tests: `select`, `swap`, `history`, `send`, `sign` and `unshield` |
+| `tests/<feature>/` | The tests: `select`, `swap`, `history`, `send`, `sign`, `near-name` and `unshield` |
 | `src/fixtures.ts` | Prepares each test: its funds, its wallet and the widget |
 | `src/ui/` | Drives the widget |
 | `src/wallets/` | Launches and drives each wallet |
@@ -49,7 +50,7 @@ test("sells 70 ALEO for AVAX", { tag: "@funds" }, async ({ widget }) => { ... })
 ```
 
 - **`walletName`**: `keystore` (default), `new-keystore` (a wallet nobody has used), `bitget`, `okx` or `onekey`.
-- **`funds`**: read from the network before the test. If something is missing, the widget buys Aleo assets with 0.3 AVAX (`E2E_SELL_AVAX`), and unshields them if they arrive shielded. An interrupted purchase is kept in `~/.swapkit-e2e` and continued by the next run. Other assets are not bought: the test is skipped.
+- **`funds`**: read from the network before the test. If something is missing, the widget buys Aleo assets or NEAR with 0.3 AVAX (`E2E_SELL_AVAX`), and unshields the Aleo ones if they arrive shielded. An interrupted purchase is kept in `~/.swapkit-e2e` and continued by the next run. Other assets are not bought: the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
 
 ## Results
@@ -67,6 +68,7 @@ They fail until this is released:
 - `sign`: wallets PRs 320, 321 and 322, and sdk PRs 588, 589, 590, 593 and 594
 - `history`: wallets PR 325
 - `send/dogecoin`: sdk PR 595
+- `near-name`: wallets PR 278
 - `send/aleo` and `unshield`: sdk PR 554, plus the wallets branch `fix/aleo-unshield-fee-reserve` for `unshield`
 
 ## Notes per test
@@ -77,6 +79,7 @@ They fail until this is released:
 - **`src/independent-signatures.ts`** checks Zcash, Sui, TON, Cardano and NEAR signatures from the specification of each network. It must not import the SDK, or it would repeat the mistakes it is there to catch.
 - **`sign` with OneKey** fails at Connect where its backend (`*.onekeycn.com`) is unreachable: it shows "No account" and Approve stays disabled.
 - **`send/aleo-fees`** serves fixed balances instead of the API, so it can check a wallet with less than 1 ALEO. It uses a new wallet and needs no credentials.
+- **`near-name`** spends about 0.01 NEAR per run and leaves another 0.01 in the name, which stays usable. The test wallet already owns `wallet-e2e-2026`.
 - **`unshield/aleo`** shields 0.5 ALEO first and takes about 20 minutes. If it fails after that, `E2E_ALEO_DELIVERY=<shielding transaction id>` reuses that ALEO.
 
 ## Extension versions

@@ -114,7 +114,10 @@ export class Widget {
     return this.panel.getByRole("button", { name: new RegExp(`^${this.wallet.driver.walletOption}\\b`) });
   }
 
-  async openChainAction(chainName: string, action: "Sign message" | "Verify message") {
+  async openChainAction(
+    chainName: string,
+    action: "Sign message" | "Verify message" | "Register .near name" | "Use a .near name",
+  ) {
     if (await this.drawer.isVisible()) await this.drawer.getByRole("button", { name: "Close" }).click();
     await this.walletButton.click();
     await this.drawer.getByRole("button", { exact: true, name: chainName }).click();
