@@ -189,6 +189,7 @@ async function verifyWithScheme(chain: Chain, scheme: MessageScheme | undefined,
   }
 }
 
+// valid is undefined when the check could not be done, for example because no node answered
 export async function verifySignedMessage({ chain, ...params }: VerifyParams & { chain: Chain }) {
   const scheme = await getMessageScheme(chain, params.address);
   return { scheme, valid: await verifyWithScheme(chain, scheme, params) };

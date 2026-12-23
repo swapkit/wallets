@@ -179,7 +179,8 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
     try {
       const trimmedFields = Object.fromEntries(signatureFields.map(({ key }) => [key, fields[key]?.trim() ?? ""]));
       const params = { address: address.trim(), chain, fields: trimmedFields, message, signature: signature.trim() };
-      setVerdict(await verifySignedMessage(params));
+      const { scheme, valid } = await verifySignedMessage(params);
+      setVerdict(valid === undefined ? "error" : { scheme, valid });
     } catch (verifyError) {
       setVerdict("error");
       captureWidgetError(verifyError, { category: "wallet", tags: { chain, stage: "verify_message" } });

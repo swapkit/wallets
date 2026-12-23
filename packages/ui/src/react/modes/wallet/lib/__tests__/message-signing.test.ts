@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import { Chain, MessageSignatureScheme, SwapKitError, WalletOption } from "@swapkit/helpers";
 
 import {
@@ -79,7 +79,12 @@ describe("verifySignedMessage", () => {
 });
 
 describe("TON wallets that were never used", () => {
-  test("verify with the state init shown after signing", async () => {
+  const originalFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  test("verify with the state init shown after signing, and stay unchecked without it when no node answers", async () => {
     const { getTONToolbox } = await import("@swapkit/toolboxes/ton");
     const phrase = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
     const { signMessage } = getTONToolbox({ phrase });
@@ -94,6 +99,13 @@ describe("TON wallets that were never used", () => {
 
     expect(await verifySignedMessage({ ...params, message: "hello" })).toEqual({ scheme: "tonConnect", valid: true });
     expect(await verifySignedMessage({ ...params, message: "bye" })).toEqual({ scheme: "tonConnect", valid: false });
+
+    globalThis.fetch = (() => Promise.reject(new TypeError("Failed to fetch"))) as unknown as typeof fetch;
+    const { walletStateInit: _, ...fields } = params.fields ?? {};
+    expect(await verifySignedMessage({ ...params, fields, message: "hello" })).toEqual({
+      scheme: "tonConnect",
+      valid: undefined,
+    });
   });
 });
 
