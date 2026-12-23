@@ -20,6 +20,7 @@ describe("getSendFailure", () => {
     );
     expect(getSendFailure(new SwapKitError("toolbox_aleo_insufficient_fee_balance"))).toEqual(shortfall);
     expect(getSendFailure(new Error("Insufficient funds for gas * price + value"))).toEqual(shortfall);
+    expect(getSendFailure(new Error("Not enough balance for alice.near (balance: 1, cost: 2)"))).toEqual(shortfall);
   });
 
   test("keeps the not sent wording for errors raised before anything is broadcast", () => {

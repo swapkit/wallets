@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, spyOn, test } from "b
 
 import "./setup-dom";
 
+import { base58, hex } from "@scure/base";
 import { Chain, type Eip1193Provider, SKConfig, swapKitConfigStore, WalletOption } from "@swapkit/helpers";
 import * as pluginsModule from "@swapkit/plugins";
 import { createBlockbookUtxoProvider } from "@swapkit/toolboxes/utxo";
@@ -381,7 +382,7 @@ describe("loadSwapKit", () => {
     async (_, startAndReplaceClient) => {
       const { connecting, rebuilt } = await startAndReplaceClient();
 
-      await expect(connecting).rejects.toThrow("please connect again");
+      await expect(connecting).rejects.toThrow("Please connect again");
       await wait();
 
       expect(hook.swapKit).toBe(rebuilt);
@@ -416,7 +417,7 @@ describe("loadSwapKit", () => {
       await connectBitcoinKeystore();
 
       approval.release();
-      await expect(connecting).rejects.toThrow("please connect again");
+      await expect(connecting).rejects.toThrow("Please connect again");
       await wait();
 
       expect(hook.swapKit).toBe(rebuilt);
@@ -435,7 +436,7 @@ describe("loadSwapKit", () => {
       expect(useSwapKitStore.getState().isConnectingWallet).toBe(true);
 
       approval.release();
-      await expect(connecting).rejects.toThrow("please connect again");
+      await expect(connecting).rejects.toThrow("Please connect again");
       await wait();
       expect(useSwapKitStore.getState().isConnectingWallet).toBe(true);
 
@@ -457,13 +458,39 @@ describe("loadSwapKit", () => {
 
       await expect(
         connectWallet(WalletOption.EIP6963, [Chain.Ethereum], { eip6963Provider: extensionProvider() }),
-      ).rejects.toThrow("please connect again");
+      ).rejects.toThrow("Please connect again");
       await wait();
 
       expectBitcoinKeystoreConnected();
       expect(hook.isConnectingWallet).toBe(false);
     }, 20_000);
   });
+
+  test("a keystore switches to a .near name of its current key, and back to the same address", async () => {
+    await hook.loadSwapKit({ walletOptions });
+    await wait();
+    const { keystore } = await bitcoinKeystoreFile();
+    await hook.connectKeystore({ chains: [Chain.Near], file: new File([], "keystore.txt"), keystore }, PASSWORD, {
+      [Chain.Near]: [44, 397, 1, 0, 0],
+    });
+    await wait();
+    const original = hook.swapKit?.getAddress(Chain.Near) ?? "";
+    const public_key = `ed25519:${base58.encode(hex.decode(original))}`;
+    globalThis.fetch = (async (_: unknown, init?: RequestInit) =>
+      String(init?.body).includes("view_access_key_list")
+        ? Response.json({
+            id: 1,
+            jsonrpc: "2.0",
+            result: { keys: [{ access_key: { nonce: 1, permission: "FullAccess" }, public_key }] },
+          })
+        : Response.json([])) as unknown as typeof fetch;
+
+    await hook.switchKeystoreNearAccount({ accountId: "alice.near", password: PASSWORD });
+    expect(hook.swapKit?.getAddress(Chain.Near)).toBe("alice.near");
+
+    await hook.switchKeystoreNearAccount({ password: PASSWORD });
+    expect(hook.swapKit?.getAddress(Chain.Near)).toBe(original);
+  }, 20_000);
 
   describe("a UTXO data provider", () => {
     // Two providers for the same chain and URL: they serialise alike but their methods are different functions

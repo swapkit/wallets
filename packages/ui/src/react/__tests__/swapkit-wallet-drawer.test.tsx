@@ -50,6 +50,7 @@ describe("SwapKitWalletDrawer", () => {
     useSwapKitStore.setState({
       swapKit: {
         estimateTransactionFee: async () => AssetValue.from({ chain: Chain.Ethereum, value: "0.001" }),
+        getAddress: () => SENDER,
         getAllWallets: () => wallets,
         getWallet: (chain: string) => wallets[chain],
         transfer: async () => "0xhash",
