@@ -163,21 +163,16 @@ export function filterAndSortAssets({
     searchQuery: lowerSearchQuery,
   });
 
-  if (tokenSearchAssets.length === 0) {
+  // Every token of a swap-to list is already in the local results, under the identifier that list accepts
+  if (options?.filterBySwapTo || tokenSearchAssets.length === 0) {
     return sortVerifiedFirst(localResults, verifiedTokens, lowerSearchQuery, tokenNames);
   }
 
   const seenIdentifiers = new Set(localResults.map((asset) => asset.toString()));
   const selectedNetworkSet = new Set(selectedNetworks);
-  // With a swap-to list, search results only count when the pair is routable.
-  const swapToKeys = options?.filterBySwapTo
-    ? new Set(assetsToFilter.map((asset) => verifiedTokenKey(asset.toString())))
-    : undefined;
   const apiOnlyResults: AssetValue[] = [];
   const matchingTokenSearchAssets = tokenSearchAssets.filter(
-    ({ asset }) =>
-      (selectedNetworks.length === 0 || selectedNetworkSet.has(asset.chain)) &&
-      (!swapToKeys || swapToKeys.has(verifiedTokenKey(asset.toString()))),
+    ({ asset }) => selectedNetworks.length === 0 || selectedNetworkSet.has(asset.chain),
   );
 
   for (const asset of applyTokenSearchAndBalance(matchingTokenSearchAssets, lowerSearchQuery, balanceLookup)) {
@@ -322,7 +317,7 @@ export function useFilteredSortedAssets(options?: {
     isChainAllowed,
   ]);
 
-  const assets = useStableOrder({
+  const { held, rest } = useStableOrder({
     assets: filteredAssets,
     isShown: !(isLoadingTokenData || options?.isLoadingSwapTo),
     view: [category, debouncedSearchQuery, ...selectedNetworks].join("|"),
@@ -338,11 +333,12 @@ export function useFilteredSortedAssets(options?: {
 
   return useMemo(
     () => ({
-      assets,
       filters,
       hasCategoryError,
+      held,
       isLoadingTokenData,
       isSearchingTokens,
+      rest,
       rwaTokens: rwaTokens.keys,
       setFilters,
       tokenLogoUrls,
@@ -350,11 +346,12 @@ export function useFilteredSortedAssets(options?: {
       verifiedTokens,
     }),
     [
-      assets,
       filters,
       hasCategoryError,
+      held,
       isLoadingTokenData,
       isSearchingTokens,
+      rest,
       rwaTokens.keys,
       tokenLogoUrls,
       tokenNames,

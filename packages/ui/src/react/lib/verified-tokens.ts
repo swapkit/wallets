@@ -1,13 +1,16 @@
-import { type AssetValue, Chain, type EVMChain, EVMChains } from "@swapkit/helpers";
+import { type AssetValue, Chain } from "@swapkit/helpers";
 import { canonicalAssetIdentifier } from "./asset-aliases";
+import { hasContractAddresses } from "./token-contract";
 
 // Lists can give one contract different tickers (EUROC and EURC). On other chains the suffix can be an issuer with several tokens.
 export function verifiedTokenKey(identifier: string) {
   const canonical = canonicalAssetIdentifier(identifier);
   const [chain = ""] = canonical.split(".");
   const suffixStart = canonical.lastIndexOf("-");
-  const hasContract = suffixStart > 0 && (chain === Chain.Solana || EVMChains.includes(chain as EVMChain));
-  return (hasContract ? `${chain}-${canonical.slice(suffixStart + 1)}` : canonical).toLowerCase();
+  const hasContract = suffixStart > 0 && hasContractAddresses(chain);
+  const key = hasContract ? `${chain}-${canonical.slice(suffixStart + 1)}` : canonical;
+  // Solana addresses are case-sensitive
+  return chain === Chain.Solana ? key : key.toLowerCase();
 }
 
 type TokenListEntry = { identifier: string; isVerified?: boolean; name?: string };
