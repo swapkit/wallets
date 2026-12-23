@@ -97,6 +97,13 @@ test("a token can be picked while the verified list hangs, and badges appear whe
   await expect(ethOnBase.getByLabel("Verified token")).toBeHidden();
   release();
   await expect(ethOnBase.getByLabel("Verified token")).toBeVisible();
+  const flags = (await selector.read()).map((row) => row.verified);
+  expect(flags.slice(0, 20), "verified tokens move to the top").not.toContain(false);
+  await selector
+    .row(USDC_ON_BASE)
+    .getByRole("button", { name: / on Base$/ })
+    .click();
+  await expect(selector.selected("Pay")).toContainText("USDC");
 });
 
 test("copying or opening the contract shows the listed token and does not select it", async ({ widget }) => {
