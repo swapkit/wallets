@@ -22,7 +22,7 @@
     "@solana/web3.js": "~1.98.4",
     "@swapkit/helpers": "^6.10.0",
     "@swapkit/toolboxes": "^7.1.0",
-    "@swapkit/utxo-signer": "^3.5.0",
+    "@swapkit/utxo-signer": "^3.6.0",
     "@swapkit/wallet-core": "^5.1.9",
     "@swapkit/wallet-extensions": "workspace:*",
     "@swapkit/wallet-hardware": "workspace:*",
