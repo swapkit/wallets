@@ -23,6 +23,8 @@ const viewport = { height: 900, width: 1280 };
 const browserOptions = () => ({
   headless: !process.env.HEADED,
   proxy: process.env.HTTPS_PROXY ? { bypass: "localhost,127.0.0.1", server: process.env.HTTPS_PROXY } : undefined,
+  // Recordings are evidence for people, so each step stays on screen long enough to be read
+  slowMo: process.env.E2E_VIDEO ? 400 : 0,
 });
 
 async function attachVideos(testInfo: TestInfo, videos: (string | undefined)[]) {

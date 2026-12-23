@@ -24,7 +24,7 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 | `SWAPKIT_WIDGET_ID`, `SWAPKIT_WIDGET_KEY` | Widget key from the SwapKit dashboard, used for balances, quotes and tracking. The dev API needs its own. Only `select`, `history` and the tests that spend need it |
 | `SWAPKIT_API_ENV=dev` | Uses the dev API |
 | `E2E_MAX_SPEND_USD` | Most a run may swap in total, 10 by default |
-| `E2E_VIDEO=1` | Keeps the video of the tests that pass too, holding each signing result for two seconds |
+| `E2E_VIDEO=1` | Keeps the video of the tests that pass too, slowing each step down and holding each signing result for two seconds |
 | `E2E_WIDGET_URL` | Test an already running widget instead of starting the playground |
 | `E2E_EXTENSIONS_DIR` | Folder with the extension packages, `~/.swapkit-e2e/extensions` by default |
 | `E2E_ETH_RPC`, `E2E_AVAX_RPC`, `E2E_ALEO_RPC` | Nodes used to check balances and transactions |
@@ -75,7 +75,7 @@ They fail until this is released:
 - **`sign/keystore`** creates a new wallet every time and talks to the real networks. That matters on TON and NEAR, where the chain only knows the key of a wallet once it has been used. Wallets already used there are not covered yet.
 - **`src/independent-signatures.ts`** checks Zcash, Sui, TON, Cardano and NEAR signatures from the specification of each network. It must not import the SDK, or it would repeat the mistakes it is there to catch.
 - **`sign` with OneKey** fails at Connect where its backend (`*.onekeycn.com`) is unreachable: it shows "No account" and Approve stays disabled.
-- **`send/aleo-fees`** serves fixed balances instead of the API, so it can check a wallet with less than 1 ALEO.
+- **`send/aleo-fees`** serves fixed balances instead of the API, so it can check a wallet with less than 1 ALEO. It uses a new wallet and needs no credentials.
 - **`unshield/aleo`** shields 0.5 ALEO first and takes about 20 minutes. If it fails after that, `E2E_ALEO_DELIVERY=<shielding transaction id>` reuses that ALEO.
 
 ## Extension versions
