@@ -127,10 +127,7 @@ export class Widget {
     return this.panel.getByRole("button", { name: new RegExp(`^${this.wallet.driver.walletOption}\\b`) });
   }
 
-  async openChainAction(
-    chainName: string,
-    action: "Sign message" | "Verify message" | "Register .near name" | "Use a .near name",
-  ) {
+  private async openChainMenu(chainName: string) {
     if (await this.drawer.isVisible()) await this.drawer.getByRole("button", { name: "Close" }).click();
     await this.walletButton.click();
     await this.drawer.getByRole("button", { exact: true, name: chainName }).click();
@@ -138,6 +135,22 @@ export class Widget {
     const copy = this.drawer.getByRole("button", { name: /^Copy address / });
     const address = ((await copy.getAttribute("aria-label")) ?? "").replace("Copy address ", "");
     await this.drawer.getByRole("button", { exact: true, name: "More" }).click();
+    return address;
+  }
+
+  // What the More menu offers to do with messages
+  async listMessageActions(chainName: string) {
+    await this.openChainMenu(chainName);
+    const actions = this.drawer.getByRole("button", { name: /^(Sign|Verify) message/ });
+    await expect(actions.last()).toBeVisible();
+    return (await actions.allTextContents()).map((text) => text.match(/^(Sign|Verify) message/)?.[0]);
+  }
+
+  async openChainAction(
+    chainName: string,
+    action: "Sign message" | "Verify message" | "Register .near name" | "Use a .near name",
+  ) {
+    const address = await this.openChainMenu(chainName);
     await this.drawer.getByRole("button", { name: new RegExp(`^${action}`) }).click();
     await expect(this.drawer.getByRole("heading", { name: action })).toBeVisible();
     return address;

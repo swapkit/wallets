@@ -1,5 +1,5 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
-import { decodeBase58, encodeBase58, SigningKey } from "ethers";
+import { decodeBase58, encodeBase58, keccak256, recoverAddress, SigningKey } from "ethers";
 
 // Checks signatures from each network's own specification, sharing no code with the SDK that made and verified them
 
@@ -268,11 +268,20 @@ function verifySolana({ address, message, signature }: Signed) {
   return verifyEd25519(Buffer.from(message), uint(decodeBase58(signature), 64), uint(decodeBase58(address), 32));
 }
 
+// TIP-191: the prefix counts bytes, and the address is 0x41 plus the EVM one of the recovered key
+function verifyTron({ address, message, signature }: Signed) {
+  const text = Buffer.from(message);
+  const digest = keccak256(Buffer.concat([Buffer.from(`\x19TRON Signed Message:\n${text.length}`), text]));
+  const payload = Buffer.from(`41${recoverAddress(digest, signature).slice(2)}`, "hex");
+  return encodeBase58(Buffer.concat([payload, sha256(sha256(payload)).subarray(0, 4)])) === address;
+}
+
 export const INDEPENDENT_CHECKS = {
   ADA: verifyCardano,
   NEAR: verifyNear,
   SOL: verifySolana,
   SUI: verifySui,
   TON: verifyTon,
+  TRON: verifyTron,
   ZEC: verifyZcash,
 } satisfies Record<string, (signed: Signed) => boolean>;

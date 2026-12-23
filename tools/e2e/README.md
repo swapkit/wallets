@@ -49,7 +49,7 @@ test.use({ funds: { "ALEO.ALEO": "70.005" }, walletName: "keystore" });
 test("sells 70 ALEO for AVAX", { tag: "@funds" }, async ({ widget }) => { ... });
 ```
 
-- **`walletName`**: `keystore` (default), `new-keystore` (a wallet nobody has used), `bitget`, `metamask`, `okx` or `onekey`. With `newSeed: true` an extension gets a wallet nobody has used.
+- **`walletName`**: `keystore` (default), `new-keystore` (a wallet nobody has used), `bitget`, `metamask`, `okx`, `onekey` or `trust`. With `newSeed: true` an extension gets a wallet nobody has used.
 - **`funds`**: read from the network before the test. If something is missing, the widget buys Aleo assets or NEAR with 0.3 AVAX (`E2E_SELL_AVAX`), and unshields the Aleo ones if they arrive shielded. An interrupted purchase is kept in `~/.swapkit-e2e` and continued by the next run. Other assets are not bought: the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
 
@@ -67,6 +67,7 @@ They fail until this is released:
 - `select`: wallets PR 291 and sdk PR 587
 - `sign`: wallets PRs 320, 321 and 322, and sdk PRs 588, 589, 590, 593 and 594
 - `sign/metamask-solana`: wallets PR 330
+- `sign/trust`: wallets PR 331
 - `history`: wallets PR 325
 - `send/dogecoin`: sdk PR 595
 - `near-name`: wallets PR 278
@@ -79,6 +80,7 @@ They fail until this is released:
 - **`sign/keystore`** creates a new wallet every time and talks to the real networks. That matters on TON and NEAR, where the chain only knows the key of a wallet once it has been used. Wallets already used there are not covered yet.
 - **`src/independent-signatures.ts`** checks Zcash, Sui, TON, Cardano and NEAR signatures from the specification of each network. It must not import the SDK, or it would repeat the mistakes it is there to catch.
 - **`sign` with OneKey** fails at Connect where its backend (`*.onekeycn.com`) is unreachable: it shows "No account" and Approve stays disabled.
+- **`sign/trust`** should run on its own: with the machine overloaded, Trust now and then approves the connection and never answers the site.
 - **`send/aleo-fees`** serves fixed balances instead of the API, so it can check a wallet with less than 1 ALEO. It uses a new wallet and needs no credentials.
 - **`near-name`** spends about 0.01 NEAR per run and leaves another 0.01 in the name, which stays usable. The test wallet already owns `wallet-e2e-2026`.
 - **`unshield/aleo`** shields 0.5 ALEO first and takes about 20 minutes. If it fails after that, `E2E_ALEO_DELIVERY=<shielding transaction id>` reuses that ALEO.

@@ -16,9 +16,12 @@ import { createKeystoreDriver } from "./keystore";
 import { metamask } from "./metamask";
 import { okx } from "./okx";
 import { onekey } from "./onekey";
+import { trust } from "./trust";
 import type { WalletDriver } from "./types";
 
-const EXTENSION_DRIVERS = { bitget, metamask, okx, onekey } satisfies Partial<Record<ExtensionName, WalletDriver>>;
+const EXTENSION_DRIVERS = { bitget, metamask, okx, onekey, trust } satisfies Partial<
+  Record<ExtensionName, WalletDriver>
+>;
 // "keystore" is the test wallet; "new-keystore" is a wallet nobody has used, created for the test
 const KEYSTORES = { keystore: loadKeystore, "new-keystore": createUnusedKeystore };
 
