@@ -48,10 +48,16 @@ function getTrustlineFullText(error: unknown) {
 
 const notSent = (text: string) => ({ header: "Not sent", text, title: "Payment not sent" });
 
+const INSUFFICIENT_PATTERN = /insufficient|not (have )?enough balance|LackBalanceForState|NotEnoughBalance/i;
+
+export function isInsufficientBalanceError(error: unknown) {
+  return !!getErrorKey(error)?.includes("insufficient") || INSUFFICIENT_PATTERN.test(getErrorMessage(error));
+}
+
 export function getSendFailure(error: unknown) {
   if (error instanceof SenderChangedError) return notSent(error.message);
   const errorKey = getErrorKey(error);
-  if (errorKey?.includes("insufficient") || /insufficient/i.test(getErrorMessage(error))) {
+  if (isInsufficientBalanceError(error)) {
     return notSent("There isn’t enough balance to cover the amount and the network fee.");
   }
   if (errorKey === "helpers_invalid_memo_type") {

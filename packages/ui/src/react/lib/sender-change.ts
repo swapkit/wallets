@@ -1,4 +1,5 @@
 import type { Chain } from "@swapkit/helpers";
+import { EVM_CHAINS } from "./chain-catalog";
 
 export class SenderChangedError extends Error {
   constructor() {
@@ -12,6 +13,10 @@ export function assertSenderUnchanged(
   chain: Chain,
   reviewedSender: string,
 ) {
-  // EVM wallets report the same account in different letter cases
-  if (swapKit.getAddress(chain).toLowerCase() !== reviewedSender.toLowerCase()) throw new SenderChangedError();
+  const current = swapKit.getAddress(chain);
+  // EVM wallets report the same account in different letter cases.
+  const isSame = EVM_CHAINS.includes(chain)
+    ? current.toLowerCase() === reviewedSender.toLowerCase()
+    : current === reviewedSender;
+  if (!isSame) throw new SenderChangedError();
 }

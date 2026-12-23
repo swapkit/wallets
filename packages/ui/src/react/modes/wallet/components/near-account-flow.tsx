@@ -160,6 +160,8 @@ export function NearAccountFlow({
             variant="filled"
           />
         </div>
+        {/* Without a submit button inside the form, Enter does nothing. */}
+        <button aria-hidden className="sk-ui-hidden" disabled={!canUseName} tabIndex={-1} type="submit" />
       </form>
 
       {error && <FormNotice tone="error">{error}</FormNotice>}

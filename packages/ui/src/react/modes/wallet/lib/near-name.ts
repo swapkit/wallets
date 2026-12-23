@@ -1,7 +1,7 @@
 import { AssetValue, Chain } from "@swapkit/helpers";
 import { getErrorKey } from "../../../lib/api-errors";
-import { getErrorMessage } from "../../../lib/error-message";
 import { isUserRejection } from "../../../lib/user-rejection";
+import { isInsufficientBalanceError } from "./send-errors";
 
 // The SDK documents these nearNames rules and its 0.00182 NEAR minimum but does not export them.
 const NEAR_NAME_LABEL = /^([a-z\d]+[-_])*[a-z\d]+$/;
@@ -11,7 +11,6 @@ const NEAR_NAME_MIN_INITIAL_BALANCE = "0.00182";
 const NEAR_NAME_REQUIRED_BALANCE = "0.07";
 
 const NAME_RULES = "Use lowercase letters and numbers, separated by single - or _.";
-const INSUFFICIENT_PATTERN = /insufficient|not (have )?enough balance|LackBalanceForState|NotEnoughBalance/i;
 
 export function getNearNameInitialBalance() {
   return AssetValue.from({ chain: Chain.Near, value: NEAR_NAME_MIN_INITIAL_BALANCE });
@@ -87,7 +86,7 @@ export function getNearNameFailure(error: unknown, accountId: string): NearNameF
       }
   }
 
-  if (errorKey?.includes("insufficient") || INSUFFICIENT_PATTERN.test(getErrorMessage(error))) {
+  if (isInsufficientBalanceError(error)) {
     return { kind: "form", message: getNearNameInsufficientMessage() };
   }
 
