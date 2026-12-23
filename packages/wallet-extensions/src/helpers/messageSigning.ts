@@ -117,12 +117,17 @@ export function createTonMessageSigner({
         signedText.text === message &&
         typeof domain === "string" &&
         typeof signature === "string" &&
-        typeof timestamp === "number" &&
-        (await verifyTonSignedData({ address, domain, message, signature, timestamp, walletStateInit }))
+        typeof timestamp === "number"
       )
     ) {
       throw invalidSignatureError({ address, chain: Chain.Ton, wallet });
     }
+
+    const isValid = await verifyTonSignedData({ address, domain, message, signature, timestamp, walletStateInit });
+    if (isValid === undefined) {
+      throw new SwapKitError("helpers_chain_rpc_connection_failed", { address, chain: Chain.Ton, wallet });
+    }
+    if (!isValid) throw invalidSignatureError({ address, chain: Chain.Ton, wallet });
 
     return {
       address: signerAddress.toRawString(),

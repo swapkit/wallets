@@ -179,10 +179,12 @@ describe("TON Connect message signing", () => {
     const tonConnectUI = {
       account: { address, walletStateInit },
       connected: true,
-      signData: ({ text }: { text: string }) =>
-        Promise.resolve(
+      signData: ({ from, text }: { from?: string; text: string }) => {
+        expect(from).toBe(address);
+        return Promise.resolve(
           signTonData({ address, domain: "app.example", message: text, privateKey: seed, timestamp: 1794279198 }),
-        ),
+        );
+      },
       wallet: { device: { features: ["SendTransaction", ...features] } },
     } as unknown as TonConnectUI;
     return getWalletForChain({

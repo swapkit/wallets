@@ -101,7 +101,7 @@ export async function getTonConnectWallet({
 
   const signMessage = createTonMessageSigner({
     address,
-    signData: getSignData(bridge, wallet),
+    signData: getSignData({ bridge, from: rawAddress, wallet }),
     wallet,
     walletStateInit,
   });
@@ -120,7 +120,7 @@ export async function getTonConnectWallet({
 }
 
 // Only wallets advertising text signData get it: Bitget and OKX bridges answer sendTransaction alone.
-function getSignData(bridge: TonConnectBridge, wallet: WalletOption) {
+function getSignData({ bridge, from, wallet }: { bridge: TonConnectBridge; from: string; wallet: WalletOption }) {
   const supportsText = bridge.deviceInfo?.features?.some(
     (feature) => typeof feature === "object" && feature.name === "SignData" && feature.types?.includes("text"),
   );
@@ -130,7 +130,7 @@ function getSignData(bridge: TonConnectBridge, wallet: WalletOption) {
     const response = await bridge.send<Record<string, unknown>>({
       id: Date.now().toString(),
       method: "signData",
-      params: [JSON.stringify({ network: TON_MAINNET, text, type: "text" })],
+      params: [JSON.stringify({ from, network: TON_MAINNET, text, type: "text" })],
     });
 
     if (response.error?.code === TON_CONNECT_USER_REJECTS_ERROR) {

@@ -481,7 +481,7 @@ describe("OneKey TON message signing", () => {
     const signature = await wallet.signMessage(MESSAGE);
 
     expect(wallet.signing.message).toBe(true);
-    expect(requests[0]).toMatchObject({ method: "signData", payload: { text: MESSAGE, type: "text" } });
+    expect(requests[0]).toMatchObject({ method: "signData", payload: { from: ADDRESS, text: MESSAGE, type: "text" } });
     expect(signature).toMatchObject({ address: ADDRESS, domain: "localhost:5173", timestamp: 1794279198 });
     expect(
       await verifyTonSignedData({ ...signature, address: wallet.address, message: MESSAGE, publicKey: PUBLIC_KEY }),
@@ -497,6 +497,13 @@ describe("OneKey TON message signing", () => {
 
     const rejected = await connectTon({ reply: () => ({ error: { code: 300, message: "User declined" } }) });
     await expect(rejected.signMessage(MESSAGE)).rejects.toThrow("core_transaction_user_rejected");
+  });
+
+  test("a node that does not answer is not reported as a bad signature", async () => {
+    const wallet = await connectTon({ reply: (text) => signedBy(SEED, text) });
+    globalThis.fetch = () => Promise.reject(new TypeError("Failed to fetch"));
+
+    await expect(wallet.signMessage(MESSAGE)).rejects.toThrow("helpers_chain_rpc_connection_failed");
   });
 
   test("signs with a wallet that was never deployed, and only trusts the state init of its own address", async () => {
