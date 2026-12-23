@@ -7,6 +7,7 @@ import { useWalletsConfig } from "../swapkit-config-context";
 import { assetsByChain, assetsByNormalizedIdentifier, assetsMap, useSwapKit } from "../swapkit-context";
 import type { UseFilteredSortedAssetsFilters } from "../types";
 import { useDebouncedEffect } from "./use-debounced-effect";
+import { useFirstLoad } from "./use-first-load";
 import { useTokenCategories } from "./use-token-categories";
 import { type TokenSearchAsset, useTokenSearch } from "./use-token-search";
 import { useVerifiedTokens } from "./use-verified-tokens";
@@ -237,8 +238,9 @@ export function useFilteredSortedAssets(options?: {
   } = useVerifiedTokens();
   const { rwa: rwaTokens, stablecoin: stablecoinTokens } = useTokenCategories();
   const categoryTokens = category === "rwa" ? rwaTokens : category === "stablecoin" ? stablecoinTokens : undefined;
-  // Showing the list before these arrive makes it reorder under the user's eyes.
-  const isLoadingTokenData = isLoadingVerifiedTokens || rwaTokens.isLoading || Boolean(categoryTokens?.isLoading);
+  // Waits a little for these, so the list doesn't reorder under the user's eyes.
+  const isWaitingForOrder = useFirstLoad("tokenData", isLoadingVerifiedTokens || rwaTokens.isLoading);
+  const isLoadingTokenData = isWaitingForOrder || Boolean(categoryTokens?.isLoading);
   const categoryApiAssets = useMemo(
     () => [...rwaTokens.assets, ...stablecoinTokens.assets],
     [rwaTokens.assets, stablecoinTokens.assets],
