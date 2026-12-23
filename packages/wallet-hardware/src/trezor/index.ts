@@ -29,14 +29,14 @@ import {
 import type { BTCNetwork, PCZT, Transaction, ZcashPSBT, ZcashTransaction } from "@swapkit/utxo-signer";
 import { createWallet, getWalletSupportedChains, type HardwareExtendedPublicKeyInfo } from "@swapkit/wallet-core";
 
+import type { CoinSymbol } from "@trezor/connect-web";
+
 import { applyMissingSpendingMetadata } from "../helpers/psbt";
 
 type TrezorBip32Derivation = [Uint8Array, { fingerprint: number; path: number[] }];
 type TrezorTapBip32Derivation = [Uint8Array, { der: { fingerprint: number; path: number[] }; hashes: Uint8Array[] }];
-type TrezorCoreMode = "auto" | "iframe" | "popup" | "suite-desktop" | "suite-web";
-type TrezorTransport = "BridgeTransport" | "WebUsbTransport" | "NodeUsbTransport";
+type TrezorCoreMode = "auto" | "suite-desktop" | "suite-web";
 type ConnectTrezorOptions = { address?: string };
-type TrezorAccountRefTransaction = { details: Record<string, never>; hex: string; txid: string };
 type ZcashSignableTransaction = PCZT | ZcashPSBT | ZcashTransaction;
 type TrezorExtendedPublicKeyInfo = {
   accountIndex: number;
@@ -49,17 +49,19 @@ type TrezorExtendedPublicKeyInfo = {
   xpubSegwit?: string;
 };
 
-const TREZOR_CORE_MODES = new Set<TrezorCoreMode>(["auto", "iframe", "popup", "suite-desktop", "suite-web"]);
-const TREZOR_TRANSPORTS = new Set<TrezorTransport>(["BridgeTransport", "WebUsbTransport", "NodeUsbTransport"]);
+const TREZOR_CORE_MODES = new Set<TrezorCoreMode>(["auto", "suite-desktop", "suite-web"]);
 const DEFAULT_TREZOR_CORE_MODE: TrezorCoreMode = "auto";
-const DEFAULT_TREZOR_MANIFEST = { appName: "SwapKit", appUrl: "https://swapkit.dev", email: "support@swapkit.dev" };
-const DEFAULT_TREZOR_TRANSPORTS = ["WebUsbTransport" as const];
-const TREZOR_KEEP_SESSION_PARAMS = { keepSession: true } as const;
+const DEFAULT_TREZOR_MANIFEST = {
+  appIcon: "https://cdn.swapkit.dev/latest/swapkit-emblem.png",
+  appName: "SwapKit",
+  appUrl: "https://swapkit.dev",
+  email: "support@swapkit.dev",
+};
 const BITCOIN_CASH_SIGHASH_ALL = 0x41;
 const trezorXpubCache = new Map<string, TrezorExtendedPublicKeyInfo>();
 let trezorSessionDispose: Promise<void> | undefined;
 const EXTENDED_KEY_VERSION_CANDIDATES = (
-  [Chain.Bitcoin, Chain.BitcoinCash, Chain.Dash, Chain.Dogecoin, Chain.Litecoin] as const satisfies readonly UTXOChain[]
+  [Chain.Bitcoin, Chain.BitcoinCash, Chain.Dogecoin, Chain.Litecoin] as const satisfies readonly UTXOChain[]
 ).map((chain) => getNetworkForChain(chain).bip32);
 
 async function disconnectTrezorSession() {
@@ -88,17 +90,6 @@ function normalizeTrezorCoreMode(coreMode: unknown): TrezorCoreMode | undefined 
     : undefined;
 }
 
-function normalizeTrezorTransports(transports: unknown): TrezorTransport[] | undefined {
-  if (!Array.isArray(transports)) return undefined;
-
-  const normalized = transports.filter(
-    (transport): transport is TrezorTransport =>
-      typeof transport === "string" && TREZOR_TRANSPORTS.has(transport as TrezorTransport),
-  );
-
-  return normalized.length > 0 ? normalized : undefined;
-}
-
 function getTrezorManifestValue(value: unknown, fallback: string) {
   return typeof value === "string" && value.trim() ? value : fallback;
 }
@@ -113,28 +104,15 @@ async function initTrezorConnect() {
   const TrezorConnect = (await import("@trezor/connect-web")).default;
 
   const trezorConfig = SKConfig.get("integrations").trezor as Record<string, unknown> | undefined;
-  const {
-    connectSrc,
-    coreMode,
-    debug,
-    interactionTimeout,
-    lazyLoad,
-    pendingTransportEvent,
-    popup,
-    transportReconnect,
-    transports,
-    ...manifestConfig
-  } = trezorConfig ?? {};
   const manifest = {
-    ...manifestConfig,
+    appIcon: getTrezorManifestValue(trezorConfig?.appIcon, DEFAULT_TREZOR_MANIFEST.appIcon),
     appName: getTrezorManifestValue(trezorConfig?.appName, DEFAULT_TREZOR_MANIFEST.appName),
     appUrl: getTrezorManifestValue(trezorConfig?.appUrl, getDefaultTrezorAppUrl()),
     email: getTrezorManifestValue(trezorConfig?.email, DEFAULT_TREZOR_MANIFEST.email),
   };
   const isLocalhost =
     typeof globalThis.location !== "undefined" && ["localhost", "127.0.0.1"].includes(globalThis.location.hostname);
-  const resolvedCoreMode = normalizeTrezorCoreMode(coreMode) ?? DEFAULT_TREZOR_CORE_MODE;
-  const resolvedTransports = normalizeTrezorTransports(transports) ?? DEFAULT_TREZOR_TRANSPORTS;
+  const coreMode = normalizeTrezorCoreMode(trezorConfig?.coreMode) ?? DEFAULT_TREZOR_CORE_MODE;
 
   if (trezorSessionDispose) {
     await trezorSessionDispose;
@@ -144,20 +122,9 @@ async function initTrezorConnect() {
     await TrezorConnect.dispose();
   }
 
-  await TrezorConnect.init({
-    connectSrc: connectSrc as string | undefined,
-    coreMode: resolvedCoreMode,
-    debug: debug as boolean | undefined,
-    interactionTimeout: interactionTimeout as number | undefined,
-    lazyLoad: (lazyLoad as boolean | undefined) ?? false,
-    manifest,
-    pendingTransportEvent: pendingTransportEvent as boolean | undefined,
-    popup: (popup as boolean | undefined) ?? true,
-    transportReconnect: transportReconnect as boolean | undefined,
-    transports: resolvedTransports,
-  });
+  await TrezorConnect.init({ coreMode, debug: trezorConfig?.debug as boolean | undefined, manifest });
 
-  return { coreMode: resolvedCoreMode, isLocalhost, popup: (popup as boolean | undefined) ?? true, TrezorConnect };
+  return TrezorConnect;
 }
 
 export function normalizeTrezorExtendedPublicKey(xpub: string, chain: UTXOChain) {
@@ -609,26 +576,7 @@ function shouldUseTrezorPsbtSigner(chain: Chain) {
 }
 
 function shouldUseTrezorSerializedSigner(chain: Chain) {
-  return chain === Chain.BitcoinCash || chain === Chain.Dash || chain === Chain.Dogecoin;
-}
-
-function buildTrezorRefTxs(chain: Chain, inputs: UTXOType[]): TrezorAccountRefTransaction[] | undefined {
-  if (chain !== Chain.Dash) return undefined;
-
-  const refs = new Map<string, TrezorAccountRefTransaction>();
-
-  for (const input of inputs) {
-    if (!input.txHex) {
-      throw new SwapKitError({
-        errorKey: "wallet_trezor_failed_to_sign_transaction",
-        info: { chain, error: `Missing previous transaction hex for ${input.hash}:${input.index}` },
-      });
-    }
-
-    refs.set(input.hash, { details: {}, hex: input.txHex, txid: input.hash });
-  }
-
-  return [...refs.values()];
+  return chain === Chain.BitcoinCash || chain === Chain.Dogecoin;
 }
 
 async function getTrezorWallet<T extends Chain>({
@@ -737,21 +685,21 @@ async function getTrezorWallet<T extends Chain>({
     case Chain.Zcash: {
       const { getUtxoToolbox } = await import("@swapkit/toolboxes/utxo");
 
-      const coin = chain.toLowerCase();
+      const coin = chain.toLowerCase() as CoinSymbol;
       const derivationPathStr = derivationPathToString(derivationPath);
 
       const getAddress = async () => {
         const TrezorConnect = (await import("@trezor/connect-web")).default;
-        const { success, payload } = await TrezorConnect.getAddress({ coin, path: derivationPathStr });
+        const result = await TrezorConnect.getAddress({ coin, path: derivationPathStr });
 
-        if (!success) {
+        if (!result.success) {
           throw new SwapKitError({
             errorKey: "wallet_trezor_failed_to_get_address",
-            info: { chain, error: (payload as { error: string; code?: string }).error || "Unknown error" },
+            info: { chain, code: result.error.code, error: result.error.message },
           });
         }
 
-        return payload.address;
+        return result.payload.address;
       };
 
       const address = providedAddress ?? (await getAddress());
@@ -769,9 +717,10 @@ async function getTrezorWallet<T extends Chain>({
           throw new SwapKitError({
             errorKey: "wallet_trezor_failed_to_sign_transaction",
             info: {
-              ...result.payload,
               chain,
+              code: result.error.code,
               derivationPath,
+              error: result.error.message,
               request: describeZcashSignRequest(signRequest),
               signingPath,
             },
@@ -896,7 +845,6 @@ async function getTrezorWallet<T extends Chain>({
 
     case Chain.Bitcoin:
     case Chain.BitcoinCash:
-    case Chain.Dash:
     case Chain.Dogecoin:
     case Chain.Litecoin: {
       const { toCashAddress, getUtxoToolbox, stripPrefix } = await import("@swapkit/toolboxes/utxo");
@@ -910,30 +858,21 @@ async function getTrezorWallet<T extends Chain>({
       const resolvedScriptType = scriptType;
       const isTaproot = scriptType.utxo === UTXOScriptType.P2TR;
       const toolboxParams = { scriptType: scriptType.utxo };
-      const coin = chain.toLowerCase();
+      const coin = chain.toLowerCase() as CoinSymbol;
 
       const getAddress = async (path: DerivationPathArray = derivationPath) => {
         const TrezorConnect = (await import("@trezor/connect-web")).default;
         const pathString = derivationPathToString(path);
-        const { success, payload } = await TrezorConnect.getAddress({
-          coin,
-          ...TREZOR_KEEP_SESSION_PARAMS,
-          path: pathString,
-          showOnTrezor: false,
-        });
+        const result = await TrezorConnect.getAddress({ coin, path: pathString, showOnTrezor: false });
 
-        if (!success) {
+        if (!result.success) {
           throw new SwapKitError({
             errorKey: "wallet_trezor_failed_to_get_address",
-            info: { chain, error: (payload as { error: string; code?: string }).error || "Unknown error" },
+            info: { chain, code: result.error.code, error: result.error.message },
           });
         }
 
-        if (chain === Chain.BitcoinCash) {
-          return stripPrefix(payload.address);
-        }
-
-        return payload.address;
+        return chain === Chain.BitcoinCash ? stripPrefix(result.payload.address) : result.payload.address;
       };
 
       const address = providedAddress ?? (await getAddress());
@@ -942,19 +881,20 @@ async function getTrezorWallet<T extends Chain>({
       const signMessage = isSingleKeyBIP137Address(address, utxoChain)
         ? async (message: string) => {
             const TrezorConnect = (await import("@trezor/connect-web")).default;
-            const { success, payload } = await TrezorConnect.signMessage({
+            const result = await TrezorConnect.signMessage({
               coin,
-              ...TREZOR_KEEP_SESSION_PARAMS,
               message,
               path: derivationPathToString(derivationPath),
             });
 
-            if (!success) {
+            if (!result.success) {
               throw new SwapKitError({
                 errorKey: "toolbox_utxo_message_signing_failed",
-                info: { chain, error: payload.error || "Unknown error" },
+                info: { chain, code: result.error.code, error: result.error.message },
               });
             }
+
+            const { payload } = result;
 
             const signer = chain === Chain.BitcoinCash ? stripPrefix(payload.address) : payload.address;
             const { signature } = payload;
@@ -995,21 +935,15 @@ async function getTrezorWallet<T extends Chain>({
           script_type: resolvedScriptType.input,
         }));
 
-        const result = await TrezorConnect.signTransaction({
-          coin,
-          inputs: trezorInputs,
-          outputs,
-          refTxs: buildTrezorRefTxs(chain, inputs) as never,
-        });
+        const result = await TrezorConnect.signTransaction({ coin, inputs: trezorInputs, outputs });
 
         if (result.success) {
           return result.payload.serializedTx;
         }
 
-        const payload = result.payload as { error?: string; code?: string };
         throw new SwapKitError({
           errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain, code: payload?.code ?? "unknown", error: payload?.error ?? "unknown", payload },
+          info: { chain, code: result.error.code, error: result.error.message },
         });
       };
 
@@ -1107,7 +1041,6 @@ async function getTrezorWallet<T extends Chain>({
 
         const result = await TrezorConnect.signTransaction({
           coin,
-          ...TREZOR_KEEP_SESSION_PARAMS,
           inputs: trezorInputs,
           locktime: tx.lockTime,
           outputs,
@@ -1115,10 +1048,9 @@ async function getTrezorWallet<T extends Chain>({
         });
 
         if (!result.success) {
-          const payload = result.payload as { error?: string; code?: string };
           throw new SwapKitError({
             errorKey: "wallet_trezor_failed_to_sign_transaction",
-            info: { chain, code: payload?.code ?? "unknown", error: payload?.error ?? "unknown", payload },
+            info: { chain, code: result.error.code, error: result.error.message },
           });
         }
 
@@ -1191,23 +1123,15 @@ async function getTrezorWallet<T extends Chain>({
           return result.payload.serializedTx;
         }
 
-        const payload = result.payload as { error?: string; code?: string };
         throw new SwapKitError({
           errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain, code: payload?.code ?? "unknown", error: payload?.error ?? "unknown", payload },
+          info: { chain, code: result.error.code, error: result.error.message },
         });
       };
 
       const signTransactionWithMultipleInputs = async (
         tx: Transaction,
-        inputs: Array<{
-          derivationIndex: number;
-          hash: string;
-          index: number;
-          isChange: boolean;
-          txHex?: string;
-          value: number;
-        }>,
+        inputs: Array<{ derivationIndex: number; hash: string; index: number; isChange: boolean; value: number }>,
         memo = "",
       ) => {
         await assertTransactionCarriesMemo(tx, memo, chain);
@@ -1239,12 +1163,7 @@ async function getTrezorWallet<T extends Chain>({
           };
         });
 
-        const result = await TrezorConnect.signTransaction({
-          coin,
-          inputs: trezorInputs,
-          outputs,
-          refTxs: buildTrezorRefTxs(chain, inputs) as never,
-        });
+        const result = await TrezorConnect.signTransaction({ coin, inputs: trezorInputs, outputs });
 
         if (result.success) {
           return result.payload.serializedTx;
@@ -1252,7 +1171,7 @@ async function getTrezorWallet<T extends Chain>({
 
         throw new SwapKitError({
           errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain, error: (result.payload as { error: string; code?: string }).error },
+          info: { chain, code: result.error.code, error: result.error.message },
         });
       };
 
@@ -1268,7 +1187,6 @@ async function getTrezorWallet<T extends Chain>({
           hash: string;
           index: number;
           value: number;
-          txHex?: string;
           derivationIndex: number;
           isChange: boolean;
           address: string;
@@ -1285,7 +1203,7 @@ async function getTrezorWallet<T extends Chain>({
         const { tx, inputs: selectedInputs } = await toolbox.createTransaction({
           assetValue: assetValue as any,
           feeRate: txFeeRate,
-          fetchTxHex: chain === Chain.Dash,
+          fetchTxHex: false,
           memo,
           recipient,
           sender: address,
@@ -1293,12 +1211,7 @@ async function getTrezorWallet<T extends Chain>({
 
         const inputsWithDerivation = selectedInputs.map((input: { hash: string; index: number; value: number }) => {
           const utxoInfo = utxos.find((u) => u.hash === input.hash && u.index === input.index);
-          return {
-            ...input,
-            derivationIndex: utxoInfo?.derivationIndex ?? 0,
-            isChange: utxoInfo?.isChange ?? false,
-            txHex: utxoInfo?.txHex,
-          };
+          return { ...input, derivationIndex: utxoInfo?.derivationIndex ?? 0, isChange: utxoInfo?.isChange ?? false };
         });
 
         const signedTxHex = await signTransactionWithMultipleInputs(tx as Transaction, inputsWithDerivation, memo);
@@ -1328,7 +1241,7 @@ async function getTrezorWallet<T extends Chain>({
         const { tx, inputs } = await createTxMethod({
           ...rest,
           feeRate,
-          fetchTxHex: chain === Chain.Dash,
+          fetchTxHex: false,
           memo,
           recipient,
           sender: address,
@@ -1362,15 +1275,15 @@ async function getTrezorWallet<T extends Chain>({
         if (cached) return cached;
 
         const result = await TrezorConnect.getPublicKey({ coin, path });
-        const { success, payload } = result;
 
-        if (!success) {
+        if (!result.success) {
           throw new SwapKitError({
             errorKey: "wallet_trezor_failed_to_get_public_key",
-            info: { chain, error: (payload as { error: string; code?: string }).error || "Unknown error" },
+            info: { chain, code: result.error.code, error: result.error.message },
           });
         }
 
+        const { payload } = result;
         const xpub = normalizeTrezorExtendedPublicKey(payload.xpub, utxoChain);
         const xpubSegwit = tryNormalizeTrezorExtendedPublicKey(payload.xpubSegwit, utxoChain);
         const info = {
@@ -1407,16 +1320,13 @@ async function getTrezorWallet<T extends Chain>({
         const resolvedAccountPath = getUTXOAccountPath({ accountIndex, chain: utxoChain, derivationPath });
         const fullPath = `${derivationPathToString(resolvedAccountPath)}/${Number(change)}/${index}`;
 
-        const { success, payload } = await TrezorConnect.getAddress({
-          coin,
-          ...TREZOR_KEEP_SESSION_PARAMS,
-          path: fullPath,
-          showOnTrezor: false,
-        });
+        const addressResult = await TrezorConnect.getAddress({ coin, path: fullPath, showOnTrezor: false });
 
-        if (!success) {
+        if (!addressResult.success) {
           return undefined;
         }
+
+        const { payload } = addressResult;
 
         let finalAddress = payload.address;
         if (chain === Chain.BitcoinCash) {
@@ -1426,7 +1336,6 @@ async function getTrezorWallet<T extends Chain>({
 
         const pubKeyResult = await TrezorConnect.getPublicKey({
           coin,
-          ...TREZOR_KEEP_SESSION_PARAMS,
           path: fullPath,
           scriptType: resolvedScriptType.input,
           showOnTrezor: false,
@@ -1467,14 +1376,14 @@ async function getTrezorWallet<T extends Chain>({
           showOnTrezor: false,
         }));
 
-        const { success, payload } = await TrezorConnect.getAddress({ ...TREZOR_KEEP_SESSION_PARAMS, bundle: paths });
+        const bundleResult = await TrezorConnect.getAddress({ bundle: paths });
 
-        if (!success || !Array.isArray(payload)) {
+        if (!bundleResult.success || !Array.isArray(bundleResult.payload)) {
           return [];
         }
 
         const addresses = await Promise.all(
-          payload.map(async (result, i) => {
+          bundleResult.payload.map(async (result, i) => {
             let finalAddress = result.address;
             if (chain === Chain.BitcoinCash) {
               const bchToolbox = await getUtxoToolbox(chain as typeof Chain.BitcoinCash);
@@ -1499,7 +1408,7 @@ async function getTrezorWallet<T extends Chain>({
         chain,
         deriveAddress: deriveAddressAtIndex,
         getBalance: toolbox.getBalance,
-        getUtxos: (addr: string) => getUtxoApi(chain).getUtxos({ address: addr, fetchTxHex: true }),
+        getUtxos: (addr: string) => getUtxoApi(chain).getUtxos({ address: addr, fetchTxHex: false }),
       });
 
       return {
@@ -1530,14 +1439,14 @@ export async function getTrezorExtendedPublicKey(
   derivationPath?: DerivationPathArray,
   { accountIndex }: { accountIndex?: number } = {},
 ): Promise<HardwareExtendedPublicKeyInfo | undefined> {
-  if (![Chain.BitcoinCash, Chain.Bitcoin, Chain.Dash, Chain.Dogecoin, Chain.Litecoin, Chain.Zcash].includes(chain)) {
+  if (![Chain.BitcoinCash, Chain.Bitcoin, Chain.Dogecoin, Chain.Litecoin, Chain.Zcash].includes(chain)) {
     throw new SwapKitError({ errorKey: "wallet_chain_not_supported", info: { chain, wallet: WalletOption.TREZOR } });
   }
 
-  const { TrezorConnect } = await initTrezorConnect();
+  const TrezorConnect = await initTrezorConnect();
   const utxoChain = chain as UTXOChain;
   const resolvedDerivationPath = derivationPath ?? (NetworkDerivationPath[chain] as DerivationPathArray);
-  const coin = chain.toLowerCase();
+  const coin = chain.toLowerCase() as CoinSymbol;
 
   const resolvedAccountPath = getUTXOAccountPath({
     accountIndex,
@@ -1549,14 +1458,16 @@ export async function getTrezorExtendedPublicKey(
   const cached = trezorXpubCache.get(cacheKey);
   if (cached) return cached;
 
-  const { success, payload } = await TrezorConnect.getPublicKey({ coin, path, showOnTrezor: true });
+  const result = await TrezorConnect.getPublicKey({ coin, path, showOnTrezor: true });
 
-  if (!success) {
+  if (!result.success) {
     throw new SwapKitError({
       errorKey: "wallet_trezor_failed_to_get_public_key",
-      info: { chain, error: (payload as { error: string; code?: string }).error || "Unknown error" },
+      info: { chain, code: result.error.code, error: result.error.message },
     });
   }
+
+  const { payload } = result;
 
   const info = {
     accountIndex: getUTXOAccountIndexFromPath(resolvedAccountPath),
@@ -1588,52 +1499,7 @@ export const trezorWallet = createWallet({
         });
       }
 
-      const TrezorConnect = (await import("@trezor/connect-web")).default;
-
-      const trezorConfig = SKConfig.get("integrations").trezor as Record<string, unknown> | undefined;
-      const {
-        connectSrc,
-        coreMode,
-        debug,
-        interactionTimeout,
-        lazyLoad,
-        pendingTransportEvent,
-        popup,
-        transportReconnect,
-        transports,
-        ...manifestConfig
-      } = trezorConfig ?? {};
-      const manifest = {
-        ...manifestConfig,
-        appName: getTrezorManifestValue(trezorConfig?.appName, DEFAULT_TREZOR_MANIFEST.appName),
-        appUrl: getTrezorManifestValue(trezorConfig?.appUrl, getDefaultTrezorAppUrl()),
-        email: getTrezorManifestValue(trezorConfig?.email, DEFAULT_TREZOR_MANIFEST.email),
-      };
-      const isLocalhost =
-        typeof globalThis.location !== "undefined" && ["localhost", "127.0.0.1"].includes(globalThis.location.hostname);
-      const resolvedCoreMode = normalizeTrezorCoreMode(coreMode) ?? DEFAULT_TREZOR_CORE_MODE;
-      const resolvedTransports = normalizeTrezorTransports(transports) ?? DEFAULT_TREZOR_TRANSPORTS;
-
-      if (trezorSessionDispose) {
-        await trezorSessionDispose;
-      }
-
-      if (isLocalhost) {
-        await TrezorConnect.dispose();
-      }
-
-      await TrezorConnect.init({
-        connectSrc: connectSrc as string | undefined,
-        coreMode: resolvedCoreMode,
-        debug: debug as boolean | undefined,
-        interactionTimeout: interactionTimeout as number | undefined,
-        lazyLoad: (lazyLoad as boolean | undefined) ?? false,
-        manifest,
-        pendingTransportEvent: pendingTransportEvent as boolean | undefined,
-        popup: (popup as boolean | undefined) ?? true,
-        transportReconnect: transportReconnect as boolean | undefined,
-        transports: resolvedTransports,
-      });
+      await initTrezorConnect();
 
       const wallet = await getTrezorWallet({ address, chain, derivationPath });
 
@@ -1654,7 +1520,6 @@ export const trezorWallet = createWallet({
     [Chain.Bitcoin]: { direct: true, message: true },
     [Chain.BitcoinCash]: { direct: true, message: true },
     [Chain.Cardano]: { direct: true },
-    [Chain.Dash]: { direct: true, message: true },
     [Chain.Ethereum]: { direct: true, typedData: true },
     [Chain.Gnosis]: { direct: true, typedData: true },
     [Chain.Dogecoin]: { direct: true, message: true },
@@ -1683,7 +1548,6 @@ export const trezorWallet = createWallet({
     Chain.Bitcoin,
     Chain.BitcoinCash,
     Chain.Cardano,
-    Chain.Dash,
     Chain.Dogecoin,
     Chain.Ethereum,
     Chain.Gnosis,

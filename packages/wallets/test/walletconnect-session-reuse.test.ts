@@ -12,16 +12,12 @@ import {
   DEFAULT_TRON_METHODS,
   getPreferredSession,
   getSessionSigningSupport,
+  getSessionsCoveringChains,
   getSharedSignClient,
   type WalletconnectLifecycleClient,
 } from "../src/walletconnect";
 import { chainToChainId } from "../src/walletconnect/helpers";
-import {
-  getConnectionNamespaces,
-  getOptionalNamespaces,
-  getSupportedEventsByNamespace,
-  getSupportedMethodsByNamespace,
-} from "../src/walletconnect/namespaces";
+import { getConnectionNamespaces } from "../src/walletconnect/namespaces";
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -105,49 +101,17 @@ const makeLifecycleClient = (storedSessions: SessionTypes.Struct[]) => {
 };
 
 describe("WalletConnect namespaces", () => {
-  it("includes namespaces introduced only by optional chains", () => {
-    const optionalChains = ["eip155:56", "cosmos:cosmoshub-4", "near:mainnet", "tron:0x2b6653dc"];
-    const optionalNamespaces = getOptionalNamespaces(["eip155:1"], optionalChains);
+  it("proposes every supported chain as optional with each namespace's methods and events", () => {
+    const namespaces = getConnectionNamespaces(["eip155:1", "eip155:56", "cosmos:cosmoshub-4", "tron:0x2b6653dc"]);
 
-    expect(Object.keys(optionalNamespaces)).toEqual(["eip155", "cosmos", "near", "tron"]);
-    expect(optionalNamespaces.eip155?.chains).toEqual(["eip155:56"]);
-    expect(optionalNamespaces.cosmos?.chains).toEqual(["cosmos:cosmoshub-4"]);
-    expect(optionalNamespaces.near?.chains).toEqual(["near:mainnet"]);
-    expect(optionalNamespaces.tron?.chains).toEqual(["tron:0x2b6653dc"]);
-
-    expect(optionalNamespaces.eip155?.methods).toEqual(Object.values(DEFAULT_EIP155_METHODS));
-    expect(optionalNamespaces.eip155?.events).toEqual(Object.values(DEFAULT_EIP_155_EVENTS));
-    expect(optionalNamespaces.cosmos?.methods).toEqual(Object.values(DEFAULT_COSMOS_METHODS));
-    expect(optionalNamespaces.cosmos?.events).toEqual([]);
-    expect(optionalNamespaces.near?.methods).toEqual(Object.values(DEFAULT_NEAR_METHODS));
-    expect(optionalNamespaces.near?.events).toEqual([]);
-    expect(optionalNamespaces.tron?.methods).toEqual(Object.values(DEFAULT_TRON_METHODS));
-    expect(optionalNamespaces.tron?.events).toEqual([]);
-  });
-
-  it("builds required and optional namespace sections", () => {
-    expect(
-      getConnectionNamespaces({ optionalChains: ["eip155:56", "near:mainnet"], requiredChains: ["eip155:1"] }),
-    ).toEqual({
-      optionalNamespaces: {
-        eip155: {
-          chains: ["eip155:56"],
-          events: getSupportedEventsByNamespace("eip155"),
-          methods: getSupportedMethodsByNamespace("eip155"),
-        },
-        near: {
-          chains: ["near:mainnet"],
-          events: getSupportedEventsByNamespace("near"),
-          methods: getSupportedMethodsByNamespace("near"),
-        },
+    expect(namespaces).toEqual({
+      cosmos: { chains: ["cosmos:cosmoshub-4"], events: [], methods: Object.values(DEFAULT_COSMOS_METHODS) },
+      eip155: {
+        chains: ["eip155:1", "eip155:56"],
+        events: Object.values(DEFAULT_EIP_155_EVENTS),
+        methods: Object.values(DEFAULT_EIP155_METHODS),
       },
-      requiredNamespaces: {
-        eip155: {
-          chains: ["eip155:1"],
-          events: getSupportedEventsByNamespace("eip155"),
-          methods: getSupportedMethodsByNamespace("eip155"),
-        },
-      },
+      tron: { chains: ["tron:0x2b6653dc"], events: [], methods: Object.values(DEFAULT_TRON_METHODS) },
     });
   });
 });
@@ -294,6 +258,36 @@ describe("WalletConnect session reuse", () => {
 
     expect(getPreferredSession([earlier, expired, later])).toBe(later);
     expect(getPreferredSession([expired])).toBeUndefined();
+  });
+});
+
+describe("getSessionsCoveringChains", () => {
+  const ethereum = chainToChainId(Chain.Ethereum);
+
+  it("reuses a session that signs on a requested chain, even if the wallet declined others", () => {
+    const session = makeSession({
+      expiry: now() + 60,
+      namespaces: {
+        [ethereum]: {
+          accounts: [`${ethereum}:0x123`],
+          events: [],
+          methods: [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION],
+        },
+      },
+      topic: "chain-keyed-ethereum",
+    });
+
+    expect(getSessionsCoveringChains([session], [Chain.Ethereum, Chain.Near])).toEqual([session]);
+  });
+
+  it("skips a session that cannot sign on any requested chain", () => {
+    const personalSignOnly = makeSession({
+      expiry: now() + 60,
+      namespaces: { eip155: { accounts: [`${ethereum}:0x123`], events: [], methods: ["personal_sign"] } },
+      topic: "personal-sign-only",
+    });
+
+    expect(getSessionsCoveringChains([personalSignOnly], [Chain.Ethereum, Chain.Near])).toEqual([]);
   });
 });
 

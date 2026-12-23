@@ -4,6 +4,7 @@ import {
   emitHostEvent,
   getTransactionStatusChanges,
   type SwapKitWidgetQuoteStatus,
+  toBalances,
   toTxStatusDetail,
   useHostElement,
 } from "../lib/host-events";
@@ -12,9 +13,10 @@ import { useSwapKit } from "../swapkit-context";
 
 export function useHostEventsBridge() {
   const host = useHostElement();
-  const { connectedWallets } = useSwapKit();
+  const { balancesByChain, connectedWallets } = useSwapKit();
   const chainsKey = [...connectedWallets.keys()].sort().join(",");
   const lastChainsKey = useRef("");
+  const lastBalancesKey = useRef("[]");
 
   useEffect(() => {
     if (!host || chainsKey === lastChainsKey.current) return;
@@ -22,6 +24,15 @@ export function useHostEventsBridge() {
     const chains = chainsKey ? (chainsKey.split(",") as Chain[]) : [];
     emitHostEvent(host, chains.length ? "sk:wallet-connected" : "sk:wallet-disconnected", { chains });
   }, [host, chainsKey]);
+
+  useEffect(() => {
+    if (!host) return;
+    const balances = toBalances(balancesByChain);
+    const balancesKey = JSON.stringify(balances);
+    if (balancesKey === lastBalancesKey.current) return;
+    lastBalancesKey.current = balancesKey;
+    emitHostEvent(host, "sk:balances", { balances });
+  }, [host, balancesByChain]);
 
   useEffect(() => {
     if (!host) return;

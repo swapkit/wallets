@@ -53,6 +53,12 @@ async function searchChain(params: TokenSearchParams) {
   return resolveTokenSearchAssets(tokens);
 }
 
+export async function isListedToken(asset: AssetValue) {
+  const identifier = asset.toString().toLowerCase();
+  const assets = await searchChain({ chain: asset.chain, query: asset.address || asset.ticker });
+  return assets.some((found) => found.asset.toString().toLowerCase() === identifier);
+}
+
 // Each network's results are cached on their own, so changing the network filter only requests what is missing.
 function searchTokens(
   queryClient: ReturnType<typeof useSwapKitQueryClient>,
