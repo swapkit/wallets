@@ -256,14 +256,14 @@ export function useFilteredSortedAssets(options?: {
     return byChain;
   }, [categoryTokens]);
 
-  // Search results and category lists carry the flag too, which covers tokens verified after the list was fetched.
+  // Search results and the open category carry the flag too. Other categories would outrank ETH while the verified list is missing.
   const verifiedTokens = useMemo(() => {
-    const flagged = [...tokenSearchAssets, ...categoryApiAssets].filter(({ isVerified }) => isVerified);
+    const flagged = [...tokenSearchAssets, ...(categoryTokens?.assets ?? [])].filter(({ isVerified }) => isVerified);
     if (flagged.length === 0) return verifiedTokenList;
     const merged = new Set(verifiedTokenList);
     for (const { asset } of flagged) merged.add(verifiedTokenKey(asset.toString()));
     return merged as ReadonlySet<string>;
-  }, [tokenSearchAssets, categoryApiAssets, verifiedTokenList]);
+  }, [tokenSearchAssets, categoryTokens?.assets, verifiedTokenList]);
 
   // Static token lists have no names. The verified list's name is a consensus across providers, so search only fills gaps.
   const tokenNames = useMemo(() => {
