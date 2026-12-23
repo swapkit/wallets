@@ -1,21 +1,36 @@
 import type { AssetValue } from "@swapkit/helpers";
 import { useEffect, useMemo, useRef } from "react";
+import { verifiedTokenKey } from "../lib/verified-tokens";
 
-/** Keeps rows already on screen in place until `view` changes. New ones go after them. */
+const MAX_ROWS = 100;
+
+// The full token lists can bring a token already shown with its ticker in another case
+const rowKey = (asset: AssetValue) => `${asset.ticker.toLowerCase()}|${verifiedTokenKey(asset.toString())}`;
+
+/** Splits the list into balances and the rest. Rows on screen keep their place and group until `view` changes. */
 export function useStableOrder({ assets, isShown, view }: { assets: AssetValue[]; isShown: boolean; view: string }) {
-  const shown = useRef({ positions: new Map<string, number>(), view: "" });
+  const shown = useRef({ held: [] as string[], rest: [] as string[], view: "" });
 
-  const ordered = useMemo(() => {
-    const { positions, view: shownView } = shown.current;
-    if (shownView !== view) return assets;
-    const position = (asset: AssetValue) => positions.get(asset.toString()) ?? positions.size;
-    return [...assets].sort((a, b) => position(a) - position(b));
+  const rows = useMemo(() => {
+    const byKey = new Map(assets.map((asset) => [rowKey(asset), asset]));
+    const unique = [...byKey.values()];
+    // Only the rest is capped, a balance is always listed
+    const held = unique.filter((asset) => asset.getValue("number") > 0);
+    const rest = unique.filter((asset) => !(asset.getValue("number") > 0)).slice(0, MAX_ROWS);
+
+    const onScreen = new Set([...shown.current.held, ...shown.current.rest]);
+    if (shown.current.view !== view || onScreen.size === 0) return { held, rest };
+
+    const keep = (keys: string[]) => keys.flatMap((key) => byKey.get(key) ?? []);
+    // Late tokens go below, past the cap if needed, so none that ranks among the first is hidden
+    const late = [...held, ...rest].filter((asset) => !onScreen.has(rowKey(asset)));
+    return { held: keep(shown.current.held), rest: [...keep(shown.current.rest), ...late] };
   }, [assets, view]);
 
   useEffect(() => {
     if (!isShown) return;
-    shown.current = { positions: new Map(ordered.map((asset, index) => [asset.toString(), index])), view };
-  }, [isShown, ordered, view]);
+    shown.current = { held: rows.held.map(rowKey), rest: rows.rest.map(rowKey), view };
+  }, [isShown, rows, view]);
 
-  return ordered;
+  return rows;
 }

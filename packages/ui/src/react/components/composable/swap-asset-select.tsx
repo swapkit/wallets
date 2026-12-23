@@ -129,12 +129,13 @@ export function SwapAssetSelectTokenDialog({
   const assetFilter = useStore(assetFilterStore);
 
   const {
-    assets,
     filters,
     hasCategoryError,
+    held,
     isLoading,
     isLoadingSwapTo,
     isSearchingTokens,
+    rest,
     rwaTokens,
     setFilters,
     tokenLogoUrls,
@@ -178,20 +179,6 @@ export function SwapAssetSelectTokenDialog({
     setSelectedNetworks([]);
     setFilters((f) => ({ ...f, searchQuery: "" }));
   }, [setFilters]);
-
-  // Split into held vs rest. `assets` from the hook is already sorted balance-first,
-  // but the visual grouping requires explicit partitioning.
-  // Balances are never cut by the 100-row cap, which applies to the rest of the list.
-  const { held, rest } = useMemo(() => {
-    const all = assets ?? [];
-    const h: typeof all = [];
-    const r: typeof all = [];
-    for (const a of all) {
-      if ((a?.getValue?.("number") ?? 0) > 0) h.push(a);
-      else if (r.length < 100) r.push(a);
-    }
-    return { held: h, rest: r };
-  }, [assets]);
 
   return (
     <Dialog {...modal}>
@@ -291,64 +278,59 @@ export function SwapAssetSelectTokenDialog({
 
         {/* Scrollable grouped list. DialogContent is a fixed height on desktop (620px), so flex-1 here fills the remaining space. */}
         <div className="sk-ui--mx-6 sk-ui--mb-4 sk-ui-relative sk-ui-flex sk-ui-min-h-0 sk-ui-flex-1 sk-ui-flex-col sk-ui-overflow-auto sk-ui-px-6 sk-ui-pb-6 [&::-webkit-scrollbar]:sk-ui-hidden [scrollbar-width:none]">
-          {isLoading && (
+          {isLoading ? (
             <div className="sk-ui-flex sk-ui-flex-1 sk-ui-items-center sk-ui-justify-center sk-ui-gap-2 sk-ui-py-10 sk-ui-text-muted-foreground">
               <Loader2Icon className="sk-ui-size-4 sk-ui-animate-spin" />
               <span className="sk-ui-text-sm">{isLoadingSwapTo ? "Finding available pairs…" : "Loading tokens…"}</span>
             </div>
-          )}
-
-          {!isLoading && held.length === 0 && rest.length === 0 ? (
-            category !== "all" && (searchQuery || hasCategoryError) ? (
-              <TokenCategoryEmptyState
-                category={category}
-                hasError={hasCategoryError}
-                onSearchAll={() => setCategory("all")}
-                query={searchQuery}
-              />
-            ) : (
-              <div className="sk-ui-flex sk-ui-flex-1 sk-ui-flex-col sk-ui-items-center sk-ui-justify-center sk-ui-gap-2 sk-ui-py-10 sk-ui-text-center">
-                <span className="sk-ui-font-medium sk-ui-text-foreground">{emptyState.title}</span>
-                <span
-                  className={cn(
-                    "sk-ui-text-muted-foreground sk-ui-text-sm",
-                    assetFilter?.emptyState && "sk-ui-max-w-[280px]",
-                  )}>
-                  {emptyState.body}
-                </span>
-                {hasActiveFilters && (
-                  <Button className="sk-ui-mt-1" onClick={clearFilters} size="sm" variant="ghost">
-                    Clear filters
-                  </Button>
-                )}
-              </div>
-            )
-          ) : !isLoading ? (
+          ) : held.length > 0 || rest.length > 0 ? (
             <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-4">
               {[
                 { assets: held, key: "held", title: "Your balances" },
                 { assets: rest, key: "rest", title: getCategoryGroupTitle(category, singleChainName) },
-              ].map(
-                (group) =>
-                  group.assets.length > 0 && (
-                    <RowGroup card key={group.key} title={group.title}>
-                      {group.assets.map((asset) => (
-                        <TokenSelectRow
-                          asset={asset}
-                          isRwa={category === "all" && rwaTokens.has(verifiedTokenKey(asset.toString()))}
-                          isVerified={isVerifiedAsset(verifiedTokens, asset)}
-                          key={`swap-asset-${group.key}-${asset.toString()}-${asset.chainId}`}
-                          logoURI={tokenLogoUrls.get(asset.toString())}
-                          name={getTokenName(tokenNames, asset)}
-                          onSelect={(identifier) => modal.resolve({ confirmed: true, data: identifier })}
-                          priceUSD={pricesByTokenId?.get(asset.toString())?.priceUSD}
-                        />
-                      ))}
-                    </RowGroup>
-                  ),
+              ]
+                .filter((group) => group.assets.length > 0)
+                .map((group) => (
+                  <RowGroup card key={group.key} title={group.title}>
+                    {group.assets.map((asset) => (
+                      <TokenSelectRow
+                        asset={asset}
+                        isRwa={category === "all" && rwaTokens.has(verifiedTokenKey(asset.toString()))}
+                        isVerified={isVerifiedAsset(verifiedTokens, asset)}
+                        key={`swap-asset-${group.key}-${asset.toString()}-${asset.chainId}`}
+                        logoURI={tokenLogoUrls.get(asset.toString())}
+                        name={getTokenName(tokenNames, asset)}
+                        onSelect={(identifier) => modal.resolve({ confirmed: true, data: identifier })}
+                        priceUSD={pricesByTokenId?.get(asset.toString())?.priceUSD}
+                      />
+                    ))}
+                  </RowGroup>
+                ))}
+            </div>
+          ) : category !== "all" && (searchQuery || hasCategoryError) ? (
+            <TokenCategoryEmptyState
+              category={category}
+              hasError={hasCategoryError}
+              onSearchAll={() => setCategory("all")}
+              query={searchQuery}
+            />
+          ) : (
+            <div className="sk-ui-flex sk-ui-flex-1 sk-ui-flex-col sk-ui-items-center sk-ui-justify-center sk-ui-gap-2 sk-ui-py-10 sk-ui-text-center">
+              <span className="sk-ui-font-medium sk-ui-text-foreground">{emptyState.title}</span>
+              <span
+                className={cn(
+                  "sk-ui-text-muted-foreground sk-ui-text-sm",
+                  assetFilter?.emptyState && "sk-ui-max-w-[280px]",
+                )}>
+                {emptyState.body}
+              </span>
+              {hasActiveFilters && (
+                <Button className="sk-ui-mt-1" onClick={clearFilters} size="sm" variant="ghost">
+                  Clear filters
+                </Button>
               )}
             </div>
-          ) : null}
+          )}
         </div>
       </DialogContent>
     </Dialog>
