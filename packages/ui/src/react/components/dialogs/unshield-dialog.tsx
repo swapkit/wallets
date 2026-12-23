@@ -12,14 +12,17 @@ import {
   persistAleoUnshieldResumeTransaction,
   removeAleoShieldedDeliveryHashes,
 } from "../../lib/aleo-shielded-deliveries";
+import {
+  ALEO_UNSHIELD_RESERVE_MICROCREDITS,
+  getPlannedUnshieldAmount,
+  getResumedUnshieldAmount,
+} from "../../lib/aleo-unshield-amount";
 import { truncateMiddle } from "../../lib/truncate";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 
 const ALEO_HASH_TRUNCATION = { end: 6, start: 10 };
 const MICRO_CREDITS_PER_ALEO = 1_000_000n;
-// The SDK keeps a 0.01 ALEO fee record, and credits.aleo/split burns another 0.01 to create it
-const DEFAULT_FEE_RECORD_MICROCREDITS = 20_000n;
 
 type UnshieldState = "idle" | "fetching" | "confirm" | "proving" | "confirming" | "success" | "error";
 type AleoRecord = Awaited<ReturnType<AleoWallet["getRecords"]>>[number];
@@ -65,18 +68,6 @@ function extractSplitTransactionId(error: unknown) {
   }
 
   return undefined;
-}
-
-function getPlannedUnshieldAmount(records: readonly AleoRecord[]) {
-  const unspent = records.filter((record) => !record.spent).sort((a, b) => (a.microcredits < b.microcredits ? -1 : 1));
-  const [onlyRecord] = unspent;
-  if (!onlyRecord) return 0n;
-  if (unspent.length === 1) {
-    return onlyRecord.microcredits > DEFAULT_FEE_RECORD_MICROCREDITS
-      ? onlyRecord.microcredits - DEFAULT_FEE_RECORD_MICROCREDITS
-      : 0n;
-  }
-  return unspent.at(-1)?.microcredits ?? 0n;
 }
 
 export const UnshieldDialog = ({
@@ -247,6 +238,9 @@ export const UnshieldDialog = ({
     setErrorMessage("");
 
     try {
+      setUnshieldedMicrocredits(
+        getResumedUnshieldAmount(await wallet.getRecords({ transactionIds: [resumeTransactionId] })),
+      );
       const result = await wallet.unshield({ transactionId: resumeTransactionId });
       await completeUnshield(result);
     } catch (error) {
@@ -325,7 +319,7 @@ export const UnshieldDialog = ({
                 ? " Each pass unshields the largest record — the remainder stays shielded and can be unshielded next."
                 : ""}
               {plannedMicrocredits === 0n
-                ? ` This record is smaller than the ${formatMicrocredits(DEFAULT_FEE_RECORD_MICROCREDITS)} ALEO fee reserve, so it cannot cover its own unshield fee.`
+                ? ` This record is smaller than the ${formatMicrocredits(ALEO_UNSHIELD_RESERVE_MICROCREDITS)} ALEO fee reserve, so it cannot cover its own unshield fee.`
                 : ""}
             </p>
 
