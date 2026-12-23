@@ -30,14 +30,18 @@ for (const { chain, first, query } of [
         if (chain) await selector.filterChain(chain);
         await selector.search(query);
 
-        await expect(async () => {
+        const check = async () => {
           const rows = await selector.read();
           expect(rows[0]).toMatchObject({ key: first, verified: true });
           expect(rows.filter((row) => row.verified !== verified.has(row.key))).toEqual([]);
           const flags = rows.map((row) => row.verified);
           expect(flags, "look-alikes are listed too").toContain(false);
           expect(flags.lastIndexOf(true), "verified tokens come first").toBeLessThan(flags.indexOf(false));
-        }).toPass({ timeout: 15_000 });
+        };
+        await expect(check).toPass({ timeout: 15_000 });
+        // The search answer can arrive after the tokens the widget already knew, and must not change this
+        const settled = Date.now() + 2_000;
+        while (Date.now() < settled) await check();
         await selector.close();
       });
     }
