@@ -93,8 +93,7 @@ To review updates, for example once a week:
 
 1. `bun run extensions:check` lists the versions the store has.
 2. `bun run extensions:download <name>` saves the new package next to the current one without running it. It checks the publisher's signature and prints the permission changes and the values to pin.
-3. Wait about two weeks. The signature does not help if the publisher itself is compromised, and bad releases are usually reported and pulled in that time.
-4. Change the pin and run the tests with a throwaway wallet without funds first. Undo the pin if they fail.
+3. Change the pin and run the tests with a throwaway wallet without funds first. Undo the pin if they fail.
 
 ## Adding coverage
 

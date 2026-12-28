@@ -17,8 +17,8 @@ export const EXTENSIONS = {
   },
   okx: {
     id: "mcohilncbfahbmgdjkbpemcciiolgcge",
-    sha256: "48c2d677bdf21e0b5ce2990b10e16529b2d44345f29da40ebcb1824bdf81a48b",
-    version: "4.29.0",
+    sha256: "4917946375a7bcb50336c6b959deddee114036d922c47b88bcd86fc54495c4b6",
+    version: "4.30.0",
   },
   onekey: {
     id: "jnmbobjmhlngoefaiojfljckilhhlhcj",
