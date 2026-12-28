@@ -10,6 +10,7 @@ export const TEST_FUNDS = {
   "swap/aleo": { "ALEO.ALEO": "70.005" },
   "swap/avalanche": { "AVAX.AVAX": "0.25" },
   "swap/ethereum": { "ETH.ETH": "0.004" },
+  "swap/tron": { "TRON.TRX": "45" },
   "unshield/aleo": { "ALEO.ALEO": "1" },
 };
 

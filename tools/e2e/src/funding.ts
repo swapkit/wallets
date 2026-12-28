@@ -21,6 +21,7 @@ export const ASSETS = {
   "DOGE.DOGE": { buyOn: "", decimals: 8 },
   "ETH.ETH": { buyOn: "", decimals: 18 },
   "NEAR.NEAR": { buyOn: "NEAR", decimals: 24 },
+  "TRON.TRX": { buyOn: "", decimals: 6 },
 };
 
 export type Asset = keyof typeof ASSETS;
