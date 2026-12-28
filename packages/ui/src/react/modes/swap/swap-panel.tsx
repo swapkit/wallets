@@ -429,6 +429,14 @@ export function SwapPanel({
         });
       }
 
+      if (getErrorKey(error) === "toolbox_tron_broadcast_unconfirmed") {
+        toast.warning(
+          "We couldn’t confirm the payment. It may have gone through. Check your wallet activity or the explorer before you try again.",
+          { duration: 10_000, toasterId: SWAPKIT_WIDGET_TOASTER_ID },
+        );
+        return;
+      }
+
       toast.error(`Swap process failed: ${getErrorMessage(error)}`, { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
     } finally {
       finishOperation();
