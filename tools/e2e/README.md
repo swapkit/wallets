@@ -23,7 +23,7 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 | `E2E_KEYSTORE_JSON`, `E2E_KEYSTORE_PASSWORD` | Same wallet as an encrypted keystore |
 | `SWAPKIT_WIDGET_ID`, `SWAPKIT_WIDGET_KEY` | Widget key from the SwapKit dashboard, used for balances, quotes and tracking. The dev API needs its own. Only `select`, `history` and the tests that spend need it |
 | `SWAPKIT_API_ENV=dev` | Uses the dev API |
-| `E2E_MAX_SPEND_USD` | Most a run may swap in total, 10 by default |
+| `E2E_MAX_SPEND_USD` | Most a run may swap in total, 50 by default |
 | `E2E_NEAR_NAME` | A .near name of the test wallet, without `.near`, for `near-name`. If nobody has it, the test registers it for good |
 | `E2E_VIDEO=1` | Keeps the video of the tests that pass too, slowing each step down and holding each signing result for two seconds |
 | `E2E_WIDGET_URL` | Test an already running widget instead of starting the playground |
