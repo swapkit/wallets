@@ -30,3 +30,7 @@ export async function testWalletAddress(chain: Chain) {
 export function addressAtPath(chain: Chain, path: string, phrase: string) {
   return derive([`${chain}=${path}`], phrase)[chain]?.[0];
 }
+
+// Some accounts depend on the wallet and not only on the seed. Their address is noted once and must not change
+export const notedAddress = (walletName: string, chain: Chain) =>
+  process.env[`E2E_ADDRESS_${walletName}_${chain}`.toUpperCase()];

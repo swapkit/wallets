@@ -1,29 +1,9 @@
-import type { StoredTransaction, Widget } from "./widget";
+import type { Widget } from "./widget";
 
 const UNIT_SECONDS = { day: 86_400, hour: 3_600, minute: 60, second: 1 };
 
 export class History {
   constructor(private readonly widget: Widget) {}
-
-  // Fills the history of a browser that has none, as if these swaps had been made in it
-  seed(swaps: Pick<StoredTransaction, "buyAsset" | "hash" | "sellAsset">[]) {
-    const transactions = swaps.map((swap) => ({
-      ...swap,
-      chainId: "1",
-      id: `${swap.hash}-1`,
-      status: "pending",
-      timestamp: Date.now(),
-      type: "swap",
-    }));
-    return this.widget.page.addInitScript(
-      (value) => {
-        if (!localStorage.getItem("swapkit-transaction-history"))
-          localStorage.setItem("swapkit-transaction-history", value);
-      },
-      // Activity only lists limit orders until its filters are cleared
-      JSON.stringify({ state: { activityStatuses: [], activityTypes: [], transactions }, version: 0 }),
-    );
-  }
 
   open() {
     return this.widget.panel.locator("button:has(svg.lucide-history)").click();

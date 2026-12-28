@@ -6,7 +6,7 @@ import { WIDGET_ID, WIDGET_KEY } from "./api";
 import { assetBalance, readBalances } from "./balances";
 import { addressesFromSeed } from "./chains/addresses";
 import { ASSETS, type Asset } from "./funding";
-import { neededToLend, SEND_AMOUNTS, type SendChain, TEST_FUNDS } from "./needed-funds";
+import { SEND_AMOUNTS, type SendChain, TEST_FUNDS } from "./needed-funds";
 import { loadSeedPhrase } from "./seed";
 
 type Need = { amount: number; test: string };
@@ -37,7 +37,7 @@ const testNeeds = (asset: Asset): Need[] =>
   });
 
 const sendNeeds = (chain: Chain): Need[] =>
-  chain in SEND_AMOUNTS ? [{ amount: neededToLend(chain as SendChain), test: "wallet-mode/send" }] : [];
+  chain in SEND_AMOUNTS ? [{ amount: SEND_AMOUNTS[chain as SendChain].needed, test: "wallet-mode/send" }] : [];
 
 // Tests run one by one, so the balance has to cover the most demanding one
 async function describe(name: string, chain: Chain, needs: Need[], read: () => Promise<number>, buyable: boolean) {
@@ -81,6 +81,6 @@ const others = await Promise.all(
 );
 
 console.info(`Needed by the tests that spend:\n\n${needed.map(({ line }) => line).join("\n")}`);
-console.info("\nEmpty, so `wallet-mode/funded` leaves them out. Any amount is enough:\n");
+console.info("\nEmpty, so `wallet-mode/chains` cannot prepare a send there. Any amount is enough:\n");
 console.info(others.filter(Boolean).join("\n") || "None");
 process.exit(0);

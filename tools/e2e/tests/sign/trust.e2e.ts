@@ -1,6 +1,6 @@
 import { expect, test } from "../../src/fixtures";
 
-test.use({ newSeed: true, walletName: "trust" });
+test.use({ walletName: "trust" });
 
 const CHAINS = [
   { chain: "SOL", name: "Solana", other: "HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk", scheme: "Ed25519" },

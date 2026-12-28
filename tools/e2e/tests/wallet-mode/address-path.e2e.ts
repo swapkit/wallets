@@ -9,7 +9,7 @@ import { WalletMode } from "../../src/ui/wallet-mode";
 test.beforeEach(() => {
   test.info().skip(!BUNDLED_WIDGET, "Run it with `bun run test:wallet-mode`, which bundles the widget first");
 });
-test.use({ trace: "off", video: "off", walletName: "new-keystore" });
+test.use({ trace: "off", video: "off" });
 
 test("keystore switches to the next account of every chain that allows it", async ({ widget }) => {
   const mode = new WalletMode(widget);

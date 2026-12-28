@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type BrowserContext, chromium, type Page, type TestInfo } from "@playwright/test";
 import { type ExtensionName, ensureExtension, packagePath } from "../extensions";
-import { generateSeedPhrase, hasTestWallet, loadSeedPhrase, NO_WALLET, wrapInKeystore } from "../seed";
+import { hasTestWallet, loadSeedPhrase, NO_WALLET, wrapInKeystore } from "../seed";
 import { createTempFolder, removeFolder } from "../temp-folders";
 import { keplr } from "./keplr";
 import { createKeystoreDriver } from "./keystore";
@@ -18,8 +18,7 @@ const EXTENSION_DRIVERS = { keplr, metamask, okx, phantom, tronlink, trust } sat
 >;
 
 type ExtensionWalletName = keyof typeof EXTENSION_DRIVERS;
-// "keystore" is the test wallet; "new-keystore" is a wallet nobody has used, created for the test
-export type WalletName = ExtensionWalletName | "keystore" | "new-keystore";
+export type WalletName = ExtensionWalletName | "keystore";
 export type ConnectedWallet = {
   context: BrowserContext;
   driver: WalletDriver;
@@ -27,7 +26,7 @@ export type ConnectedWallet = {
   // A function, so printing the wallet never shows it
   seedPhrase: () => string;
 };
-type LaunchOptions = { newSeed: boolean; testInfo: TestInfo; video: boolean };
+type LaunchOptions = { testInfo: TestInfo; video: boolean };
 type LaunchedWallet = { close: () => Promise<void>; wallet: ConnectedWallet };
 
 const viewport = { height: 900, width: 1280 };
@@ -46,16 +45,14 @@ async function attachVideos(testInfo: TestInfo, videos: (string | undefined)[]) 
   }
 }
 
-// A browser with the wallet ready to be connected to the widget
-export async function launchWallet(name: WalletName, { newSeed, testInfo, video }: LaunchOptions) {
-  const isNew = newSeed || name === "new-keystore";
-  testInfo.skip(!isNew && !hasTestWallet(), NO_WALLET);
-  const seedPhrase = isNew ? generateSeedPhrase() : await loadSeedPhrase();
+// A browser with the test wallet ready to be connected to the widget
+export async function launchWallet(name: WalletName, { testInfo, video }: LaunchOptions) {
+  testInfo.skip(!hasTestWallet(), NO_WALLET);
+  const seedPhrase = await loadSeedPhrase();
 
-  if (name in EXTENSION_DRIVERS)
-    return launchExtension(name as ExtensionWalletName, seedPhrase, { newSeed, testInfo, video });
+  if (name in EXTENSION_DRIVERS) return launchExtension(name as ExtensionWalletName, seedPhrase, { testInfo, video });
   const driver = createKeystoreDriver(() => wrapInKeystore(seedPhrase));
-  return launchKeystore(driver, seedPhrase, { newSeed, testInfo, video });
+  return launchKeystore(driver, seedPhrase, { testInfo, video });
 }
 
 // The keystore wallet is part of the widget, so a plain browser is enough

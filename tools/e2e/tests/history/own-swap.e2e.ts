@@ -5,12 +5,12 @@ import { waitForSuccessfulTransaction } from "../../src/chains/evm";
 import { expect, test } from "../../src/fixtures";
 import { TEST_FUNDS } from "../../src/needed-funds";
 import { findOutputWithEstimate, hasEstimate } from "../../src/quotes";
-import type { TrackerAnswer } from "../../src/tracker";
 import { History, readTimeLeft } from "../../src/ui/history";
 
 const AMOUNT = "0.3";
 const CHAIN_NAMES: Record<string, string> = { "DOGE.DOGE": "Dogecoin", "ETH.ETH": "Ethereum", "LTC.LTC": "Litecoin" };
 
+type TrackerAnswer = { status?: string; transient?: { estimatedTimeToComplete?: number } };
 type Entry = { at: number; estimate?: number | null; line?: string | null; status?: string };
 
 test.use({ funds: TEST_FUNDS["history/own-swap"] });

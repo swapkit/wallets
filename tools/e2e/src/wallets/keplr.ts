@@ -17,15 +17,17 @@ export const keplr = simpleDriver({
       await field.fill(EXTENSION_PASSWORD);
     await page.getByRole("button", { exact: true, name: "Next" }).click();
     await page.getByRole("button", { exact: true, name: "Save" }).click({ timeout: 60_000 });
-    // Some runs also ask which Secret Network path to use, a chain the widget does not offer
+    // For chains where the seed has two accounts it asks which one to use, and the first is the one the SDK derives
     const created = page.getByText("Account Created!");
-    const choosePath = page.getByText("Select Account Derivation Path").filter({ visible: true });
-    await expect(created.or(choosePath).first()).toBeVisible({ timeout: 120_000 });
-    if (await choosePath.isVisible()) {
-      await page.getByText("SCRT", { exact: true }).filter({ visible: true }).first().click();
-      await page.getByRole("button", { exact: true, name: "Import" }).filter({ visible: true }).last().click();
-    }
-    await expect(created).toBeVisible({ timeout: 60_000 });
+    const paths = page.getByText(/^m\/44/).filter({ visible: true });
+    await expect(async () => {
+      await expect(created.or(paths).first()).toBeVisible();
+      if (await created.isVisible()) return;
+      await paths.first().click({ timeout: 3_000 });
+      const confirm = page.getByRole("button", { exact: true, name: "Import" }).filter({ visible: true }).last();
+      await confirm.click({ timeout: 3_000 });
+      await expect(created).toBeVisible();
+    }).toPass({ timeout: 120_000 });
     await page.close();
   },
   popupPath: "popup.html",

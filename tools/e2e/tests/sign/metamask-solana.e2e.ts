@@ -3,7 +3,7 @@ import { expect, test } from "../../src/fixtures";
 const MESSAGE = "SwapKit e2e: MetaMask signs on Solana, ñ €";
 const OTHER_ADDRESS = "vines1vzrYbzLMRdu58ou5XTby4qAqVRLmqo36NKPTg";
 
-test.use({ newSeed: true, walletName: "metamask" });
+test.use({ walletName: "metamask" });
 
 test("signs and verifies a Solana message with MetaMask", async ({ widget }) => {
   await widget.openWalletMode(["SOL"]);
