@@ -3,7 +3,7 @@ import { getErrorKey } from "./api-errors";
 
 const NETWORK_SWITCH_ERROR_KEY = "helpers_failed_to_switch_network";
 const USER_REJECTED_ERROR_KEY = "core_transaction_user_rejected";
-const REJECTION_PATTERN = /user (rejected|denied|cancel)|rejected by (the )?user|denied by (the )?user|0x6985/i;
+const REJECTION_PATTERN = /user (rejected|denied|cancel)|rejected by (the )?user|denied by (the )?user|0x6985\b/i;
 
 function isNetworkSwitchRejection(error: unknown) {
   if (getErrorKey(error) !== NETWORK_SWITCH_ERROR_KEY) return false;

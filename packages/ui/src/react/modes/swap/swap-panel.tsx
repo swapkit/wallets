@@ -37,7 +37,6 @@ import { isLedgerTronDataNotAllowedError, LEDGER_TRON_ALLOW_DATA_MESSAGE } from 
 import { getMaxAmountOption } from "../../lib/max-amount";
 import { getGasAsset, getGasShortfall, isInsufficientNetworkFeeError } from "../../lib/network-fee";
 import { getSubmitState } from "../../lib/submit-state";
-import { getUnconfirmedSwapMessage } from "../../lib/unconfirmed-swap";
 import { isUserRejection } from "../../lib/user-rejection";
 import { addSentryBreadcrumb, captureWidgetError, isErrorCaptured, setSentryContext } from "../../sentry";
 import { useTransactionHistoryStore } from "../../stores/transaction-history-store";
@@ -51,6 +50,7 @@ import {
   isStellarAccountNotFundedError,
   isStellarApprovalTx,
 } from "./approval";
+import { getUnconfirmedSwapMessage } from "./unconfirmed-swap";
 
 const DEFAULT_INPUT_ASSET = "BTC.BTC";
 const DEFAULT_OUTPUT_ASSET = "ETH.USDT-0XDAC17F958D2EE523A2206206994597C13D831EC7";
