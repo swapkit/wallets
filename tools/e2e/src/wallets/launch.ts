@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type BrowserContext, chromium, type Page, type TestInfo } from "@playwright/test";
 import { type ExtensionName, ensureExtension, packagePath } from "../extensions";
-import { generateSeedPhrase, hasTestWallet, loadKeystore, loadSeedPhrase, NO_WALLET, wrapInKeystore } from "../seed";
+import { generateSeedPhrase, hasTestWallet, loadSeedPhrase, NO_WALLET, wrapInKeystore } from "../seed";
 import { createTempFolder, removeFolder } from "../temp-folders";
 import { bitget } from "./bitget";
 import { keplr } from "./keplr";
@@ -56,7 +56,7 @@ export async function launchWallet(name: WalletName, { newSeed, testInfo, video 
 
   if (name in EXTENSION_DRIVERS)
     return launchExtension(name as ExtensionWalletName, seedPhrase, { newSeed, testInfo, video });
-  const driver = createKeystoreDriver(isNew ? () => wrapInKeystore(seedPhrase) : loadKeystore);
+  const driver = createKeystoreDriver(() => wrapInKeystore(seedPhrase));
   return launchKeystore(driver, seedPhrase, { newSeed, testInfo, video });
 }
 

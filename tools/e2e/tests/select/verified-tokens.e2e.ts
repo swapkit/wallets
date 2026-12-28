@@ -1,6 +1,9 @@
 import { expect, test } from "../../src/fixtures";
+import { needsUnreleased } from "../../src/known-issues";
 import { TokenSelector, tokenKey } from "../../src/ui/token-selector";
 import type { Widget } from "../../src/ui/widget";
+
+test.beforeEach(() => needsUnreleased("wallets PR 291 and sdk PR 587"));
 
 // The wallet is never connected: the selector works without one
 test.use({ walletName: "new-keystore" });

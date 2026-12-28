@@ -2,9 +2,9 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Locator, test } from "@playwright/test";
+import { addToBudget, parseSpendLimit } from "./budget";
 
-const FUNDS_TAG = "@funds";
-const MAX_SPEND_USD = Number(process.env.E2E_MAX_SPEND_USD ?? "50");
+export const FUNDS_TAG = "@funds";
 
 // Called before anything is broadcast: a test that forgot its tag would otherwise spend in a normal run
 export function assertMaySpend() {
@@ -16,10 +16,8 @@ export function assertMaySpend() {
 export function assertWithinBudget(usd: number) {
   const ledger = join(tmpdir(), `swapkit-e2e-spend-${process.env.E2E_RUN_ID}`);
   const spent = existsSync(ledger) ? Number(readFileSync(ledger, "utf8")) : 0;
-  if (!(usd > 0)) throw new Error("Refusing to swap: the widget shows no price for the amount");
-  if (spent + usd > MAX_SPEND_USD)
-    throw new Error(`Refusing to swap $${usd}: this run already swapped $${spent.toFixed(2)} of $${MAX_SPEND_USD}`);
-  writeFileSync(ledger, String(spent + usd));
+  const total = addToBudget({ limit: parseSpendLimit(process.env.E2E_MAX_SPEND_USD), spent, usd });
+  writeFileSync(ledger, String(total));
 }
 
 // The first dollar amount of the Confirm swap dialog is what the wallet pays

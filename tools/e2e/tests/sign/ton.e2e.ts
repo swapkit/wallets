@@ -1,6 +1,9 @@
 import { expect, test } from "../../src/fixtures";
 import { verifyTon } from "../../src/independent-signatures";
+import { needsUnreleased } from "../../src/known-issues";
 import { tonPublicKeyFromSeed } from "../../src/signatures";
+
+test.beforeEach(() => needsUnreleased("wallets PR 322 and sdk PR 590"));
 
 const MESSAGE = "SwapKit e2e: OneKey signs on TON";
 

@@ -1,5 +1,4 @@
 import { expect, type Locator } from "@playwright/test";
-import { loadKeystore } from "../seed";
 import type { WalletDriver } from "./types";
 
 // Typed through the DOM so the password never shows up in step titles or reports
@@ -12,7 +11,7 @@ async function enterSecret(target: Locator, password: string) {
 }
 
 // The keystore wallet lives in the widget itself: connecting unlocks a keystore file, and it signs without prompts.
-export function createKeystoreDriver(getKeystore = loadKeystore): WalletDriver {
+export function createKeystoreDriver(getKeystore: () => Promise<{ json: string; password: string }>): WalletDriver {
   let connectedPassword = "";
   return {
     async approveConnection(context) {

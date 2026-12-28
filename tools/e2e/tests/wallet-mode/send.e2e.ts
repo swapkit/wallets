@@ -33,7 +33,7 @@ for (const { chains, walletName } of WALLETS) {
 
     test(`${walletName} sends funds back to the test wallet`, { tag: "@funds" }, async ({ funder, widget }) => {
       test.setTimeout(30 * 60_000);
-      const matrix = new Matrix(`${walletName}, real sends`);
+      const matrix = new Matrix(walletName, "real sends");
       const lender = new WalletMode(funder);
       const borrower = new WalletMode(widget);
       const balances = new BalanceLog(widget.page);

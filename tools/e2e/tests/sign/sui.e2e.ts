@@ -1,6 +1,9 @@
 import { expect, test } from "../../src/fixtures";
 import { INDEPENDENT_CHECKS } from "../../src/independent-signatures";
+import { needsUnreleased } from "../../src/known-issues";
 import { suiAddressFromSeed } from "../../src/signatures";
+
+test.beforeEach(() => needsUnreleased("wallets PR 321 and sdk PR 589"));
 
 const WALLETS = ["bitget", "okx", "onekey"] as const;
 

@@ -1,8 +1,11 @@
 import { dogeAddressFromSeed, dogeTransaction, fakeCoin, suggestFeeRate } from "../../src/chains/dogecoin";
 import { expect, test } from "../../src/fixtures";
+import { needsUnreleased } from "../../src/known-issues";
 import { reportTransaction } from "../../src/links";
 import { TEST_FUNDS } from "../../src/needed-funds";
 import { fakeBalances, SendForm } from "../../src/ui/send";
+
+test.beforeEach(() => needsUnreleased("sdk PR 595"));
 
 // sdk PR 595: the lowest Dogecoin fee went from 0.1 to 0.01 DOGE/kB, which is 1,000 sat/byte
 const MINIMUM_RATE = 1_000;
