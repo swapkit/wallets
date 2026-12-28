@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { Scope } from "@sentry/react";
-import { SKConfig } from "@swapkit/helpers";
+import { SKConfig, SwapKitError } from "@swapkit/helpers";
 
 import { sanitizeEvent } from "../sanitize";
 import {
@@ -227,6 +227,27 @@ describe("captureWidgetError", () => {
     const { exception } = fakeSentry.captured();
     expect(exception).toBeInstanceOf(Error);
     expect((exception as Error).message).toBe("string error");
+  });
+
+  test("reports the reason a wallet gives when it throws a plain object", () => {
+    sentry.captureWidgetError({ code: -32000, message: "Session expired" }, { category: "transaction" });
+
+    expect((fakeSentry.captured().exception as Error).message).toBe("code -32000: Session expired");
+  });
+
+  test("adds the reason behind an SDK error, without the signed transaction or the address", () => {
+    const reason = {
+      code: "CONTRACT_VALIDATE_ERROR",
+      message: "account [TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t] does not exist",
+      transaction: { signature: ["deadbeef"] },
+    };
+    const error = new SwapKitError("toolbox_tron_broadcast_failed", { error: reason });
+
+    sentry.captureWidgetError(error, { category: "transaction" });
+
+    const { exception, scopeData } = fakeSentry.captured();
+    expect(exception).toBe(error);
+    expect(scopeData?.extra.causes).toEqual(["code CONTRACT_VALIDATE_ERROR: account [[REDACTED]] does not exist"]);
   });
 
   describe("supports all 5 categories", () => {
