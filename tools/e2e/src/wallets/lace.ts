@@ -3,6 +3,11 @@ import { approveInPopup, escapeRegExp } from "../popup";
 import { pasteSecret } from "../seed";
 import { EXTENSION_PASSWORD, type WalletDriver } from "./types";
 
+// Its request window is smaller than the page drawn in it, which leaves part of the request out of sight
+async function fitWindow(page: Page) {
+  await page.setViewportSize({ height: 720, width: 1000 });
+}
+
 async function unlockIfLocked(page: Page) {
   const password = page.getByTestId("authentication-prompt-input-value");
   if (!(await password.isVisible().catch(() => false))) return;
@@ -23,6 +28,7 @@ export const lace: WalletDriver = {
       labels: ["Authorize"],
       mouse: true,
       async prepare(page) {
+        await fitWindow(page);
         await unlockIfLocked(page);
         const account = page.getByText("Select Account", { exact: true });
         if (!(await account.isVisible().catch(() => false))) return;
@@ -33,7 +39,12 @@ export const lace: WalletDriver = {
   },
 
   async approveSignature(context, extensionId, message) {
-    await approveInPopup(context, extensionId, { contains: signaturePopup(message), labels: ["Confirm"], mouse: true });
+    await approveInPopup(context, extensionId, {
+      contains: signaturePopup(message),
+      labels: ["Confirm"],
+      mouse: true,
+      prepare: fitWindow,
+    });
     // The password comes after the confirmation
     const password = () =>
       context.pages().map((page) => page.getByTestId("authentication-prompt-input-value").filter({ visible: true }));
@@ -70,7 +81,12 @@ export const lace: WalletDriver = {
   needsWindow: true,
 
   async rejectSignature(context, extensionId, message) {
-    await approveInPopup(context, extensionId, { contains: signaturePopup(message), labels: ["Cancel"], mouse: true });
+    await approveInPopup(context, extensionId, {
+      contains: signaturePopup(message),
+      labels: ["Cancel"],
+      mouse: true,
+      prepare: fitWindow,
+    });
   },
   reloadsOnFirstStart: true,
 
