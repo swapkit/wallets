@@ -5,9 +5,10 @@ import * as sentry from "../../../../sentry";
 import { getSendErrorDetail, getSendFailure, reportSendError } from "../send-errors";
 
 describe("getSendFailure", () => {
-  const notSent = (text: string) => ({ header: "Not sent", text, title: "Payment not sent" });
+  const notSent = (text: string) => ({ canRetry: true, header: "Not sent", text, title: "Payment not sent" });
   const generic = notSent("Something went wrong while sending.");
   const unconfirmed = {
+    canRetry: false,
     header: "Not confirmed",
     text: "It may have gone through. Check your wallet activity or the explorer before you try again.",
     title: "We couldn’t confirm the payment",

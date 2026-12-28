@@ -45,7 +45,7 @@ function getTrustlineFullText(error: unknown) {
     : `${base}. Try a smaller amount.`;
 }
 
-const notSent = (text: string) => ({ header: "Not sent", text, title: "Payment not sent" });
+const notSent = (text: string) => ({ canRetry: true, header: "Not sent", text, title: "Payment not sent" });
 
 export function getSendFailure(error: unknown) {
   const errorKey = getErrorKey(error);
@@ -86,6 +86,7 @@ export function getSendFailure(error: unknown) {
     return notSent("Something went wrong while sending.");
   }
   return {
+    canRetry: false,
     header: "Not confirmed",
     text: "It may have gone through. Check your wallet activity or the explorer before you try again.",
     title: "We couldn’t confirm the payment",
