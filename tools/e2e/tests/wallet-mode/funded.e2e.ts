@@ -79,7 +79,7 @@ async function checkFundedChain({ balances, chain, matrix, mode, walletName }: F
       expect(fee).toMatch(chain === Chain.Tron ? /\d|Free/ : /\d/);
       if (isEvm(chain)) {
         // Networks differ by far more than this, so a fee read from another one stands out
-        const ratio = Number(fee.split(" ")[0]) / (await transferFee(chain));
+        const ratio = Number(fee.split(" ")[0]) / (await transferFee(chain, address));
         expect(ratio, `${fee} against the usual fee of ${name}`).toBeGreaterThan(0.25);
         expect(ratio, `${fee} against the usual fee of ${name}`).toBeLessThan(4);
       }

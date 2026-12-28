@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
-import { widgetAuthHeaders } from "../api";
-import { API_URL } from "../env";
+import type { Chain } from "@swapkit/helpers";
+import { readBalances } from "../balances";
 
 type ApiBalance = { value: string };
 
@@ -9,7 +9,7 @@ export class BalanceLog {
   private answers = new Map<string, Promise<{ gas: number; status: number }>>();
   requests = 0;
 
-  constructor(private page: Page) {
+  constructor(page: Page) {
     page.on("response", (response) => {
       const url = new URL(response.url());
       if (!url.pathname.endsWith("/balance") || response.request().method() !== "GET") return;
@@ -23,7 +23,7 @@ export class BalanceLog {
     });
   }
 
-  // Some chains are read from their own node, so the API is asked here through the browser
+  // Some chains are read from their own node, so the API is asked here
   of(chain: string, address: string) {
     const seen = this.answers.get(`${chain}:${address}`);
     return seen ?? this.ask(chain, address);
@@ -36,12 +36,10 @@ export class BalanceLog {
     return gas;
   }
 
-  private async ask(chain: string, address: string) {
-    const response = await this.page.request.get(`${API_URL}/balance`, {
-      headers: await widgetAuthHeaders(),
-      params: { address, chain },
-    });
-    const [gas] = response.ok() ? ((await response.json()) as ApiBalance[]) : [];
-    return { gas: Number(gas?.value ?? 0), status: response.status() };
+  private ask(chain: string, address: string) {
+    return readBalances(chain as Chain, address).then(
+      ([gas]) => ({ gas: Number(gas?.value ?? 0), status: 200 }),
+      (error) => ({ gas: 0, status: Number(error.info?.status ?? 0) }),
+    );
   }
 }

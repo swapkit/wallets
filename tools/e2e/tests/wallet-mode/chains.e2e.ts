@@ -42,7 +42,7 @@ for (const walletName of WALLETS) {
       for (const chain of chains) {
         if (NOT_IN_WALLET[walletName]?.includes(chain))
           matrix.untested(getChainName(chain), "connect", "The wallet does not have this network");
-        else await checkChain({ balances, chain, matrix, mode, own: own[chain] ?? [] });
+        else await checkChain({ balances, chain, matrix, mode, own: own[chain] ?? [], walletName });
       }
 
       await mode.openHome();
@@ -65,15 +65,24 @@ for (const walletName of WALLETS) {
   });
 }
 
-type ChainCheck = { balances: BalanceLog; chain: Chain; matrix: Matrix; mode: WalletMode; own: string[] };
+type ChainCheck = {
+  balances: BalanceLog;
+  chain: Chain;
+  matrix: Matrix;
+  mode: WalletMode;
+  own: string[];
+  walletName: WalletName;
+};
 
-async function checkChain({ balances, chain, matrix, mode, own }: ChainCheck) {
+async function checkChain({ balances, chain, matrix, mode, own, walletName }: ChainCheck) {
   const name = getChainName(chain);
   if (!(await matrix.check(name, "connect", () => mode.openChain(name)))) return;
 
   const address = await mode.shownAddress();
   // Every Starknet wallet deploys an account contract of its own, so the seed alone does not give the address
   if (chain === Chain.Starknet) matrix.untested(name, "address", "Cannot be derived from the seed");
+  else if (chain === Chain.Ton && walletName !== "keystore")
+    matrix.untested(name, "address", "The SDK does not derive the TON accounts of other wallets");
   else {
     await matrix.check(name, "address", () => {
       expect(own.map((candidate) => candidate.toLowerCase())).toContain(address.toLowerCase());
