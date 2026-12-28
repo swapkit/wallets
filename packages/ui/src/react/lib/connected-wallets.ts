@@ -21,3 +21,8 @@ export function buildConnectedWallets(wallets: WalletsRecord) {
 
   return connectedWallets;
 }
+
+export function getWalletAppName(wallets: unknown[], walletType: string) {
+  const connected = wallets as ({ walletAppName?: string; walletType?: string } | undefined)[];
+  return connected.find((wallet) => wallet?.walletType === walletType)?.walletAppName || walletType;
+}
