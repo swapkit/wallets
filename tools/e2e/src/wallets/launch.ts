@@ -9,13 +9,12 @@ import { keplr } from "./keplr";
 import { createKeystoreDriver } from "./keystore";
 import { metamask } from "./metamask";
 import { okx } from "./okx";
-import { onekey } from "./onekey";
 import { phantom } from "./phantom";
 import { tronlink } from "./tronlink";
 import { trust } from "./trust";
 import type { WalletDriver } from "./types";
 
-const EXTENSION_DRIVERS = { bitget, keplr, metamask, okx, onekey, phantom, tronlink, trust } satisfies Partial<
+const EXTENSION_DRIVERS = { bitget, keplr, metamask, okx, phantom, tronlink, trust } satisfies Partial<
   Record<ExtensionName, WalletDriver>
 >;
 
@@ -105,7 +104,7 @@ async function launchExtension(
   const launch = (record = false) =>
     chromium.launchPersistentContext(profile, {
       ...browserOptions(),
-      // Headless reports a tiny screen, and wallets that position their popup window against it (OneKey) fail to open it
+      // Headless reports a tiny screen, and wallets that position their popup window against it fail to open it
       args: [`--disable-extensions-except=${path}`, `--load-extension=${path}`, "--screen-info={1920x1080}"],
       channel: "chromium",
       recordVideo: record ? { dir: videoDir, size: viewport } : undefined,

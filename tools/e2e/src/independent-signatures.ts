@@ -166,11 +166,11 @@ function tonKeyFromStateInit(stateInit: string, addressHash: Buffer) {
   return root.hash.equals(addressHash) ? root.refs[1]?.data.subarray(8, 40) : undefined;
 }
 
-// TON Connect signData of a text; without a public key, it comes from the state init
-export function verifyTon({ address, fields, message, signature }: Signed, publicKey?: Uint8Array) {
+// TON Connect signData of a text, against the public key in the state init
+export function verifyTon({ address, fields, message, signature }: Signed) {
   const raw = Buffer.from(address, "base64url");
   const [workchain, addressHash] = [raw.readInt8(1), raw.subarray(2, 34)];
-  const key = publicKey ?? tonKeyFromStateInit(fields["Wallet state init"] ?? "", addressHash);
+  const key = tonKeyFromStateInit(fields["Wallet state init"] ?? "", addressHash);
   const [domain, text] = [Buffer.from(fields.Domain ?? ""), Buffer.from(message)];
   const digest = sha256(
     Buffer.from([0xff, 0xff]),

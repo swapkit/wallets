@@ -26,11 +26,6 @@ export const EXTENSIONS = {
     sha256: "4917946375a7bcb50336c6b959deddee114036d922c47b88bcd86fc54495c4b6",
     version: "4.30.0",
   },
-  onekey: {
-    id: "jnmbobjmhlngoefaiojfljckilhhlhcj",
-    sha256: "e0193b9842cff24820565907766cb527702a96e6659a18966a638e3c575253f0",
-    version: "6.8.0",
-  },
   phantom: {
     id: "bfnaelmomeimhlpmgjnjophhpkkoljpa",
     sha256: "173b12434774dd23745cf37c779dac19d63827a371f82e9524f44f051b3bdaba",

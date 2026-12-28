@@ -2,7 +2,7 @@ import { expect, test } from "../../src/fixtures";
 import { INDEPENDENT_CHECKS } from "../../src/independent-signatures";
 import { suiAddressFromSeed } from "../../src/signatures";
 
-const WALLETS = ["bitget", "okx", "onekey"] as const;
+const WALLETS = ["bitget", "okx"] as const;
 
 for (const walletName of WALLETS) {
   test.describe(walletName, () => {

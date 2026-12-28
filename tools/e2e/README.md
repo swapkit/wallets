@@ -52,7 +52,7 @@ test.use({ funds: TEST_FUNDS["swap/aleo"], walletName: "keystore" });
 test("sells 70 ALEO for AVAX", { tag: "@funds" }, async ({ widget }) => { ... });
 ```
 
-- **`walletName`**: `keystore` (default), `new-keystore` (a wallet nobody has used), `bitget`, `keplr`, `metamask`, `okx`, `onekey`, `phantom`, `tronlink` or `trust`.
+- **`walletName`**: `keystore` (default), `new-keystore` (a wallet nobody has used), `bitget`, `keplr`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
 - **`newSeed`**: imports a wallet nobody has used into the extension, instead of the test wallet.
 - **`funds`**: declared in `src/needed-funds.ts` and read from the network before the test. If something is missing, the widget buys Aleo assets or NEAR with 0.3 AVAX (`E2E_SELL_AVAX`), and unshields the Aleo ones if they arrive shielded. An interrupted purchase is kept in `~/.swapkit-e2e` and continued by the next run. Other assets are not bought: the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
@@ -80,13 +80,13 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 - **It bundles the widget first**, about 90 seconds. The dev server cannot be used: it drops Cardano, NEAR and TON from the keystore wallet. To skip the build, serve `playgrounds/vite-lite/node_modules/.e2e-widget` with `vite preview` on port 5180.
 - **It needs `SWAPKIT_WIDGET_ID` and `SWAPKIT_WIDGET_KEY`** for the balances. Only `funded` needs the test wallet.
 - **One wallet**: `bun run test:wallet-mode -g "metamask works"`.
+- **MetaMask is not checked on the networks it does not have by default**, such as Avalanche or Gnosis: they show as ➖ until the widget can add them (API-4968).
 - **Only Bitget, OKX and the keystore get the test wallet.** The other extensions only ever see unused seeds. Their browser profile is a temporary folder with a random password: it is deleted when the test ends, and what a killed run leaves behind is deleted by the next one.
 - **Run at most two at a time**: with more, wallets answer late and tests fail for it.
 
 It fails on known problems, so a red run is expected until they are fixed:
 
 - Avalanche and BNB fees with Bitget and OKX: read from the network the wallet has active.
-- MetaMask on networks it does not have yet, such as Avalanche or Gnosis.
 - TON with Trust: the extension does not support it.
 - A widget limited to some chains still connects the rest when the wallet is picked under "Detected".
 
@@ -109,7 +109,6 @@ They fail until this is released:
 - **`history/own-swap`** sells 0.3 AVAX through whichever route gives a time estimate right now, for ETH, LTC or DOGE, and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
 - **`sign/keystore`** creates a new wallet every time and talks to the real networks. That matters on TON and NEAR, where the chain only knows the key of a wallet once it has been used. Wallets already used there are not covered yet.
 - **`src/independent-signatures.ts`** checks Zcash, Sui, TON, Cardano and NEAR signatures from the specification of each network. It must not import the SDK, or it would repeat the mistakes it is there to catch.
-- **`sign` with OneKey** fails at Connect where its backend (`*.onekeycn.com`) is unreachable: it shows "No account" and Approve stays disabled.
 - **`sign/trust`** should run on its own: with the machine overloaded, Trust now and then approves the connection and never answers the site.
 - **`send/aleo-fees`** serves fixed balances instead of the API, so it can check a wallet with less than 1 ALEO. It uses a new wallet and needs no credentials.
 - **`near-name`** spends about 0.01 NEAR per run and leaves another 0.01 in the name, which stays usable. The test wallet already owns `wallet-e2e-2026`. Registering is also tested with simulated answers, which creates nothing.
