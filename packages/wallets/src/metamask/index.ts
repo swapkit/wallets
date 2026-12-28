@@ -11,6 +11,7 @@ import {
 } from "@swapkit/helpers";
 import { createWallet, getWalletSupportedChains } from "@swapkit/wallet-core";
 import { getWeb3WalletMethods } from "@swapkit/wallet-extensions/evm-extensions";
+import { createSolanaMessageSigner } from "@swapkit/wallet-extensions/message-signing";
 import type { Eip1193Provider } from "ethers";
 
 // MetaMask connector built on @metamask/connect-multichain.
@@ -149,6 +150,25 @@ const makeSolanaSigner = async (client: MultichainClient, scope: Scope, address:
   };
 };
 
+const signSolanaMessage = async (client: MultichainClient, scope: Scope, address: string, message: Uint8Array) => {
+  const { base58 } = await import("@scure/base");
+  const request = {
+    method: "signMessage",
+    params: { account: { address }, message: Buffer.from(message).toString("base64") },
+  };
+
+  try {
+    const { signature } = (await client.invokeMethod({ request, scope })) as { signature: string };
+    return base58.decode(signature);
+  } catch (error) {
+    if ((error as { rpcCode?: number } | null)?.rpcCode !== 4001) throw error;
+    throw new SwapKitError(
+      { errorKey: "core_transaction_user_rejected", info: { chain: Chain.Solana, wallet: WalletOption.METAMASK } },
+      error,
+    );
+  }
+};
+
 export const metamaskWallet = createWallet({
   connect: ({ addChain, supportedChains, walletType }) =>
     async function connectMetamask(chains: Chain[], options?: ConnectMetamaskOptions) {
@@ -219,7 +239,12 @@ export const metamaskWallet = createWallet({
           const { getSolanaToolbox } = await import("@swapkit/toolboxes/solana");
           const signer = await makeSolanaSigner(client, scope, address);
           const toolbox = getSolanaToolbox({ signer });
-          return { ...toolbox, address, chain, disconnect, walletType };
+          const signMessage = createSolanaMessageSigner({
+            address,
+            sign: (message) => signSolanaMessage(client, scope, address, message),
+            wallet: WalletOption.METAMASK,
+          });
+          return { ...toolbox, address, chain, disconnect, signMessage, walletType };
         }),
       );
 
@@ -231,7 +256,7 @@ export const metamaskWallet = createWallet({
   // EVM + Solana under one session. Widen further as non-EVM adapters land.
   signingSupport: {
     ...Object.fromEntries(EVMChains.map((chain) => [chain, { direct: true, typedData: true }])),
-    [Chain.Solana]: { direct: true },
+    [Chain.Solana]: { direct: true, message: true },
   },
   supportedChains: [...EVMChains, Chain.Solana],
   walletType: WalletOption.METAMASK,
