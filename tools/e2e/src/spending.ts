@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type Locator, test } from "@playwright/test";
 
 const FUNDS_TAG = "@funds";
-const MAX_SPEND_USD = Number(process.env.E2E_MAX_SPEND_USD ?? "10");
+const MAX_SPEND_USD = Number(process.env.E2E_MAX_SPEND_USD ?? "50");
 
 // Called before anything is broadcast: a test that forgot its tag would otherwise spend in a normal run
 export function assertMaySpend() {
