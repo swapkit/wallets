@@ -10,6 +10,7 @@ const OUT = "--outDir node_modules/.e2e-widget";
 
 export default defineConfig({
   forbidOnly: !!process.env.CI,
+  globalSetup: "./src/global-setup.ts",
   // Spending real funds is always asked for: `bun run test:all`
   grepInvert: process.env.E2E_SPEND ? undefined : /@funds/,
   outputDir: "test-results",

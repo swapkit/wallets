@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { type BrowserContext, chromium, type Page, type TestInfo } from "@playwright/test";
 import { type ExtensionName, ensureExtension, packagePath } from "../extensions";
 import { generateSeedPhrase, hasTestWallet, loadKeystore, loadSeedPhrase, NO_WALLET, wrapInKeystore } from "../seed";
+import { createTempFolder, removeFolder } from "../temp-folders";
 import { bitget } from "./bitget";
 import { keplr } from "./keplr";
 import { createKeystoreDriver } from "./keystore";
@@ -99,7 +99,8 @@ async function launchExtension(
   testInfo.annotations.push({ description: `${name} ${version}`, type: "extension" });
 
   // A fresh profile per test, so no state leaks between runs
-  const profile = mkdtempSync(join(tmpdir(), `e2e-${name}-`));
+  const profile = createTempFolder(name);
+  const removeFolders = () => [path, profile].forEach(removeFolder);
   const videoDir = testInfo.outputPath("video");
   const launch = (record = false) =>
     chromium.launchPersistentContext(profile, {
@@ -111,48 +112,56 @@ async function launchExtension(
       viewport,
     });
 
-  let context = await launch();
-  const extensionId = await getExtensionId(context);
+  let context: BrowserContext | undefined;
   // Closing a context screenshots its pages for the failure report: blank them first so no typed seed is kept
-  const closeBlank = async () => {
-    await Promise.all(
-      context.pages().map((page) => page.goto("about:blank").catch(() => page.close().catch(() => {}))),
-    );
-    await context.close();
+  const closeBlank = async (opened: BrowserContext) => {
+    await Promise.all(opened.pages().map((page) => page.goto("about:blank").catch(() => page.close().catch(() => {}))));
+    // Closing fails when the recording was stopped and never resumed
+    await opened.tracing.startChunk().catch(() => {});
+    await opened.close();
   };
-  // Trace snapshots and screencast frames would show the pasted seed: nothing is recorded during the import
-  await context.tracing.stopChunk().catch(() => {});
-  await driver.importSeed(context, extensionId, seedPhrase).catch(async (error) => {
-    await closeBlank();
+
+  try {
+    const importing = await launch();
+    context = importing;
+    const extensionId = await getExtensionId(importing);
+    // Trace snapshots and screencast frames would show the pasted seed: nothing is recorded during the import
+    await importing.tracing.stopChunk().catch(() => {});
+    await driver.importSeed(importing, extensionId, seedPhrase).catch(async (error) => {
+      await closeBlank(importing);
+      throw error;
+    });
+
+    // Extensions only open approval windows reliably after a restart that follows the import.
+    // Recording starts here so the seed phrase typed during the import never ends up in a video.
+    await closeBlank(importing);
+    const ready = await launch(video);
+    context = ready;
+    const opened: { at: number; page: Page }[] = [];
+    ready.on("page", (page) => opened.push({ at: Date.now(), page }));
+    await getExtensionId(ready);
+    await driver.unlock(ready, extensionId);
+
+    return {
+      async close() {
+        await ready.close().finally(removeFolders);
+
+        // Each tab and wallet window is its own video; the timeline lets them be lined up afterwards
+        const timeline = await Promise.all(
+          opened.map(async ({ at, page }) => ({ at, url: page.url(), video: await page.video()?.path() })),
+        );
+        mkdirSync(videoDir, { recursive: true });
+        writeFileSync(join(videoDir, "timeline.json"), JSON.stringify(timeline, null, 2));
+        await attachVideos(
+          testInfo,
+          timeline.map(({ video }) => video),
+        );
+      },
+      wallet: { context: ready, driver, extensionId, seedPhrase: () => seedPhrase },
+    };
+  } catch (error) {
+    await context?.close().catch(() => {});
+    removeFolders();
     throw error;
-  });
-  await context.tracing.startChunk().catch(() => {});
-
-  // Extensions only open approval windows reliably after a restart that follows the import.
-  // Recording starts here so the seed phrase typed during the import never ends up in a video.
-  await closeBlank();
-  context = await launch(video);
-  const opened: { at: number; page: Page }[] = [];
-  context.on("page", (page) => opened.push({ at: Date.now(), page }));
-  await getExtensionId(context);
-  await driver.unlock(context, extensionId);
-
-  return {
-    async close() {
-      await context.close();
-      for (const folder of [path, profile]) rmSync(folder, { force: true, recursive: true });
-
-      // Each tab and wallet window is its own video; the timeline lets them be lined up afterwards
-      const timeline = await Promise.all(
-        opened.map(async ({ at, page }) => ({ at, url: page.url(), video: await page.video()?.path() })),
-      );
-      mkdirSync(videoDir, { recursive: true });
-      writeFileSync(join(videoDir, "timeline.json"), JSON.stringify(timeline, null, 2));
-      await attachVideos(
-        testInfo,
-        timeline.map(({ video }) => video),
-      );
-    },
-    wallet: { context, driver, extensionId, seedPhrase: () => seedPhrase },
-  };
+  }
 }

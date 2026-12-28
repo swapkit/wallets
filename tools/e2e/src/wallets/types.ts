@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import type { BrowserContext, Locator } from "@playwright/test";
 import type { PopupMatch } from "../popup";
 
@@ -20,4 +21,5 @@ export type WalletDriver = {
   rejectSignature?(context: BrowserContext, extensionId: string, message: string): Promise<void>;
 };
 
-export const EXTENSION_PASSWORD = "SwapKit-e2e-2026!";
+// Different on every run, so a leftover browser profile cannot be opened
+export const EXTENSION_PASSWORD = `Sk!1${randomBytes(12).toString("hex")}`;

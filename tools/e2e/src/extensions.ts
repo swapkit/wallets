@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
+import { createTempFolder } from "./temp-folders";
 
 export const EXTENSIONS = {
   bitget: {
@@ -68,7 +69,7 @@ export function ensureExtension(name: ExtensionName) {
   if (sha256(readFileSync(crx)) !== expected) throw new Error(`${crx} does not match the pinned sha256`);
 
   // A folder per test: one shared folder breaks when two tests unpack the same extension at once
-  const path = mkdtempSync(join(tmpdir(), `e2e-extension-${name}-`));
+  const path = createTempFolder(`extension-${name}`);
   // unzip exits 1 on the CRX header even when it unpacks everything
   const { status } = spawnSync("unzip", ["-qo", crx, "-d", path], { stdio: "ignore" });
   if ((status ?? 2) > 1) throw new Error(`Could not unpack ${crx}`);

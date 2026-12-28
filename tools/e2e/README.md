@@ -11,6 +11,7 @@ bunx playwright install chromium
 bun run extensions:download   # first time only
 
 export E2E_SEED_PHRASE="..." SWAPKIT_WIDGET_ID="..." SWAPKIT_WIDGET_KEY="..."
+bun run funds:check           # what to top up in the test wallet, only reads
 bun run test                  # everything that spends nothing
 bun run test:all              # everything, spending real funds
 bun run test:wallet-mode      # every wallet on every chain, see "Wallet mode"
@@ -40,19 +41,20 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 | `src/ui/` | Drives the widget |
 | `src/wallets/` | Launches and drives each wallet |
 | `src/chains/` | Checks balances and transactions outside the widget |
+| `src/needed-funds.ts` | What each test needs in the test wallet, also read by `funds:check` |
 | `src/funding.ts`, `src/spending.ts` | Gets missing funds, and limits what a run spends |
 
 A test says what it needs and the fixtures prepare it:
 
 ```ts
-test.use({ funds: { "ALEO.ALEO": "70.005" }, walletName: "keystore" });
+test.use({ funds: TEST_FUNDS["swap/aleo"], walletName: "keystore" });
 
 test("sells 70 ALEO for AVAX", { tag: "@funds" }, async ({ widget }) => { ... });
 ```
 
 - **`walletName`**: `keystore` (default), `new-keystore` (a wallet nobody has used), `bitget`, `keplr`, `metamask`, `okx`, `onekey`, `phantom`, `tronlink` or `trust`.
 - **`newSeed`**: imports a wallet nobody has used into the extension, instead of the test wallet.
-- **`funds`**: read from the network before the test. If something is missing, the widget buys Aleo assets or NEAR with 0.3 AVAX (`E2E_SELL_AVAX`), and unshields the Aleo ones if they arrive shielded. An interrupted purchase is kept in `~/.swapkit-e2e` and continued by the next run. Other assets are not bought: the test is skipped.
+- **`funds`**: declared in `src/needed-funds.ts` and read from the network before the test. If something is missing, the widget buys Aleo assets or NEAR with 0.3 AVAX (`E2E_SELL_AVAX`), and unshields the Aleo ones if they arrive shielded. An interrupted purchase is kept in `~/.swapkit-e2e` and continued by the next run. Other assets are not bought: the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
 
 ## Results
@@ -64,12 +66,12 @@ The run ends with a link per transaction, also in `test-results/links.md`: the S
 
 ## Wallet mode (`bun run test:wallet-mode`)
 
-Finds out which wallets have problems and on which chains. Nothing is signed or sent, except by `send`. It ends with a table per wallet, also in `test-results/wallet-mode.md`.
+Finds out which wallets have problems and on which chains. Nothing is signed or sent, except by `send`. It ends with a table per wallet, also in `test-results/wallet-mode.md`. ➖ means it was not tested, for example because the test wallet has no funds there; the reason and the address to top up are below the table.
 
 | Test | What it checks |
 | --- | --- |
 | `chains` | With an unused wallet, on every chain the widget offers for it: it connects, the address belongs to the seed, the balance is the one the API gave, Receive shows that address, and Send is blocked for a wrong address or amount. Then refresh, reconnect after a reload and disconnect |
-| `funded` | With the test wallet, on every chain where it has funds: the balance is right, a send reaches the review with a fee that matches its network, and more than the balance is blocked |
+| `funded` | With the test wallet, on every chain where it has funds (the rest show as ➖): the balance is right, a send reaches the review with a fee that matches its network, and more than the balance is blocked |
 | `send` | Real sends with Trust, Phantom, Keplr and TronLink. Run apart with `bun run test:wallet-mode:send` |
 | `address-path` | The keystore wallet moves to the next account of each chain and gets the address of that path |
 
@@ -78,7 +80,7 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 - **It bundles the widget first**, about 90 seconds. The dev server cannot be used: it drops Cardano, NEAR and TON from the keystore wallet. To skip the build, serve `playgrounds/vite-lite/node_modules/.e2e-widget` with `vite preview` on port 5180.
 - **It needs `SWAPKIT_WIDGET_ID` and `SWAPKIT_WIDGET_KEY`** for the balances. Only `funded` needs the test wallet.
 - **One wallet**: `bun run test:wallet-mode -g "metamask works"`.
-- **Only Bitget, OKX and the keystore get the test wallet.** The other extensions only ever see unused seeds.
+- **Only Bitget, OKX and the keystore get the test wallet.** The other extensions only ever see unused seeds. Their browser profile is a temporary folder with a random password: it is deleted when the test ends, and what a killed run leaves behind is deleted by the next one.
 - **Run at most two at a time**: with more, wallets answer late and tests fail for it.
 
 It fails on known problems, so a red run is expected until they are fixed:

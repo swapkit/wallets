@@ -53,8 +53,11 @@ export const test = base.extend<Options & Fixtures>({
 
   wallet: async ({ funded: _, newSeed, video, walletName }, use, testInfo) => {
     const { close, wallet } = await launchWallet(walletName, { newSeed, testInfo, video: video !== "off" });
-    await use(wallet);
-    await close();
+    try {
+      await use(wallet);
+    } finally {
+      await close();
+    }
   },
   walletName: ["keystore", { option: true }],
 
