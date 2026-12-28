@@ -1,5 +1,5 @@
 import type { NearTransaction } from "../../src/chains/near";
-import { nearAddressFromSeed, nearBalance, nearKeys, nearTransaction } from "../../src/chains/near";
+import { nearAddressFromSeed, nearBalance, nearKeys, nearTransaction, simulateNearSends } from "../../src/chains/near";
 import { expect, test } from "../../src/fixtures";
 import { TEST_FUNDS } from "../../src/needed-funds";
 import { NearNames } from "../../src/ui/near-name";
@@ -53,12 +53,37 @@ test.describe("refusals", () => {
   });
 });
 
+test.describe("simulated", () => {
+  test.use({ walletName: "new-keystore" });
+
+  test("registers a free name and offers to use it", async ({ widget }) => {
+    const names = new NearNames(widget);
+    const name = `swapkit-e2e-${crypto.randomUUID().slice(0, 8)}`;
+    let owner = "";
+    const sent = await simulateNearSends(widget, () => owner, `${name}.near`);
+    await widget.openWalletMode(["NEAR"]);
+    await fakeBalances(widget, "NEAR", [{ decimal: 24, identifier: "NEAR.NEAR", value: "1" }]);
+    await widget.connect("NEAR");
+
+    owner = await names.openRegister();
+    await names.register(name, { simulated: true });
+    await expect(names.screen.getByRole("button", { name: `Use ${name}.near in this wallet` })).toBeVisible();
+    expect(sent).toEqual([expect.stringContaining(`"new_account_id":"${name}.near"`)]);
+  });
+});
+
 test.describe("real", () => {
   test.use({ funds: TEST_FUNDS["near-name"] });
   test.describe.configure({ mode: "serial" });
 
   const connect = async (widget: Widget) => {
     test.info().skip(!NAME, "Set E2E_NEAR_NAME to a name of the test wallet, or to a free one to register it for good");
+    // A recording can end up in public, so it never shows what the test wallet holds
+    if (process.env.E2E_VIDEO) {
+      const balance = (value: string) => [{ decimal: 24, identifier: "NEAR.NEAR", value }];
+      await fakeBalances(widget, "NEAR", balance("1"), await nearAddressFromSeed());
+      await fakeBalances(widget, "NEAR", balance("0.1"), ACCOUNT);
+    }
     await widget.open({
       chains: ["NEAR"],
       inputAsset: "NEAR.NEAR",

@@ -162,7 +162,7 @@ export class Widget {
   }
 
   // Results are on screen for an instant otherwise, too short to be seen in a recording
-  private async holdForVideo() {
+  async holdForVideo() {
     if (process.env.E2E_VIDEO) await this.page.waitForTimeout(2_000);
   }
 
