@@ -5,12 +5,12 @@ import type { Widget } from "./widget";
 type FakeBalance = { identifier: string; value: string; decimal: number };
 
 // Serves fixed balances for one chain in place of the SwapKit API, so a send can be checked without holding funds
-export async function fakeBalances(widget: Widget, chain: string, balances: FakeBalance[]) {
+export async function fakeBalances(widget: Widget, chain: string, balances: FakeBalance[], address = "") {
   const json = balances.map(({ decimal, identifier, value }) => {
     const ticker = identifier.split(".")[1]?.split("-")[0] ?? identifier;
     return { chain, decimal, identifier, symbol: ticker, ticker, value };
   });
-  await widget.page.route(new RegExp(`/balance\\?chain=${chain}&`), (route) => route.fulfill({ json }));
+  await widget.page.route(new RegExp(`/balance\\?chain=${chain}&.*${address}`), (route) => route.fulfill({ json }));
 }
 
 // The wallet-mode Send screen; only confirm() broadcasts

@@ -19,12 +19,13 @@ export class NearNames {
     return this.widget.openChainAction("NEAR", "Register .near name");
   }
 
-  async register(name: string) {
-    assertMaySpend();
+  async register(name: string, { simulated = false } = {}) {
+    if (!simulated) assertMaySpend();
     await this.nameField.fill(name);
     await this.screen.getByRole("button", { name: `Register ${name}.near` }).click();
     await expect(this.screen.getByRole("heading", { name: "Name registered" })).toBeVisible({ timeout: 2 * 60_000 });
-    return this.sentHash();
+    await this.widget.holdForVideo();
+    return simulated ? "" : this.sentHash();
   }
 
   async sentHash() {
@@ -53,6 +54,7 @@ export class NearNames {
       if (password) await field.press("Enter");
       else await this.screen.getByRole("button", { name: button }).click();
       await expect(this.screen.getByText(outcome)).toBeVisible({ timeout: 60_000 });
+      await this.widget.holdForVideo();
     } finally {
       // A failed test saves the text of every field on the page
       if (await field.isVisible()) await field.fill("");
