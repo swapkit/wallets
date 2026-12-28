@@ -93,6 +93,13 @@ describe("getSendFailure", () => {
     expect(getSendFailure(new SwapKitError("toolbox_hypercore_transfer_hash_not_found"))).toEqual(unconfirmed);
   });
 
+  test("trusts an unconfirmed Tron payment over what the node said about the balance", () => {
+    const error = Object.assign(new Error("Account resource insufficient error."), {
+      errorKey: "toolbox_tron_broadcast_unconfirmed",
+    });
+    expect(getSendFailure(error)).toEqual(unconfirmed);
+  });
+
   test("treats RPC failures and timeouts as unconfirmed", () => {
     expect(getSendFailure(new Error("request timed out"))).toEqual(unconfirmed);
     expect(getSendFailure(Object.assign(new Error("rpc down"), { errorKey: "core_transaction_failed" }))).toEqual(
