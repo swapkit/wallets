@@ -130,6 +130,7 @@ export const walletconnectWallet = createWallet({
                 SIGNING_SUPPORT[chain]?.typedData === true &&
                 getSessionSigningSupport(chain, walletconnect.session, "typedData"),
             },
+            walletAppName: walletconnect.session?.peer?.metadata?.name,
             walletType: WalletOption.WALLETCONNECT,
           });
         }),

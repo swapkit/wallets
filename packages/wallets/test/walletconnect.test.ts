@@ -28,6 +28,7 @@ mock.module("@walletconnect/sign-client", () => ({
               ? Promise.resolve({
                   expiry: Math.floor(Date.now() / 1000) + 60,
                   namespaces: approvedNamespaces,
+                  peer: { metadata: { name: "Test Wallet" } },
                   topic: "t",
                 })
               : Promise.reject(new Error("Proposal expired"));
@@ -119,16 +120,17 @@ describe("WalletConnect connect", () => {
         methods: ["eth_sendTransaction"],
       },
     };
-    const added: { address: string; chain: Chain }[] = [];
+    const added: { address: string; chain: Chain; walletAppName?: string }[] = [];
 
     await walletconnectWallet.connectWalletconnect.connectWallet({
-      addChain: ({ address, chain }: { address: string; chain: Chain }) => added.push({ address, chain }),
+      addChain: ({ address, chain, walletAppName }: (typeof added)[number]) =>
+        added.push({ address, chain, walletAppName }),
     })([Chain.Ethereum, Chain.Avalanche, Chain.THORChain, Chain.Near]);
 
     expect(connectCalls[0]).not.toHaveProperty("requiredNamespaces");
     expect(added.sort((a, b) => a.chain.localeCompare(b.chain))).toEqual([
-      { address: "0x1111111111111111111111111111111111111111", chain: Chain.Ethereum },
-      { address: "thor1approved", chain: Chain.THORChain },
+      { address: "0x1111111111111111111111111111111111111111", chain: Chain.Ethereum, walletAppName: "Test Wallet" },
+      { address: "thor1approved", chain: Chain.THORChain, walletAppName: "Test Wallet" },
     ]);
   });
 
