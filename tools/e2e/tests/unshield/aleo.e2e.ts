@@ -3,8 +3,11 @@ import { assetBalance } from "../../src/balances";
 import { testWalletAddress } from "../../src/chains/addresses";
 import { formatAleo, reportBroadcasts, shield } from "../../src/chains/aleo";
 import { expect, test } from "../../src/fixtures";
+import { needsUnreleased } from "../../src/known-issues";
 import { TEST_FUNDS } from "../../src/needed-funds";
 import { unshield } from "../../src/ui/unshield";
+
+test.beforeEach(() => needsUnreleased("sdk PR 554 and wallets PR 329"));
 
 const SHIELDED = 500_000n;
 // 0.01 ALEO kept as the fee record and 0.01 burned by the split that creates it

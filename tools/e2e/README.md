@@ -27,7 +27,8 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 | `SWAPKIT_API_ENV=dev` | Uses the dev API |
 | `E2E_MAX_SPEND_USD` | Most a run may swap in total, 50 by default |
 | `E2E_NEAR_NAME` | A .near name of the test wallet, without `.near`, for `near-name`. If nobody has it, the test registers it for good |
-| `E2E_VIDEO=1` | Keeps the video of the tests that pass too, slowing each step down and holding each signing result for two seconds. The keystore gets a throwaway password, and `near-name` a made-up balance |
+| `E2E_VIDEO=1` | Keeps the video of the tests that pass too, slowing each step down and holding each signing result for two seconds. `near-name` shows a made-up balance |
+| `E2E_UNRELEASED=1` | Runs the tests of unreleased code as normal ones, for a checkout that already has it |
 | `E2E_WIDGET_URL` | Test an already running widget instead of starting the playground |
 | `E2E_EXTENSIONS_DIR` | Folder with the extension packages, `~/.swapkit-e2e/extensions` by default |
 
@@ -41,6 +42,7 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 | `src/wallets/` | Launches and drives each wallet |
 | `src/chains/` | What each chain needs apart: addresses, simulated answers and links |
 | `src/balances.ts` | Reads the balances from the SwapKit API, like the SDK |
+| `src/known-issues.ts` | Failures that are expected for now, and why |
 | `src/needed-funds.ts` | What each test needs in the test wallet, also read by `funds:check` |
 | `src/funding.ts`, `src/spending.ts` | Gets missing funds, and limits what a run spends |
 
@@ -59,14 +61,14 @@ test("sells 70 ALEO for AVAX", { tag: "@funds" }, async ({ widget }) => { ... })
 
 ## Results
 
-- **Failed**: something to look at. Traces, videos and console errors are in the report.
+- **Failed**: something new to look at, or a known issue that works now and has to be removed from the code. Traces, videos and console errors are in the report.
 - **Skipped**: could not be checked, for example because the provider is not quoting the pair or an extension is not downloaded. The reasons are listed at the end of the run.
 
 The run ends with a link per transaction, also in `test-results/links.md`: the SwapKit tracker for swaps, the explorer for the rest.
 
 ## Wallet mode (`bun run test:wallet-mode`)
 
-Finds out which wallets have problems and on which chains. Nothing is signed or sent, except by `send`. It ends with a table per wallet, also in `test-results/wallet-mode.md`. ➖ means it was not tested, for example because the test wallet has no funds there; the reason and the address to top up are below the table.
+Finds out which wallets have problems and on which chains. Nothing is signed or sent, except by `send`. It ends with a table per wallet, also in `test-results/wallet-mode.md`. ⚠️ is a known issue. ➖ means it was not tested, for example because the test wallet has no funds there; the reason and the address to top up are below the table.
 
 | Test | What it checks |
 | --- | --- |
@@ -84,24 +86,14 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 - **Only Bitget, OKX and the keystore get the test wallet.** The other extensions only ever see unused seeds. Their browser profile is a temporary folder with a random password: it is deleted when the test ends, and what a killed run leaves behind is deleted by the next one.
 - **Run at most two at a time**: with more, wallets answer late and tests fail for it.
 
-It fails on known problems, so a red run is expected until they are fixed:
+## Known failures
 
-- Avalanche and BNB fees with Bitget and OKX: read from the network the wallet has active.
-- TON with Trust: the extension does not support it.
-- A widget limited to some chains still connects the rest when the wallet is picked under "Detected".
+A run is only red for something new. What fails for a known reason is marked in the code, next to that reason:
 
-## Tests that need unreleased code
+- **Tests that need unreleased code** call `needsUnreleased("sdk PR 554")`. They are expected to fail, and those that spend are skipped.
+- **Wallet mode problems** are in `KNOWN_ISSUES`, in `src/known-issues.ts`, by wallet, chain and check.
 
-They fail until this is released:
-
-- `select`: wallets PR 291 and sdk PR 587
-- `sign`: wallets PRs 320, 321 and 322, and sdk PRs 588, 589, 590, 593 and 594
-- `sign/metamask-solana`: wallets PR 330
-- `sign/trust`: wallets PR 331
-- `history`: wallets PR 325
-- `send/dogecoin`: sdk PR 595
-- `near-name`: wallets PR 278
-- `send/aleo` and `unshield`: sdk PR 554, plus the wallets branch `fix/aleo-unshield-fee-reserve` for `unshield`
+When one of them starts to work the run fails until its mark is removed.
 
 ## Notes per test
 

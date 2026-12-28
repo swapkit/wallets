@@ -3,10 +3,13 @@ import { assetBalance } from "../../src/balances";
 import { testWalletAddress } from "../../src/chains/addresses";
 import { simulateNearSends } from "../../src/chains/near";
 import { expect, test } from "../../src/fixtures";
+import { needsUnreleased } from "../../src/known-issues";
 import { TEST_FUNDS } from "../../src/needed-funds";
 import { NearNames } from "../../src/ui/near-name";
 import { fakeBalances, SendForm } from "../../src/ui/send";
 import type { Widget } from "../../src/ui/widget";
+
+test.beforeEach(() => needsUnreleased("wallets PR 278"));
 
 const YOCTO = 10n ** 24n;
 const REGISTRATION_DEPOSIT = (182n * YOCTO) / 100_000n;

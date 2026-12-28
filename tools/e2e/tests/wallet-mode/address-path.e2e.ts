@@ -13,7 +13,7 @@ test.use({ trace: "off", video: "off", walletName: "new-keystore" });
 
 test("keystore switches to the next account of every chain that allows it", async ({ widget }) => {
   const mode = new WalletMode(widget);
-  const matrix = new Matrix("keystore, address path");
+  const matrix = new Matrix("keystore", "address path");
   await widget.openWalletMode(
     CHAIN_CATALOG.map(({ chain }) => chain),
     { addressPath: true },

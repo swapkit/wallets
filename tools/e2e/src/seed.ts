@@ -47,19 +47,10 @@ export function hasTestWallet() {
   return !!E2E_SEED_PHRASE || !!(E2E_KEYSTORE_JSON && E2E_KEYSTORE_PASSWORD);
 }
 
-// The keystore wallet unlocks from a keystore file; a seed phrase is wrapped into one with a throwaway password.
-export async function loadKeystore() {
-  const { E2E_KEYSTORE_JSON, E2E_KEYSTORE_PASSWORD } = process.env;
-  // Dots on a recording tell how long a password is, so recordings use a throwaway one
-  if (E2E_KEYSTORE_JSON && E2E_KEYSTORE_PASSWORD && !process.env.E2E_VIDEO)
-    return { json: E2E_KEYSTORE_JSON, password: E2E_KEYSTORE_PASSWORD };
-
-  return wrapInKeystore(await loadSeedPhrase());
-}
-
 // A wallet nobody has used before, so every chain answers as it does for a new user
 export const generateSeedPhrase = () => generatePhrase(12);
 
+// Always a throwaway password: traces keep the value of password fields, and recordings show how long it is
 export async function wrapInKeystore(phrase: string) {
   const password = crypto.randomUUID();
   return { json: JSON.stringify(await encryptToKeyStore(phrase, password)), password };

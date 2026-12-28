@@ -27,7 +27,7 @@ for (const walletName of WALLETS) {
     test(`${walletName} shows the funds of the test wallet and prepares a send`, async ({ widget }) => {
       const mode = new WalletMode(widget);
       const balances = new BalanceLog(widget.page);
-      const matrix = new Matrix(`${walletName}, test wallet with funds`);
+      const matrix = new Matrix(walletName, "test wallet with funds");
       await widget.openWalletMode(CHAIN_CATALOG.map(({ chain }) => chain));
       const chains = await mode.offeredChains();
       await mode.connectAllChains();
