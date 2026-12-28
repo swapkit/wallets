@@ -17,12 +17,6 @@ type KnownIssue = { chains: Chain[]; feature: string; reason: string; wallets: s
 // Failures of the wallet mode tables that do not turn a run red
 const KNOWN_ISSUES: KnownIssue[] = [
   {
-    chains: [Chain.Avalanche, Chain.Berachain, Chain.Gnosis, Chain.Hyperevm, Chain.Robinhood, Chain.XLayer],
-    feature: "connect",
-    reason: "API-4968, MetaMask only connects the networks it already has",
-    wallets: ["metamask"],
-  },
-  {
     chains: [Chain.Avalanche, Chain.BinanceSmartChain],
     feature: "send reaches the review",
     reason: "the fee is read from the network the wallet has active",

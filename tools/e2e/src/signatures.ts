@@ -18,10 +18,6 @@ export async function suiAddressFromSeed() {
 }
 
 // BIP39 extension wallets derive TON keys at m/44'/607'/0' (SLIP-10), unlike the SDK keystore's TON-native mnemonic
-export async function tonPublicKeyFromSeed() {
-  return tonPublicKey(await loadSeedPhrase());
-}
-
 export function tonPublicKey(phrase: string) {
   let node = createHmac("sha512", "ed25519 seed")
     .update(pbkdf2Sync(phrase.normalize("NFKD"), "mnemonic", 2048, 64, "sha512"))

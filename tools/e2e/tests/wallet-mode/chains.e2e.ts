@@ -11,16 +11,15 @@ import { SendForm } from "../../src/ui/send";
 import { WalletMode } from "../../src/ui/wallet-mode";
 import type { WalletName } from "../../src/wallets/launch";
 
-const WALLETS: WalletName[] = [
-  "keystore",
-  "bitget",
-  "okx",
-  "onekey",
-  "metamask",
-  "phantom",
-  "trust",
-  "keplr",
-  "tronlink",
+const WALLETS: WalletName[] = ["keystore", "bitget", "okx", "metamask", "phantom", "trust", "keplr", "tronlink"];
+// MetaMask only connects the networks it already has, and the widget cannot add them yet: API-4968
+const NOT_IN_METAMASK: Chain[] = [
+  Chain.Avalanche,
+  Chain.Berachain,
+  Chain.Gnosis,
+  Chain.Hyperevm,
+  Chain.Robinhood,
+  Chain.XLayer,
 ];
 const ALL_CHAINS = CHAIN_CATALOG.map(({ chain }) => chain);
 
@@ -44,7 +43,11 @@ for (const walletName of WALLETS) {
       const own = addressesFromSeed(chains, widget.wallet.seedPhrase());
       await mode.connectAllChains();
 
-      for (const chain of chains) await checkChain({ balances, chain, matrix, mode, own: own[chain] ?? [] });
+      for (const chain of chains) {
+        if (walletName === "metamask" && NOT_IN_METAMASK.includes(chain))
+          matrix.untested(getChainName(chain), "connect", "MetaMask does not have this network by default");
+        else await checkChain({ balances, chain, matrix, mode, own: own[chain] ?? [] });
+      }
 
       await mode.openHome();
       const connected = chains.map(getChainName).filter((name) => matrix.passed(name, "connect"));

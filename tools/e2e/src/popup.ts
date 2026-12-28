@@ -23,7 +23,7 @@ async function readText(page: Page) {
   return texts.filter(Boolean).join("\n");
 }
 
-// Pages under SES lockdown (OneKey, MetaMask) refuse evaluate; Playwright's own click still checks the button is on top
+// Pages under SES lockdown (MetaMask) refuse evaluate; Playwright's own click still checks the button is on top
 async function clickVisibleButton(frame: Frame, labels: string[]) {
   for (const label of labels) {
     const button = frame

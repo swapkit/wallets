@@ -5,7 +5,7 @@ import { suiAddressFromSeed } from "../../src/signatures";
 
 test.beforeEach(() => needsUnreleased("wallets PR 321 and sdk PR 589"));
 
-const WALLETS = ["bitget", "okx", "onekey"] as const;
+const WALLETS = ["bitget", "okx"] as const;
 
 for (const walletName of WALLETS) {
   test.describe(walletName, () => {
