@@ -17,6 +17,7 @@ export type WalletDriver = {
   approveConnection(context: BrowserContext, extensionId: string): Promise<void>;
   approveTransaction(context: BrowserContext, extensionId: string): Promise<void>;
   approveSignature(context: BrowserContext, extensionId: string, message: string): Promise<void>;
+  rejectSignature?(context: BrowserContext, extensionId: string, message: string): Promise<void>;
 };
 
 export const EXTENSION_PASSWORD = "SwapKit-e2e-2026!";

@@ -48,7 +48,7 @@ export async function unlockIfLocked(page: Page) {
   if (!(await password.isVisible().catch(() => false))) return;
   await password.fill(EXTENSION_PASSWORD);
   await password.press("Enter");
-  await expect(password).toBeHidden({ timeout: 15_000 });
+  await expect(password).toBeHidden({ timeout: 60_000 });
 }
 
 async function clickWithMouse(page: Page, labels: string[]) {

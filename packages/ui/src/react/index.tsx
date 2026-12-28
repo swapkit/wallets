@@ -16,6 +16,13 @@ export { Toaster as SwapKitToaster } from "./components/ui/sonner";
 export * from "./components/ui/swapkit-loader";
 export { TooltipProvider as SwapKitTooltipProvider } from "./components/ui/tooltip";
 export * from "./hooks/use-modal";
+export type {
+  SwapKitWidgetEventMap,
+  SwapKitWidgetQuoteEventDetail,
+  SwapKitWidgetQuoteStatus,
+  SwapKitWidgetTxStatusEventDetail,
+  SwapKitWidgetWalletEventDetail,
+} from "./lib/host-events";
 export { SwapKitQueryClientProvider } from "./lib/query-client";
 export * from "./lib/slippage";
 export { disableTelemetry } from "./sentry";

@@ -17,7 +17,7 @@ import {
 const btcAccount = HDKey.fromMasterSeed(new Uint8Array(64).fill(5)).derive("m/84'/0'/0'");
 
 const signTransaction = mock((_params: { outputs: Record<string, unknown>[] }) =>
-  Promise.resolve({ payload: { error: "device declined" }, success: false }),
+  Promise.resolve({ error: { code: "Failure_ActionCancelled", message: "device declined" }, success: false }),
 );
 
 mock.module("@trezor/connect-web", () => ({

@@ -1,6 +1,6 @@
-import { describe, expect, it } from "bun:test";
+import { beforeEach, describe, expect, it, mock } from "bun:test";
 import { base64, hex } from "@scure/base";
-import { Chain, SwapKitError } from "@swapkit/helpers";
+import { Chain, SKConfig, SwapKitError } from "@swapkit/helpers";
 
 import {
   decodePublicKey,
@@ -9,6 +9,52 @@ import {
   getWalletConnectSignature,
   walletconnectWallet,
 } from "../src/walletconnect";
+
+const connectCalls: Record<string, unknown>[] = [];
+const openedUris: string[] = [];
+let signClientInits = 0;
+let approvedNamespaces: Record<string, { accounts: string[]; events: string[]; methods: string[] }> | undefined;
+let disconnectCalls = 0;
+
+mock.module("@walletconnect/sign-client", () => ({
+  SignClient: {
+    init: ({ metadata }: { metadata: unknown }) => {
+      signClientInits += 1;
+      const client = {
+        connect: (params: Record<string, unknown>) => {
+          connectCalls.push({ ...params, metadata: client.metadata });
+          const approval = () =>
+            approvedNamespaces
+              ? Promise.resolve({
+                  expiry: Math.floor(Date.now() / 1000) + 60,
+                  namespaces: approvedNamespaces,
+                  topic: "t",
+                })
+              : Promise.reject(new Error("Proposal expired"));
+          return Promise.resolve({ approval, uri: "wc:fresh" });
+        },
+        disconnect: () => {
+          disconnectCalls += 1;
+          return Promise.resolve();
+        },
+        metadata,
+        off: () => {},
+        on: () => {},
+        session: { getAll: () => [] },
+      };
+      return Promise.resolve(client);
+    },
+  },
+}));
+
+mock.module("@walletconnect/modal", () => ({
+  WalletConnectModal: class {
+    closeModal() {}
+    openModal({ uri }: { uri: string }) {
+      openedUris.push(uri);
+    }
+  },
+}));
 
 const compressedPublicKey = Uint8Array.from([2, ...Array.from({ length: 32 }, (_, index) => index + 1)]);
 
@@ -22,6 +68,81 @@ describe("WalletConnect direct signing support", () => {
     expect(signingSupport[Chain.Near]?.direct).toBe(true);
     expect(signingSupport[Chain.THORChain]?.direct).toBe(true);
     expect(signingSupport[Chain.Tron]?.direct).toBe(true);
+  });
+});
+
+describe("WalletConnect connect", () => {
+  const connect = (options?: { metadata: { description: string; icons: string[]; name: string; url: string } }) =>
+    walletconnectWallet.connectWalletconnect.connectWallet({ addChain: () => {} })([Chain.Ethereum], options);
+
+  beforeEach(() => {
+    connectCalls.length = 0;
+    openedUris.length = 0;
+    signClientInits = 0;
+    approvedNamespaces = undefined;
+    disconnectCalls = 0;
+  });
+
+  it("proposes over a fresh pairing and shows its QR code", async () => {
+    SKConfig.set({ apiKeys: { walletConnectProjectId: "fresh-pairing-project" } });
+
+    await expect(connect()).rejects.toThrow(SwapKitError);
+
+    expect(connectCalls).toHaveLength(1);
+    expect(connectCalls[0]).not.toHaveProperty("pairingTopic");
+    expect(openedUris).toEqual(["wc:fresh"]);
+  });
+
+  it("reuses one client per project and proposes with each call's metadata", async () => {
+    SKConfig.set({ apiKeys: { walletConnectProjectId: "metadata-project" } });
+    const appA = { description: "", icons: [], name: "App A", url: "https://a.example" };
+    const appB = { description: "", icons: [], name: "App B", url: "https://b.example" };
+
+    await expect(connect({ metadata: appA })).rejects.toThrow(SwapKitError);
+    await expect(connect({ metadata: appB })).rejects.toThrow(SwapKitError);
+
+    expect(signClientInits).toBe(1);
+    expect(connectCalls.map(({ metadata }) => metadata)).toEqual([appA, appB]);
+  });
+
+  it("connects only the requested chains the wallet approved", async () => {
+    SKConfig.set({ apiKeys: { walletConnectProjectId: "partial-approval-project" } });
+    approvedNamespaces = {
+      cosmos: {
+        accounts: ["cosmos:thorchain:thor1approved"],
+        events: [],
+        methods: ["cosmos_signAmino", "cosmos_getAccounts"],
+      },
+      eip155: {
+        accounts: ["eip155:1:0x1111111111111111111111111111111111111111"],
+        events: [],
+        methods: ["eth_sendTransaction"],
+      },
+    };
+    const added: { address: string; chain: Chain }[] = [];
+
+    await walletconnectWallet.connectWalletconnect.connectWallet({
+      addChain: ({ address, chain }: { address: string; chain: Chain }) => added.push({ address, chain }),
+    })([Chain.Ethereum, Chain.Avalanche, Chain.THORChain, Chain.Near]);
+
+    expect(connectCalls[0]).not.toHaveProperty("requiredNamespaces");
+    expect(added.sort((a, b) => a.chain.localeCompare(b.chain))).toEqual([
+      { address: "0x1111111111111111111111111111111111111111", chain: Chain.Ethereum },
+      { address: "thor1approved", chain: Chain.THORChain },
+    ]);
+  });
+
+  it("fails and closes the session when the wallet approves none of the requested chains", async () => {
+    SKConfig.set({ apiKeys: { walletConnectProjectId: "no-approved-chains-project" } });
+    approvedNamespaces = { near: { accounts: ["near:mainnet:alice.near"], events: [], methods: [] } };
+
+    const error = await connect().catch((error: unknown) => error);
+
+    expect(error).toBeInstanceOf(SwapKitError);
+    expect((error as SwapKitError).cause).toEqual({
+      reason: "The wallet did not share an account for any of the requested chains",
+    });
+    expect(disconnectCalls).toBe(1);
   });
 });
 

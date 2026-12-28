@@ -1,5 +1,28 @@
 # @swapkit-dev/wallet-extensions
 
+## 5.1.0
+
+### Minor Changes
+
+- [#311](https://github.com/swapkit/wallets/pull/311) [`4db6764`](https://github.com/swapkit/wallets/commit/4db67645ba4a12b78380f47b30bf08bedaa5e9e9) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - OneKey can now sign messages on Bitcoin, Solana and Tron, so its users can cancel limit orders on those chains
+
+### Patch Changes
+
+- [#309](https://github.com/swapkit/wallets/pull/309) [`f11f759`](https://github.com/swapkit/wallets/commit/f11f7596b90e0ef0b45dbb8ef722d24fc0dc8809) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Trust Wallet connects when every chain is selected: TON, which neither the extension nor the mobile app could connect, is no longer offered, and a chain that fails to connect no longer fails the whole connection
+
+## 5.0.2
+
+### Patch Changes
+
+- [#295](https://github.com/swapkit/wallets/pull/295) [`6bfca31`](https://github.com/swapkit/wallets/commit/6bfca315855c3e81a807c6c425ac6594fdc61f2a) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Align the Aptos SDK version with the one required by SwapKit toolboxes.
+
+- [#294](https://github.com/swapkit/wallets/pull/294) [`5f52380`](https://github.com/swapkit/wallets/commit/5f523804b6ae80d8d625657e782af94c0e90f63c) Thanks [@github-actions](https://github.com/apps/github-actions)! - Update SwapKit SDK dependencies:
+
+  - [#582](https://github.com/swapkit/sdk/pull/582) Trezor integrations can set an app name and icon (via @swapkit/helpers@6.10.0)
+  - [#583](https://github.com/swapkit/sdk/pull/583) [Bot] Update Token List (via @swapkit/helpers@6.10.0)
+  - [#584](https://github.com/swapkit/sdk/pull/584) Accept the new post-quantum Zcash addresses (via @swapkit/toolboxes@7.1.0)
+  - [#585](https://github.com/swapkit/sdk/pull/585) Keep Zcash transfers working after the NU8 network upgrade (via @swapkit/toolboxes@7.1.0)
+
 ## 5.0.1
 
 ### Patch Changes

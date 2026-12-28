@@ -96,6 +96,18 @@ export class Widget {
   }
 
   async connect(...chainNames: string[]) {
+    await this.chooseWallet(chainNames);
+    await this.wallet.driver.approveConnection(this.wallet.context, this.wallet.extensionId);
+    await this.expectConnected();
+  }
+
+  // For a wallet that remembers the site and connects without asking
+  async reconnect(...chainNames: string[]) {
+    await this.chooseWallet(chainNames);
+    await this.expectConnected();
+  }
+
+  private async chooseWallet(chainNames: string[]) {
     await this.panel.getByRole("button", { name: "Connect wallet" }).first().click();
     const dialog = this.page.getByRole("dialog");
 
@@ -108,10 +120,11 @@ export class Widget {
     await dialog.getByText("Connect wallet", { exact: true }).first().click({ force: true });
 
     await dialog.getByText(this.wallet.driver.widgetLabel, { exact: true }).first().click();
-    await this.wallet.driver.approveConnection(this.wallet.context, this.wallet.extensionId);
+  }
 
+  private async expectConnected() {
     // Wallet mode has no receive field to wait for; the swap tests keep their original check
-    const connected = this.walletMode ? this.walletButton : this.panel.getByText(/Receiving at 0x/);
+    const connected = this.walletMode ? this.walletButton : this.panel.getByText(/Receiving at \w/);
     await expect(connected).toBeVisible({ timeout: 60_000 });
   }
 
@@ -119,7 +132,7 @@ export class Widget {
     return this.panel.getByRole("button", { name: new RegExp(`^${this.wallet.driver.walletOption}\\b`) });
   }
 
-  async openChainAction(chainName: string, action: "Sign message" | "Verify message") {
+  private async openChainMenu(chainName: string) {
     if (await this.drawer.isVisible()) await this.drawer.getByRole("button", { name: "Close" }).click();
     await this.walletButton.click();
     await this.drawer.getByRole("button", { exact: true, name: chainName }).click();
@@ -127,15 +140,54 @@ export class Widget {
     const copy = this.drawer.getByRole("button", { name: /^Copy address / });
     const address = ((await copy.getAttribute("aria-label")) ?? "").replace("Copy address ", "");
     await this.drawer.getByRole("button", { exact: true, name: "More" }).click();
+    return address;
+  }
+
+  // What the More menu offers to do with messages
+  async listMessageActions(chainName: string) {
+    await this.openChainMenu(chainName);
+    const actions = this.drawer.getByRole("button", { name: /^(Sign|Verify) message/ });
+    await expect(actions.last()).toBeVisible();
+    return (await actions.allTextContents()).map((text) => text.match(/^(Sign|Verify) message/)?.[0]);
+  }
+
+  async openChainAction(
+    chainName: string,
+    action: "Sign message" | "Verify message" | "Register .near name" | "Use a .near name",
+  ) {
+    const address = await this.openChainMenu(chainName);
     await this.drawer.getByRole("button", { name: new RegExp(`^${action}`) }).click();
     await expect(this.drawer.getByRole("heading", { name: action })).toBeVisible();
     return address;
   }
 
-  async signMessage(chainName: string, message: string): Promise<SignedMessage> {
+  // Results are on screen for an instant otherwise, too short to be seen in a recording
+  private async holdForVideo() {
+    if (process.env.E2E_VIDEO) await this.page.waitForTimeout(2_000);
+  }
+
+  private async requestSignature(chainName: string, message: string) {
     const address = await this.openChainAction(chainName, "Sign message");
     await this.drawer.getByRole("textbox", { name: "Message" }).fill(message);
     await this.drawer.getByRole("button", { exact: true, name: "Sign message" }).click();
+    return address;
+  }
+
+  // What the widget says once the wallet has refused
+  async rejectMessage(chainName: string, message: string) {
+    const { context, driver, extensionId } = this.wallet;
+    if (!driver.rejectSignature) throw new Error(`${driver.widgetLabel} rejections are not automated yet`);
+    await this.requestSignature(chainName, message);
+    await driver.rejectSignature(context, extensionId, message);
+
+    const notice = this.drawer.getByRole("note");
+    await expect(notice).toBeVisible();
+    await this.holdForVideo();
+    return (await notice.textContent())?.trim() ?? "";
+  }
+
+  async signMessage(chainName: string, message: string): Promise<SignedMessage> {
+    const address = await this.requestSignature(chainName, message);
     await this.wallet.driver.approveSignature(this.wallet.context, this.wallet.extensionId, message);
 
     const heading = this.drawer.getByRole("heading", { name: /^Signature/ });
@@ -152,6 +204,7 @@ export class Widget {
         return [label, value.join(": ")];
       }),
     );
+    await this.holdForVideo();
     return { address, fields, scheme, signature };
   }
 
@@ -168,6 +221,7 @@ export class Widget {
 
     const verdict = this.drawer.getByRole("status").filter({ hasText: /signature/ });
     await expect(verdict).toBeVisible({ timeout: 60_000 });
+    await this.holdForVideo();
     return (await verdict.textContent())?.trim() ?? "";
   }
 

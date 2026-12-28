@@ -153,7 +153,7 @@ describe("trezor solana transaction", () => {
     const signer = getSolanaSigner({ derivationPath: [44, 501, 0, 0] });
 
     for (const response of [
-      { payload: { error: "Cancelled" }, success: false },
+      { error: { code: "Failure_ActionCancelled", message: "Cancelled" }, success: false },
       { payload: { signature: "ab".repeat(63) }, success: true },
       { payload: { signature: "ab".repeat(64) }, success: true },
     ]) {

@@ -1,9 +1,16 @@
 import { expect } from "@playwright/test";
+import { approveInPopup, escapeRegExp, unlockIfLocked } from "../popup";
 import { pasteSecret } from "../seed";
 import { simpleDriver } from "./simple";
-import { EXTENSION_PASSWORD } from "./types";
+import { EXTENSION_PASSWORD, type WalletDriver } from "./types";
 
-export const trust = simpleDriver({
+const signaturePopup = (message: string, label: "Confirm" | "Cancel") => ({
+  contains: new RegExp(`Signature request[^]*${escapeRegExp(message)}`),
+  labels: [label],
+  prepare: unlockIfLocked,
+});
+
+const driver = simpleDriver({
   approveLabels: ["Connect", "Confirm"],
   async importSeed(context, extensionId, seed) {
     const page = await context.newPage();
@@ -34,3 +41,18 @@ export const trust = simpleDriver({
   walletOption: "TRUSTWALLET_WEB",
   widgetLabel: "Trust Wallet",
 });
+
+export const trust: WalletDriver = {
+  ...driver,
+  async approveSignature(context, extensionId, message) {
+    await approveInPopup(context, extensionId, signaturePopup(message, "Confirm"));
+  },
+  async rejectSignature(context, extensionId, message) {
+    await approveInPopup(context, extensionId, signaturePopup(message, "Cancel"));
+  },
+  async unlock(context, extensionId) {
+    await driver.unlock(context, extensionId);
+    // Trust reopens its welcome tab, whose endless animation slows the whole test down
+    for (const tab of context.pages()) if (tab.url().includes("/home.html")) await tab.close();
+  },
+};

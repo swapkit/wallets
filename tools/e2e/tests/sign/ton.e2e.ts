@@ -1,5 +1,6 @@
 import { expect, test } from "../../src/fixtures";
-import { tonPublicKeyFromSeed, verifyTon } from "../../src/signatures";
+import { verifyTon } from "../../src/independent-signatures";
+import { tonPublicKeyFromSeed } from "../../src/signatures";
 
 const MESSAGE = "SwapKit e2e: OneKey signs on TON";
 
@@ -13,27 +14,19 @@ test("signs and verifies a TON message with OneKey", async ({ widget }) => {
   expect(signed.scheme).toBe("TON Connect");
   expect(signed.fields.Domain).toBe(new URL(widget.page.url()).host);
   expect(signed.fields.Timestamp).toMatch(/^\d+$/);
-  const params = {
-    address: signed.address,
-    domain: signed.fields.Domain ?? "",
-    message: MESSAGE,
-    signature: signed.signature,
-    timestamp: Number(signed.fields.Timestamp),
-  };
-
   await test.step("the signature checks out against the key derived from the seed", async () => {
     const publicKey = await tonPublicKeyFromSeed();
-    expect(await verifyTon({ ...params, publicKey })).toBe(true);
-    expect(await verifyTon({ ...params, message: `${MESSAGE}!`, publicKey })).toBe(false);
+    expect(verifyTon({ ...signed, message: MESSAGE }, publicKey)).toBe(true);
+    expect(verifyTon({ ...signed, message: `${MESSAGE}!` }, publicKey)).toBe(false);
   });
 
-  await test.step("the widget's Verify screen", async () => {
-    const fields = { Domain: params.domain, Timestamp: String(params.timestamp) };
-    expect(await widget.verifyMessage("TON", { fields, message: `${MESSAGE}!`, signature: signed.signature })).toMatch(
+  // The state init is what lets a wallet that was never used verify, so it goes with the other fields
+  expect(signed.fields["Wallet state init"]).toBeTruthy();
+  await test.step("the widget's Verify screen agrees", async () => {
+    const { fields, signature } = signed;
+    expect(await widget.verifyMessage("TON", { fields, message: MESSAGE, signature })).toMatch(/^Valid signature/);
+    expect(await widget.verifyMessage("TON", { fields, message: `${MESSAGE}!`, signature })).toMatch(
       /^Invalid signature/,
     );
-    // The widget reads the public key from the wallet contract, so an unused TON wallet cannot verify as valid
-    const verdict = await widget.verifyMessage("TON", { fields, message: MESSAGE, signature: signed.signature });
-    test.info().annotations.push({ description: verdict, type: "verify-genuine" });
   });
 });

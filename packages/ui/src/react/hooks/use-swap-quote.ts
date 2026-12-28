@@ -15,6 +15,7 @@ import { getProviderLogoUrl } from "../components/config";
 import { SWAPKIT_WIDGET_TOASTER_ID } from "../components/ui/sonner";
 import { getErrorKey } from "../lib/api-errors";
 import { getErrorMessage } from "../lib/error-message";
+import type { SwapKitWidgetQuoteStatus } from "../lib/host-events";
 import { hasApiAuth, keepPreviousData, useApiConfig, useSwapKitQuery } from "../lib/query-client";
 import { formatSlippagePercent } from "../lib/slippage";
 import { addSentryBreadcrumb } from "../sentry";
@@ -254,6 +255,23 @@ async function requestSwapQuote({
   }
 }
 
+function getQuoteStatus({
+  canRequest,
+  hasRoute,
+  isLoading,
+  isSettled,
+}: {
+  canRequest: boolean;
+  hasRoute: boolean;
+  isLoading: boolean;
+  isSettled: boolean;
+}): SwapKitWidgetQuoteStatus {
+  if (!canRequest) return "idle";
+  if (isLoading) return "loading";
+  if (hasRoute) return "ready";
+  return isSettled ? "error" : "idle";
+}
+
 export const useSwapQuote = ({
   inputAsset,
   outputAsset,
@@ -394,6 +412,13 @@ export const useSwapQuote = ({
   const selectedRouteIndex = findRouteIndexByBaseProvider(swapQuoteRoutes, selectedProvider);
   const selectedRoute = swapQuoteRoutes?.[selectedRouteIndex]?.route;
 
+  const quoteStatus = getQuoteStatus({
+    canRequest,
+    hasRoute: !!selectedRoute,
+    isLoading: isFetchingQuote && (!quoteResponse || query.isPlaceholderData),
+    isSettled: query.isError || query.isSuccess,
+  });
+
   const expectedBuyAmountFor1Input = useMemo(() => {
     const expectedBuyAmount = selectedRoute?.expectedBuyAmount;
 
@@ -431,6 +456,7 @@ export const useSwapQuote = ({
     () => ({
       fetchSwapQuote,
       isFetchingQuote,
+      quoteStatus,
       reset,
       routes: swapQuoteRoutes,
       selectedRoute: {
@@ -444,6 +470,7 @@ export const useSwapQuote = ({
       setSelectedRouteIndex,
     }),
     [
+      quoteStatus,
       swapQuoteRoutes,
       selectedRouteIndex,
       amount,

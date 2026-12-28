@@ -182,9 +182,12 @@ async function serializeOutputs(tx: ZcashTransaction) {
 }
 
 async function activationHeight(consensusBranchId: number) {
-  const { ZCASH_IRONWOOD_ACTIVATION_HEIGHT, ZCASH_NU7_ACTIVATION_HEIGHT, ZcashConsensusBranchId } = await import(
-    "@swapkit/utxo-signer"
-  );
+  const {
+    ZCASH_IRONWOOD_ACTIVATION_HEIGHT,
+    ZCASH_NU7_ACTIVATION_HEIGHT,
+    ZCASH_NU8_ACTIVATION_HEIGHT,
+    ZcashConsensusBranchId,
+  } = await import("@swapkit/utxo-signer");
 
   switch (consensusBranchId) {
     case ZcashConsensusBranchId.NU6_2:
@@ -193,10 +196,12 @@ async function activationHeight(consensusBranchId: number) {
       return ZCASH_IRONWOOD_ACTIVATION_HEIGHT;
     case ZcashConsensusBranchId.NU7:
       return ZCASH_NU7_ACTIVATION_HEIGHT;
+    case ZcashConsensusBranchId.NU8:
+      return ZCASH_NU8_ACTIVATION_HEIGHT;
     default:
       throw new SwapKitError("wallet_ledger_invalid_params", {
         consensusBranchId,
-        reason: "Ledger Zcash DSK signing supports NU6.2, Ironwood and NU7 target branches",
+        reason: "Ledger Zcash DSK signing supports NU6.2, Ironwood, NU7 and NU8 target branches",
       });
   }
 }
@@ -395,6 +400,7 @@ export function ZcashLedger({
     }
 
     const blockHeight = await activationHeight(tx.consensusBranchId);
+    const { ZCASH_NU8_ACTIVATION_HEIGHT } = await import("@swapkit/utxo-signer");
     const inputs = await Promise.all(
       inputUtxos.map(
         async (utxo, inputIndex): Promise<LegacyCreateTransactionArg["inputs"][number]> => [
@@ -415,6 +421,7 @@ export function ZcashLedger({
       expiryHeight: uint32LE(tx.expiryHeight),
       inputs,
       lockTime: tx.lockTime,
+      nu8ActivationHeight: ZCASH_NU8_ACTIVATION_HEIGHT,
       outputScriptHex: hex.encode(await serializeOutputs(tx)),
     };
     const signer = await getSigner();

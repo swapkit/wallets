@@ -6,6 +6,8 @@ import { fakeBalances, SendForm } from "../../src/ui/send";
 const ALEO = { decimal: 6, identifier: "ALEO.ALEO" };
 const USDCX = { decimal: 6, identifier: "ALEO.USDCX-usdcx_stablecoin.aleo" };
 
+test.use({ walletName: "new-keystore" });
+
 test.beforeEach(async ({ widget }) => {
   await widget.openWalletMode(["ALEO"]);
 });

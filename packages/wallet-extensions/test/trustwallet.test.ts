@@ -150,13 +150,38 @@ describe("trust wallet extension", () => {
     };
     const { added, connect } = connectWith(holder as never);
 
-    await connect([Chain.Ethereum, Chain.Bitcoin, Chain.Solana, Chain.Ton, Chain.Tron]);
+    await connect([Chain.Ethereum, Chain.Bitcoin, Chain.Solana, Chain.Tron]);
 
     expect(Object.fromEntries(added.map(({ chain, address }) => [chain, address]))).toEqual({
       [Chain.Ethereum]: ADDRESS,
       [Chain.Solana]: SOL_ADDRESS,
       [Chain.Tron]: TRON_ADDRESS,
     });
+  });
+
+  test("a chain that fails to connect does not stop the other chains", async () => {
+    const provider = Object.assign(new TrustLikeProvider(), {
+      solana: { connect: () => Promise.reject(new Error("Solana unavailable")), publicKey: null },
+      tronLink: {
+        request: () => approve({ code: 200 }),
+        tronWeb: { defaultAddress: { base58: TRON_ADDRESS }, trx: { sign: () => Promise.resolve({}) } },
+      },
+    });
+    const { added, connect } = connectWith(provider);
+
+    await connect([Chain.Ethereum, Chain.Solana, Chain.Tron]);
+
+    expect(added.map(({ chain }) => chain).sort()).toEqual([Chain.Ethereum, Chain.Tron].sort());
+  });
+
+  test("fails when the only requested chain rejects without a reason", async () => {
+    const provider = Object.assign(new TrustLikeProvider(), {
+      solana: { connect: () => Promise.reject(undefined), publicKey: null },
+    });
+    const { added, connect } = connectWith(provider);
+
+    await expect(connect([Chain.Solana])).rejects.toBeUndefined();
+    expect(added).toEqual([]);
   });
 
   test("fails when none of the requested chains is injected, naming what the wallet does inject", async () => {

@@ -13,7 +13,12 @@ export type OneKeyJsBridge = {
 export type OneKeyBtcProvider = {
   getNetwork: () => Promise<string>;
   requestAccounts: () => Promise<string[]>;
+  signMessage: (message: string, type: "ecdsa" | "bip322-simple") => Promise<string>;
   signPsbt: (psbtHex: string, options: { autoFinalized: boolean }) => Promise<string>;
+};
+
+export type OneKeySolanaProvider = SolanaProvider & {
+  signMessage?: (message: Uint8Array, display?: "utf8" | "hex") => Promise<{ signature: Uint8Array }>;
 };
 
 export type OneKeySuiAccount = { address: string; publicKey: string };
@@ -32,6 +37,7 @@ export type OneKeyTronProvider = {
     (args: { method: "tron_requestAccounts" }): Promise<{ code: number; message: string }>;
     (args: { method: "tron_accounts" }): Promise<string[]>;
     (args: { method: "tron_signTransaction"; params: TronTransaction }): Promise<TronSignedTransaction>;
+    (args: { method: "signMessageV2"; params: [string] }): Promise<string>;
   };
 };
 
@@ -48,7 +54,7 @@ export type OneKeyProviders = {
   btc?: OneKeyBtcProvider;
   ethereum?: Eip1193Provider;
   jsBridge?: OneKeyJsBridge;
-  solana?: SolanaProvider;
+  solana?: OneKeySolanaProvider;
   stellar?: OneKeyStellarProvider;
   sui?: OneKeySuiProvider;
   tonconnect?: TonConnectBridge;
