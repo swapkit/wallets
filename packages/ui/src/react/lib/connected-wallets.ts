@@ -1,4 +1,4 @@
-import type { Chain, ChainWallet } from "@swapkit/helpers";
+import { type Chain, type ChainWallet, WalletOption } from "@swapkit/helpers";
 
 export type ConnectedWallet = { address: string; walletType: ChainWallet<Chain>["walletType"] };
 
@@ -22,7 +22,9 @@ export function buildConnectedWallets(wallets: WalletsRecord) {
   return connectedWallets;
 }
 
-export function getWalletAppName(wallets: unknown[], walletType: string) {
+// The client merges a new wallet over the previous one, so other wallets can carry a stale WalletConnect app name
+export function getWalletAppName(wallets: unknown[], walletType: WalletOption) {
+  if (walletType !== WalletOption.WALLETCONNECT) return walletType;
   const connected = wallets as ({ walletAppName?: string; walletType?: string } | undefined)[];
   return connected.find((wallet) => wallet?.walletType === walletType)?.walletAppName || walletType;
 }

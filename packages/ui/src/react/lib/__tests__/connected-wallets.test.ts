@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { Chain, WalletOption } from "@swapkit/helpers";
 
-import { buildConnectedWallets, connectedWalletsKey } from "../connected-wallets";
+import { buildConnectedWallets, connectedWalletsKey, getWalletAppName } from "../connected-wallets";
 
 const BTC_ADDRESS = "bc1qexampleaddress";
 
@@ -34,5 +34,16 @@ describe("connected wallets", () => {
 
     expect([...buildConnectedWallets(wallets).keys()]).toEqual([Chain.Bitcoin]);
     expect(connectedWalletsKey(wallets)).toBe(`${Chain.Bitcoin}:${BTC_ADDRESS}:${WalletOption.KEYSTORE}`);
+  });
+});
+
+describe("getWalletAppName", () => {
+  test("names the WalletConnect app and never carries it over to another wallet", () => {
+    const app = { walletAppName: "Trust Wallet", walletType: WalletOption.WALLETCONNECT };
+
+    expect(getWalletAppName([undefined, app], WalletOption.WALLETCONNECT)).toBe("Trust Wallet");
+    expect(getWalletAppName([{ ...app, walletType: WalletOption.KEYSTORE }], WalletOption.KEYSTORE)).toBe(
+      WalletOption.KEYSTORE,
+    );
   });
 });
