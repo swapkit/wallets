@@ -54,13 +54,19 @@ describe("WalletConnect Tron signer", () => {
     await expect(signer.signTransaction(transaction)).rejects.toThrow("wallet_walletconnect_invalid_method");
   });
 
-  test("keeps the code and message of a rejection", async () => {
-    const { signer } = setup(() => Promise.reject({ code: 5000, message: "User rejected." }));
+  test("keeps the code of a rejection and says it in the message", async () => {
+    const { signer } = setup(() => Promise.reject({ code: 5000, message: "Request declined" }));
 
     const error = await signer.signTransaction(transaction).catch((error: unknown) => error);
 
     expect(error).toBeInstanceOf(Error);
-    expect((error as Error).message).toBe("User rejected.");
+    expect((error as Error).message).toBe("User rejected the request: Request declined");
     expect(isUserRejectedRequest(error)).toBe(true);
+  });
+
+  test("says the wallet doesn't support the request when it answers with an unknown method", async () => {
+    const { signer } = setup(() => Promise.reject({ code: 5201, message: "Unknown method(s) requested" }));
+
+    await expect(signer.signTransaction(transaction)).rejects.toThrow("wallet_walletconnect_chain_not_supported");
   });
 });

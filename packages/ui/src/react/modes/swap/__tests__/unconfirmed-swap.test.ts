@@ -16,6 +16,14 @@ describe("getUnconfirmedSwapMessage", () => {
     const error = new SwapKitError("toolbox_tron_broadcast_failed");
 
     expect(getUnconfirmedSwapMessage({ ...swap, error, walletType: WalletOption.TRONLINK })).toBeUndefined();
-    expect(getUnconfirmedSwapMessage({ ...swap, error: new Error("insufficient funds") })).toBeUndefined();
+    expect(getUnconfirmedSwapMessage({ ...swap, chain: Chain.Ethereum, error })).toBeUndefined();
+
+    for (const notSent of [
+      new Error("insufficient funds"),
+      new SwapKitError("wallet_walletconnect_connection_not_established"),
+      new SwapKitError("wallet_walletconnect_chain_not_supported"),
+    ]) {
+      expect(getUnconfirmedSwapMessage({ ...swap, error: notSent })).toBeUndefined();
+    }
   });
 });

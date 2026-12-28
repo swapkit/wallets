@@ -3,4 +3,4 @@
 "@swapkit/ui": patch
 ---
 
-Tron requests over WalletConnect now follow the WalletConnect standard, and only the transaction the person approved is sent. When a payment may already have gone out, the widget says so and no longer offers to try again.
+Tron requests over WalletConnect now follow the WalletConnect standard, and the widget only broadcasts the transaction it asked the wallet to sign. A Tron swap over WalletConnect that may have gone out now says so, and sends no longer offer "Try again" when the payment may have gone out.

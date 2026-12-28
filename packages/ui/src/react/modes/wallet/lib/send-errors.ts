@@ -12,6 +12,7 @@ const PRE_SEND_ERROR_KEYS = new Set([
   "core_transaction_invalid_recipient_address",
   "core_wallet_connection_not_found",
   "wallet_missing_params",
+  "wallet_walletconnect_connection_not_established",
 ]);
 
 function isPreSendErrorKey(errorKey: string) {
