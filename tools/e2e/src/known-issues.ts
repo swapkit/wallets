@@ -20,7 +20,13 @@ const KNOWN_ISSUES: KnownIssue[] = [
     chains: [Chain.Avalanche, Chain.BinanceSmartChain],
     feature: "send reaches the review",
     reason: "the fee is read from the network the wallet has active",
-    wallets: ["bitget", "okx"],
+    wallets: ["bitget"],
+  },
+  {
+    chains: [Chain.Avalanche],
+    feature: "send reaches the review",
+    reason: "the fee is read from the network the wallet has active",
+    wallets: ["okx"],
   },
   { chains: [Chain.Ton], feature: "connect", reason: "the extension does not support TON", wallets: ["trust"] },
 ];
