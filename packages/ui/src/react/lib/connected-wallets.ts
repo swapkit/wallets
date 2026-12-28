@@ -2,6 +2,8 @@ import { type Chain, type ChainWallet, WalletOption } from "@swapkit/helpers";
 
 export type ConnectedWallet = { address: string; walletType: ChainWallet<Chain>["walletType"] };
 
+type WidgetWallet = Pick<ChainWallet<Chain>, "walletType"> & { walletAppName?: string };
+
 type WalletsRecord = Partial<Record<Chain, Pick<ChainWallet<Chain>, "address" | "walletType"> | undefined>>;
 
 export function connectedWalletsKey(wallets: WalletsRecord) {
@@ -23,8 +25,7 @@ export function buildConnectedWallets(wallets: WalletsRecord) {
 }
 
 // The client merges a new wallet over the previous one, so other wallets can carry a stale WalletConnect app name
-export function getWalletAppName(wallets: unknown[], walletType: WalletOption) {
-  if (walletType !== WalletOption.WALLETCONNECT) return walletType;
-  const connected = wallets as ({ walletAppName?: string; walletType?: string } | undefined)[];
-  return connected.find((wallet) => wallet?.walletType === walletType)?.walletAppName || walletType;
+export function getWalletAppName(wallet?: WidgetWallet) {
+  if (!wallet) return "unknown";
+  return (wallet.walletType === WalletOption.WALLETCONNECT && wallet.walletAppName) || wallet.walletType;
 }

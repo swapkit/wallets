@@ -41,9 +41,9 @@ describe("getWalletAppName", () => {
   test("names the WalletConnect app and never carries it over to another wallet", () => {
     const app = { walletAppName: "Trust Wallet", walletType: WalletOption.WALLETCONNECT };
 
-    expect(getWalletAppName([undefined, app], WalletOption.WALLETCONNECT)).toBe("Trust Wallet");
-    expect(getWalletAppName([{ ...app, walletType: WalletOption.KEYSTORE }], WalletOption.KEYSTORE)).toBe(
-      WalletOption.KEYSTORE,
-    );
+    expect(getWalletAppName(app)).toBe("Trust Wallet");
+    expect(getWalletAppName({ walletType: WalletOption.WALLETCONNECT })).toBe(WalletOption.WALLETCONNECT);
+    expect(getWalletAppName({ ...app, walletType: WalletOption.KEYSTORE })).toBe(WalletOption.KEYSTORE);
+    expect(getWalletAppName(undefined)).toBe("unknown");
   });
 });

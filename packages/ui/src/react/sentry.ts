@@ -186,7 +186,6 @@ export function captureWidgetError(
 }
 
 export function setSentryContext(ctx: {
-  walletApp?: string;
   walletType?: string;
   connectedChains?: string[];
   currentProvider?: string;

@@ -22,12 +22,7 @@ import type { LoadedWallet, LoadedWallets, LoadedWalletsCache, SwapKitClient } f
 import { createSwapKitStore } from "./create-swapkit-store";
 import { useTokenPriceActions } from "./hooks/use-token-prices";
 import { isAssetIdentifierAlias } from "./lib/asset-aliases";
-import {
-  buildConnectedWallets,
-  type ConnectedWallet,
-  connectedWalletsKey,
-  getWalletAppName,
-} from "./lib/connected-wallets";
+import { buildConnectedWallets, type ConnectedWallet, connectedWalletsKey } from "./lib/connected-wallets";
 import { keystoreDerivationState, walletDerivationState } from "./lib/derivation-presets";
 import {
   chainsLeavingKeystore,
@@ -623,14 +618,7 @@ export const useSwapKit = (): UseSwapKitReturn => {
         });
         incrementWalletRefreshKey();
 
-        setSentryContext({
-          connectedChains: chains.map(String),
-          walletApp: getWalletAppName(
-            chains.map((chain) => swapKit.getWallet(chain)),
-            option,
-          ),
-          walletType: option,
-        });
+        setSentryContext({ connectedChains: chains.map(String), walletType: option });
         const takenChains = chainsLeavingKeystore(chains, (chain) => swapKit.getWallet(chain)?.walletType);
         releaseKeystoreChains(takenChains);
 

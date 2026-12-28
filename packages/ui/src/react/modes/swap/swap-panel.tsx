@@ -32,6 +32,7 @@ import { getErrorKey } from "../../lib/api-errors";
 import { getAssetChain } from "../../lib/asset-chain";
 import { exceedsBalance, findBalance } from "../../lib/balance";
 import { EVM_CHAINS } from "../../lib/chain-catalog";
+import { getWalletAppName } from "../../lib/connected-wallets";
 import { getErrorMessage } from "../../lib/error-message";
 import { isLedgerTronDataNotAllowedError, LEDGER_TRON_ALLOW_DATA_MESSAGE } from "../../lib/ledger-tron-errors";
 import { getMaxAmountOption } from "../../lib/max-amount";
@@ -222,6 +223,8 @@ export function SwapPanel({
     if (!startOperation("swap")) return;
 
     let currentStage: "build" | "broadcast" | "confirm" = "build";
+    const sellChain = getAssetChain(route.sellAsset);
+    const sellWallet = sellChain && swapKit?.getWallet(sellChain);
 
     try {
       addSentryBreadcrumb("User initiated swap", "transaction", {
@@ -427,18 +430,15 @@ export function SwapPanel({
             provider: route?.providers?.[0] ?? "unknown",
             sellAsset: route?.sellAsset,
             stage: currentStage,
+            walletApp: getWalletAppName(sellWallet),
+            walletType: sellWallet?.walletType ?? "unknown",
           },
         });
       }
 
-      const sellChain = getAssetChain(route.sellAsset);
       const unconfirmedMessage =
         currentStage === "broadcast" &&
-        getUnconfirmedSwapMessage({
-          chain: sellChain,
-          error,
-          walletType: sellChain && connectedWallets.get(sellChain)?.walletType,
-        });
+        getUnconfirmedSwapMessage({ chain: sellChain, error, walletType: sellWallet?.walletType });
 
       toast.error(unconfirmedMessage || `Swap process failed: ${getErrorMessage(error)}`, {
         toasterId: SWAPKIT_WIDGET_TOASTER_ID,
