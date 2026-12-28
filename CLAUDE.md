@@ -12,7 +12,6 @@ overview and release process: [README.md](README.md).
 | `loadWallet`, wallet types, protocol wallets | `packages/wallets/src/` |
 | Widget | `packages/ui/src/react/` |
 
-`packages/ui` is developed here; the old `swapkit/ui` repository is deprecated.
 To add a wallet, follow [docs/adding-a-wallet.md](docs/adding-a-wallet.md).
 
 Inside the widget, imports go one way: `lib` → `hooks` → `components` → `modes`,
@@ -68,10 +67,3 @@ bun run test:ui
 User-facing changes need a changeset (`bun changeset`), written for the people
 who use the package. Bumping `@swapkit/*` versions also needs
 `bun generate:dep-changeset`.
-
-## Branches and pull requests
-
-- Branch from `develop` with a descriptive name: `feature/`, `fix/`, `chore/`.
-- The title is one line saying what the PR does.
-- The description is at most four plain lines a non-developer can follow, plus
-  the Linear task.
