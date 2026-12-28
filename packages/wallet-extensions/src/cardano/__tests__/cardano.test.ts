@@ -16,6 +16,18 @@ const PUBLIC_KEY = "11".repeat(32);
 const SIGNATURE = "22".repeat(64);
 const WITNESS_SET = `a10081825820${PUBLIC_KEY}5840${SIGNATURE}`;
 
+// What Lace 2.5.3 answered for a new wallet
+const SIGNED_MESSAGE = {
+  address:
+    "01ebdaf32c360cfd7985543397db06fd35ca53aa928f4b081990a34dca1b47b83815a68999a0a49bfa830d9b2383e29def2baebc61a26fef4d",
+  message: "SwapKit test: hola ñ 1",
+  reply: {
+    key: "a5010102583901ebdaf32c360cfd7985543397db06fd35ca53aa928f4b081990a34dca1b47b83815a68999a0a49bfa830d9b2383e29def2baebc61a26fef4d03272006215820aa02570f380c5842cd8c491bc212b578dd65dda45433fa9ceea7693a3a86982c",
+    signature:
+      "845882a3012704583901ebdaf32c360cfd7985543397db06fd35ca53aa928f4b081990a34dca1b47b83815a68999a0a49bfa830d9b2383e29def2baebc61a26fef4d6761646472657373583901ebdaf32c360cfd7985543397db06fd35ca53aa928f4b081990a34dca1b47b83815a68999a0a49bfa830d9b2383e29def2baebc61a26fef4da166686173686564f457537761704b697420746573743a20686f6c6120c3b12031584013cb7af73a248c3f9c52fd0113616eeb0279a70173f223d3534fe645b4342a9687cfce8d532fc17de9e308d7323601cc653b6217d89e0f0f27d41be4f1610804",
+  },
+};
+
 function toHex(address: string) {
   return hex.encode(bech32.fromWords(bech32.decode(address, 120).words));
 }
@@ -126,5 +138,46 @@ describe("CIP-30 Cardano wallets", () => {
     expect((await decodeCardanoTransaction(signedTx)).bodyHash).toBe(
       (await decodeCardanoTransaction(UNSIGNED_TX)).bodyHash,
     );
+  });
+
+  describe("message signing", () => {
+    function connectSigner(signData) {
+      const getUsedAddresses = async () => [SIGNED_MESSAGE.address];
+      globalThis.window = { cardano: { lace: mockProvider({ getUsedAddresses, signData }) } };
+      return connect();
+    }
+
+    test("returns the signature of the wallet once it matches the address and the text", async () => {
+      const requested = [];
+      const wallet = await connectSigner((...params) => {
+        requested.push(params);
+        return Promise.resolve(SIGNED_MESSAGE.reply);
+      });
+
+      expect(await wallet.signMessage(SIGNED_MESSAGE.message)).toEqual(SIGNED_MESSAGE.reply);
+      expect(requested).toEqual([[SIGNED_MESSAGE.address, Buffer.from(SIGNED_MESSAGE.message).toString("hex")]]);
+      expect(wallet.signing).toMatchObject({ direct: true, message: true });
+    });
+
+    test("never returns a signature made for another text", async () => {
+      const wallet = await connectSigner(() => Promise.resolve(SIGNED_MESSAGE.reply));
+
+      await expect(wallet.signMessage("Another text")).rejects.toThrow("core_wallet_sign_message_not_supported");
+    });
+
+    test.each([
+      [3, "core_transaction_user_rejected"],
+      [4001, "core_transaction_user_rejected"],
+      // Declined for a transaction, but an address without a key for a message
+      [2, "core_wallet_sign_message_not_supported"],
+    ])("reports the wallet's code %p as %s", async (code, errorKey) => {
+      const wallet = await connectSigner(() => Promise.reject({ code, info: "no" }));
+
+      await expect(wallet.signMessage("text")).rejects.toThrow(errorKey);
+    });
+
+    test("is not offered by a wallet that cannot sign data", async () => {
+      expect((await connectSigner(undefined)).signing).toMatchObject({ direct: true, message: false });
+    });
   });
 });

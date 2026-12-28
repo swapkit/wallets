@@ -3,7 +3,7 @@ import { Chain, SwapKitError, type WalletOption } from "@swapkit/helpers";
 
 type SignerParams = { address: string; wallet: WalletOption };
 
-function invalidSignatureError({ address, chain, wallet }: SignerParams & { chain: Chain }) {
+export function invalidSignatureError({ address, chain, wallet }: SignerParams & { chain: Chain }) {
   return new SwapKitError("core_wallet_sign_message_not_supported", {
     address,
     chain,
