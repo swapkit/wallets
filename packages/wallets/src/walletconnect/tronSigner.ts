@@ -27,6 +27,14 @@ function toError(error: unknown) {
   });
 }
 
+function invalidReply(reason: string) {
+  return new SwapKitError("wallet_walletconnect_invalid_method", {
+    chain: Chain.Tron,
+    method: DEFAULT_TRON_METHODS.TRON_SIGN_TRANSACTION,
+    reason,
+  });
+}
+
 function isRequestedTransaction({ raw_data_hex, txID }: TronSignReply, transaction: TronTransaction) {
   if (txID) return txID.toLowerCase() === transaction.txID.toLowerCase();
   return raw_data_hex?.toLowerCase() === transaction.raw_data_hex.toLowerCase();
@@ -39,14 +47,6 @@ export function createTronSigner({
   address: string;
   walletconnect: Walletconnect;
 }): TronSigner {
-  function invalidReply(reason: string) {
-    return new SwapKitError("wallet_walletconnect_invalid_method", {
-      chain: Chain.Tron,
-      method: DEFAULT_TRON_METHODS.TRON_SIGN_TRANSACTION,
-      reason,
-    });
-  }
-
   return {
     getAddress: () => Promise.resolve(address),
     signTransaction: async (transaction: TronTransaction) => {

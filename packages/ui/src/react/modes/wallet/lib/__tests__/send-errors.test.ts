@@ -94,6 +94,16 @@ describe("getSendFailure", () => {
     expect(getSendFailure(new SwapKitError("toolbox_hypercore_transfer_hash_not_found"))).toEqual(unconfirmed);
   });
 
+  test.each([
+    ["wallet_walletconnect_chain_not_supported", generic],
+    ["wallet_walletconnect_connection_not_established", generic],
+    ["toolbox_tron_broadcast_failed", unconfirmed],
+    ["wallet_walletconnect_invalid_method", unconfirmed],
+    ["Failed: wallet_walletconnect_chain_not_supported", unconfirmed],
+  ])("reads the error wrapped by a Tron send: %s", (message, failure) => {
+    expect(getSendFailure(new SwapKitError("toolbox_tron_token_transfer_failed", { message }))).toEqual(failure);
+  });
+
   test("treats RPC failures and timeouts as unconfirmed", () => {
     expect(getSendFailure(new Error("request timed out"))).toEqual(unconfirmed);
     expect(getSendFailure(Object.assign(new Error("rpc down"), { errorKey: "core_transaction_failed" }))).toEqual(
