@@ -1,19 +1,26 @@
-import { expect, type Frame, type Page } from "@playwright/test";
+import { expect, type Frame, type Locator, type Page } from "@playwright/test";
 import { approveInPopup } from "../popup";
 import { pasteSecret } from "../seed";
 import { EXTENSION_PASSWORD, type WalletDriver } from "./types";
 
-// OKX draws every screen inside a ses.html iframe
+// OKX draws each screen in a ses.html iframe or in the page itself, and the iframe can be there but empty
 function ui(page: Page): Frame {
   return page.frames().find((frame) => frame.url().includes("/ses.html")) ?? page.mainFrame();
 }
 
+const uiFrames = (page: Page) => [...new Set([ui(page), page.mainFrame()])];
+
+async function findVisible(page: Page, find: (frame: Frame) => Locator) {
+  for (const frame of uiFrames(page)) {
+    const target = find(frame).filter({ visible: true }).first();
+    if (await target.isVisible().catch(() => false)) return target;
+  }
+  return null;
+}
+
 async function unlockIfLocked(page: Page) {
-  const password = ui(page)
-    .getByPlaceholder(/password/i)
-    .filter({ visible: true })
-    .first();
-  if (!(await password.isVisible().catch(() => false))) return;
+  const password = await findVisible(page, (frame) => frame.getByPlaceholder(/password/i));
+  if (!password) return;
   // OKX ignores a password entered while it is still starting, and sometimes unlocks before Enter is pressed
   await expect(async () => {
     if (await password.isEnabled({ timeout: 1000 }).catch(() => false)) {
@@ -49,7 +56,7 @@ export const okx: WalletDriver = {
       await expect
         .poll(
           async () => {
-            for (const frame of [ui(page), page.mainFrame()]) {
+            for (const frame of uiFrames(page)) {
               const target = frame
                 .getByRole("button", { exact: true, name })
                 .or(frame.getByText(name, { exact: true }))
@@ -93,7 +100,7 @@ export const okx: WalletDriver = {
               )
             )
               return true;
-            if (await ui(tab).getByText("Receive", { exact: true }).first().isVisible()) return true;
+            if (await findVisible(tab, (frame) => frame.getByText("Receive", { exact: true }))) return true;
           }
           return false;
         },

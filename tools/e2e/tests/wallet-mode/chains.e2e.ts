@@ -72,8 +72,7 @@ for (const walletName of WALLETS) {
 test.describe("a widget limited to some chains", () => {
   test.use({ walletName: "phantom" });
 
-  // Picked under "Detected", the wallet still connects the rest
-  test.fail("phantom connects only the chains the widget is limited to", async ({ widget }) => {
+  test("phantom connects only the chains the widget is limited to", async ({ widget }) => {
     const mode = new WalletMode(widget);
     await widget.openWalletMode([Chain.Solana]);
     await mode.connectAllChains();

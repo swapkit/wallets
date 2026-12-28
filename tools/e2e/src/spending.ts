@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { type Locator, test } from "@playwright/test";
 import { addToBudget, parseSpendLimit } from "./budget";
 
-export const FUNDS_TAG = "@funds";
+const FUNDS_TAG = "@funds";
 
 // Called before anything is broadcast: a test that forgot its tag would otherwise spend in a normal run
 export function assertMaySpend() {

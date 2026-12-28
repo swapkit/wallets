@@ -1,9 +1,6 @@
 import { Chain } from "@swapkit/helpers";
 import { testWalletAddress } from "../../src/chains/addresses";
 import { expect, test } from "../../src/fixtures";
-import { needsUnreleased } from "../../src/known-issues";
-
-test.beforeEach(() => needsUnreleased("wallets PR 321 and sdk PR 589"));
 
 const WALLETS = ["bitget", "okx"] as const;
 

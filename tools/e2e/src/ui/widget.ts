@@ -2,6 +2,7 @@ import { expect, type Page, type Response, test } from "@playwright/test";
 import { requireApi, WIDGET_ID, WIDGET_KEY } from "../api";
 import { API_URL, USE_DEV_API, WIDGET_URL } from "../env";
 import { reportSwap } from "../links";
+import { NODE_SETTINGS } from "../rpc";
 import { assertMaySpend, assertWithinBudget, readPayUsd } from "../spending";
 import type { ConnectedWallet } from "../wallets/launch";
 
@@ -54,6 +55,7 @@ export class Widget {
       useApiKeyAuth: false,
       widgetId: WIDGET_ID,
       widgetKey: WIDGET_KEY,
+      ...NODE_SETTINGS,
     };
     await this.page.addInitScript((values) => {
       if (!localStorage.getItem("formValues")) localStorage.setItem("formValues", values);
@@ -85,6 +87,7 @@ export class Widget {
       useApiKeyAuth: false,
       widgetId: WIDGET_ID,
       widgetKey: WIDGET_KEY,
+      ...NODE_SETTINGS,
     };
     this.walletMode = true;
     await this.page.addInitScript((values) => {

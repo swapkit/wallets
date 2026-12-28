@@ -3,12 +3,9 @@ import { assetBalance } from "../../src/balances";
 import { testWalletAddress } from "../../src/chains/addresses";
 import { formatAleo, reportBroadcasts } from "../../src/chains/aleo";
 import { expect, test } from "../../src/fixtures";
-import { needsUnreleased } from "../../src/known-issues";
 import { TEST_FUNDS } from "../../src/needed-funds";
 import { SendForm } from "../../src/ui/send";
 import type { Widget } from "../../src/ui/widget";
-
-test.beforeEach(() => needsUnreleased("sdk PR 554"));
 
 const FEE = 5_000n;
 const TOKEN_FEE = 6_000n;
