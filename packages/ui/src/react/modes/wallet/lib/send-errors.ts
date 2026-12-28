@@ -12,6 +12,7 @@ const PRE_SEND_ERROR_KEYS = new Set([
   "core_transaction_invalid_recipient_address",
   "core_wallet_connection_not_found",
   "wallet_missing_params",
+  "wallet_walletconnect_chain_not_supported",
   "wallet_walletconnect_connection_not_established",
 ]);
 
@@ -19,6 +20,13 @@ function isPreSendErrorKey(errorKey: string) {
   if (PRE_SEND_ERROR_KEYS.has(errorKey)) return true;
   if (/^toolbox_[a-z0-9]+_invalid_address$/.test(errorKey)) return true;
   return /^wallet_[a-z0-9_]*not_supported$/.test(errorKey) && !errorKey.endsWith("_method_not_supported");
+}
+
+// The Tron toolbox wraps any failure of a send and keeps only the original message, which for our errors is their key
+function isWrappedPreSendError(error: unknown) {
+  if (getErrorKey(error) !== "toolbox_tron_token_transfer_failed") return false;
+  const message = (error as { cause?: { message?: unknown } }).cause?.message;
+  return typeof message === "string" && PRE_SEND_ERROR_KEYS.has(message);
 }
 
 function getErrorInfo(error: unknown) {
@@ -83,7 +91,7 @@ export function getSendFailure(error: unknown) {
   if (errorKey === "toolbox_stellar_recipient_trustline_full") {
     return notSent(getTrustlineFullText(error));
   }
-  if (isUserRejection(error) || (errorKey && isPreSendErrorKey(errorKey))) {
+  if (isUserRejection(error) || (errorKey && isPreSendErrorKey(errorKey)) || isWrappedPreSendError(error)) {
     return notSent("Something went wrong while sending.");
   }
   return {
