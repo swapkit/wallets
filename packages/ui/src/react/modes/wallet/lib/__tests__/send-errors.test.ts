@@ -5,10 +5,9 @@ import * as sentry from "../../../../sentry";
 import { getSendErrorDetail, getSendFailure, reportSendError } from "../send-errors";
 
 describe("getSendFailure", () => {
-  const notSent = (text: string) => ({ canRetry: true, header: "Not sent", text, title: "Payment not sent" });
+  const notSent = (text: string) => ({ header: "Not sent", text, title: "Payment not sent" });
   const generic = notSent("Something went wrong while sending.");
   const unconfirmed = {
-    canRetry: false,
     header: "Not confirmed",
     text: "It may have gone through. Check your wallet activity or the explorer before you try again.",
     title: "We couldn’t confirm the payment",
@@ -94,16 +93,6 @@ describe("getSendFailure", () => {
     expect(getSendFailure(new SwapKitError("toolbox_hypercore_transfer_hash_not_found"))).toEqual(unconfirmed);
   });
 
-  test.each([
-    ["wallet_walletconnect_chain_not_supported", generic],
-    ["wallet_walletconnect_connection_not_established", generic],
-    ["toolbox_tron_broadcast_failed", unconfirmed],
-    ["wallet_walletconnect_invalid_method", unconfirmed],
-    ["Failed: wallet_walletconnect_chain_not_supported", unconfirmed],
-  ])("reads the error wrapped by a Tron send: %s", (message, failure) => {
-    expect(getSendFailure(new SwapKitError("toolbox_tron_token_transfer_failed", { message }))).toEqual(failure);
-  });
-
   test("treats RPC failures and timeouts as unconfirmed", () => {
     expect(getSendFailure(new Error("request timed out"))).toEqual(unconfirmed);
     expect(getSendFailure(Object.assign(new Error("rpc down"), { errorKey: "core_transaction_failed" }))).toEqual(
@@ -150,7 +139,7 @@ describe("getSendErrorDetail", () => {
 });
 
 describe("reportSendError", () => {
-  const context = { chain: Chain.Ethereum, walletApp: "Test Wallet", walletType: WalletOption.WALLETCONNECT };
+  const context = { chain: Chain.Ethereum, walletType: WalletOption.KEYSTORE };
   const secretMessage = "transfer of 1.5 ETH to 0x000000000000000000000000000000000000dEaD failed";
   let capture: ReturnType<typeof spyOn>;
   let breadcrumb: ReturnType<typeof spyOn>;
@@ -165,7 +154,7 @@ describe("reportSendError", () => {
     breadcrumb.mockRestore();
   });
 
-  test("captures only chain, wallet, step and error key", () => {
+  test("captures only chain, wallet type, step and error key", () => {
     const error = Object.assign(new Error(secretMessage), { errorKey: "core_transaction_failed" });
 
     expect(reportSendError(error, context)).toBe("failed");
@@ -180,8 +169,7 @@ describe("reportSendError", () => {
         chain: Chain.Ethereum,
         errorKey: "core_transaction_failed",
         stage: "send_sign",
-        walletApp: "Test Wallet",
-        walletType: WalletOption.WALLETCONNECT,
+        walletType: WalletOption.KEYSTORE,
       },
     });
     expect(JSON.stringify(capture.mock.calls)).not.toContain("dEaD");
@@ -189,7 +177,7 @@ describe("reportSendError", () => {
   });
 
   test("uses unknown when the error has no key or the wallet type is unknown", () => {
-    reportSendError(new Error(secretMessage), { chain: Chain.Ethereum, walletApp: "unknown", walletType: null });
+    reportSendError(new Error(secretMessage), { chain: Chain.Ethereum, walletType: null });
 
     const [captured, meta] = capture.mock.calls[0] as [Error, { tags: Record<string, string> }];
     expect(captured.message).toBe("Send failed: unknown");
@@ -202,7 +190,7 @@ describe("reportSendError", () => {
     expect(breadcrumb).toHaveBeenCalledWith("Send stage: cancelled", "transaction", {
       chain: Chain.Ethereum,
       step: "cancelled",
-      walletType: WalletOption.WALLETCONNECT,
+      walletType: WalletOption.KEYSTORE,
     });
   });
 });

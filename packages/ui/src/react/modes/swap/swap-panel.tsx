@@ -1,6 +1,6 @@
 "use client";
 
-import { AssetValue, type Chain, ChainToChainId } from "@swapkit/helpers";
+import { AssetValue, type Chain, ChainToChainId, isUserRejectedRequest } from "@swapkit/helpers";
 import { type QuoteResponseRoute, SwapKitApi } from "@swapkit/helpers/api";
 import { Loader2Icon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
@@ -32,13 +32,11 @@ import { getErrorKey } from "../../lib/api-errors";
 import { getAssetChain } from "../../lib/asset-chain";
 import { exceedsBalance, findBalance } from "../../lib/balance";
 import { EVM_CHAINS } from "../../lib/chain-catalog";
-import { getWalletAppName } from "../../lib/connected-wallets";
 import { getErrorMessage } from "../../lib/error-message";
 import { isLedgerTronDataNotAllowedError, LEDGER_TRON_ALLOW_DATA_MESSAGE } from "../../lib/ledger-tron-errors";
 import { getMaxAmountOption } from "../../lib/max-amount";
 import { getGasAsset, getGasShortfall, isInsufficientNetworkFeeError } from "../../lib/network-fee";
 import { getSubmitState } from "../../lib/submit-state";
-import { isUserRejection } from "../../lib/user-rejection";
 import { addSentryBreadcrumb, captureWidgetError, isErrorCaptured, setSentryContext } from "../../sentry";
 import { useTransactionHistoryStore } from "../../stores/transaction-history-store";
 import { useWidgetFormStore } from "../../stores/widget-form-store";
@@ -51,7 +49,6 @@ import {
   isStellarAccountNotFundedError,
   isStellarApprovalTx,
 } from "./approval";
-import { getUnconfirmedSwapMessage } from "./unconfirmed-swap";
 
 const DEFAULT_INPUT_ASSET = "BTC.BTC";
 const DEFAULT_OUTPUT_ASSET = "ETH.USDT-0XDAC17F958D2EE523A2206206994597C13D831EC7";
@@ -223,8 +220,6 @@ export function SwapPanel({
     if (!startOperation("swap")) return;
 
     let currentStage: "build" | "broadcast" | "confirm" = "build";
-    const sellChain = getAssetChain(route.sellAsset);
-    const sellWallet = sellChain && swapKit?.getWallet(sellChain);
 
     try {
       addSentryBreadcrumb("User initiated swap", "transaction", {
@@ -394,7 +389,7 @@ export function SwapPanel({
         return;
       }
 
-      if (isUserRejection(error)) {
+      if (isUserRejectedRequest(error)) {
         toast.warning("Swap rejected in your wallet.", { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
         return;
       }
@@ -430,19 +425,11 @@ export function SwapPanel({
             provider: route?.providers?.[0] ?? "unknown",
             sellAsset: route?.sellAsset,
             stage: currentStage,
-            walletApp: getWalletAppName(sellWallet),
-            walletType: sellWallet?.walletType ?? "unknown",
           },
         });
       }
 
-      const unconfirmedMessage =
-        currentStage === "broadcast" &&
-        getUnconfirmedSwapMessage({ chain: sellChain, error, walletType: sellWallet?.walletType });
-
-      toast.error(unconfirmedMessage || `Swap process failed: ${getErrorMessage(error)}`, {
-        toasterId: SWAPKIT_WIDGET_TOASTER_ID,
-      });
+      toast.error(`Swap process failed: ${getErrorMessage(error)}`, { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
     } finally {
       finishOperation();
     }

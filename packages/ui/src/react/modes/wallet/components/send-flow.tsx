@@ -8,7 +8,6 @@ import { showModal } from "../../../hooks/use-modal";
 import { useTokenPrices } from "../../../hooks/use-token-prices";
 import { getBalanceUsd } from "../../../lib/balance";
 import { getChainName } from "../../../lib/chain-catalog";
-import { getWalletAppName } from "../../../lib/connected-wallets";
 import { useSwapKit } from "../../../swapkit-context";
 import type { BalanceDetails } from "../../../types";
 import { useAddressValidation, useFeeEstimates } from "../hooks/use-send-estimates";
@@ -181,7 +180,6 @@ export function SendFlow({
 
   const handleSend = async (params: SendParams, summary: SendSummary) => {
     if (!swapKit) return;
-    const walletApp = getWalletAppName(swapKit.getWallet(chain));
     setSubmitted(summary);
     setStep("signing");
     setSendError(null);
@@ -194,7 +192,7 @@ export function SendFlow({
       void refreshBalances();
     } catch (error) {
       setSendError(error);
-      setStep(reportSendError(error, { ...telemetry, walletApp }));
+      setStep(reportSendError(error, telemetry));
     }
   };
 
