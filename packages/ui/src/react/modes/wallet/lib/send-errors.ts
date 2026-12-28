@@ -131,7 +131,7 @@ export function addSendBreadcrumb(step: SendStep, context: SendContext) {
   addSentryBreadcrumb(`Send stage: ${step}`, "transaction", { ...getSendTags(context), step });
 }
 
-export function reportSendError(error: unknown, context: SendContext) {
+export function reportSendError(error: unknown, { walletApp, ...context }: SendContext & { walletApp: string }) {
   if (isUserRejection(error)) {
     addSendBreadcrumb("cancelled", context);
     return "cancelled" as const;
@@ -141,7 +141,7 @@ export function reportSendError(error: unknown, context: SendContext) {
   addSendBreadcrumb("failed", context);
   captureWidgetError(new Error(`Send failed: ${errorKey}`), {
     category: "transaction",
-    tags: { ...getSendTags(context), errorKey, stage: "send_sign" },
+    tags: { ...getSendTags(context), errorKey, stage: "send_sign", walletApp },
   });
   return "failed" as const;
 }

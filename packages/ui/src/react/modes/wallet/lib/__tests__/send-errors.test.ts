@@ -150,7 +150,7 @@ describe("getSendErrorDetail", () => {
 });
 
 describe("reportSendError", () => {
-  const context = { chain: Chain.Ethereum, walletType: WalletOption.KEYSTORE };
+  const context = { chain: Chain.Ethereum, walletApp: "Test Wallet", walletType: WalletOption.WALLETCONNECT };
   const secretMessage = "transfer of 1.5 ETH to 0x000000000000000000000000000000000000dEaD failed";
   let capture: ReturnType<typeof spyOn>;
   let breadcrumb: ReturnType<typeof spyOn>;
@@ -165,7 +165,7 @@ describe("reportSendError", () => {
     breadcrumb.mockRestore();
   });
 
-  test("captures only chain, wallet type, step and error key", () => {
+  test("captures only chain, wallet, step and error key", () => {
     const error = Object.assign(new Error(secretMessage), { errorKey: "core_transaction_failed" });
 
     expect(reportSendError(error, context)).toBe("failed");
@@ -180,7 +180,8 @@ describe("reportSendError", () => {
         chain: Chain.Ethereum,
         errorKey: "core_transaction_failed",
         stage: "send_sign",
-        walletType: WalletOption.KEYSTORE,
+        walletApp: "Test Wallet",
+        walletType: WalletOption.WALLETCONNECT,
       },
     });
     expect(JSON.stringify(capture.mock.calls)).not.toContain("dEaD");
@@ -188,7 +189,7 @@ describe("reportSendError", () => {
   });
 
   test("uses unknown when the error has no key or the wallet type is unknown", () => {
-    reportSendError(new Error(secretMessage), { chain: Chain.Ethereum, walletType: null });
+    reportSendError(new Error(secretMessage), { chain: Chain.Ethereum, walletApp: "unknown", walletType: null });
 
     const [captured, meta] = capture.mock.calls[0] as [Error, { tags: Record<string, string> }];
     expect(captured.message).toBe("Send failed: unknown");
@@ -201,7 +202,7 @@ describe("reportSendError", () => {
     expect(breadcrumb).toHaveBeenCalledWith("Send stage: cancelled", "transaction", {
       chain: Chain.Ethereum,
       step: "cancelled",
-      walletType: WalletOption.KEYSTORE,
+      walletType: WalletOption.WALLETCONNECT,
     });
   });
 });
