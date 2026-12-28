@@ -37,8 +37,8 @@ export const EXTENSIONS = {
   },
   tronlink: {
     id: "ibnejdfjmmkpcnlpebklmnkoeoihofec",
-    sha256: "1d73979578cc8362cba6106f73d4577f169d7d3aa87a5dd83ca700e14781c84c",
-    version: "4.12.2",
+    sha256: "e7089103bda29164cbd625ef7900f5c8a4e74aa433221b1f6fc454499c47f53f",
+    version: "4.13.0",
   },
   trust: {
     id: "egjidjbpglichdcondbcbdnbeeppgdph",
