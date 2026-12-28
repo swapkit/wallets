@@ -12,21 +12,12 @@ const PRE_SEND_ERROR_KEYS = new Set([
   "core_transaction_invalid_recipient_address",
   "core_wallet_connection_not_found",
   "wallet_missing_params",
-  "wallet_walletconnect_chain_not_supported",
-  "wallet_walletconnect_connection_not_established",
 ]);
 
 function isPreSendErrorKey(errorKey: string) {
   if (PRE_SEND_ERROR_KEYS.has(errorKey)) return true;
   if (/^toolbox_[a-z0-9]+_invalid_address$/.test(errorKey)) return true;
   return /^wallet_[a-z0-9_]*not_supported$/.test(errorKey) && !errorKey.endsWith("_method_not_supported");
-}
-
-// The Tron toolbox wraps any failure of a send and keeps only the original message, which for our errors is their key
-function isWrappedPreSendError(error: unknown) {
-  if (getErrorKey(error) !== "toolbox_tron_token_transfer_failed") return false;
-  const message = (error as { cause?: { message?: unknown } }).cause?.message;
-  return typeof message === "string" && PRE_SEND_ERROR_KEYS.has(message);
 }
 
 function getErrorInfo(error: unknown) {
@@ -54,7 +45,7 @@ function getTrustlineFullText(error: unknown) {
     : `${base}. Try a smaller amount.`;
 }
 
-const notSent = (text: string) => ({ canRetry: true, header: "Not sent", text, title: "Payment not sent" });
+const notSent = (text: string) => ({ header: "Not sent", text, title: "Payment not sent" });
 
 export function getSendFailure(error: unknown) {
   const errorKey = getErrorKey(error);
@@ -91,11 +82,10 @@ export function getSendFailure(error: unknown) {
   if (errorKey === "toolbox_stellar_recipient_trustline_full") {
     return notSent(getTrustlineFullText(error));
   }
-  if (isUserRejection(error) || (errorKey && isPreSendErrorKey(errorKey)) || isWrappedPreSendError(error)) {
+  if (isUserRejection(error) || (errorKey && isPreSendErrorKey(errorKey))) {
     return notSent("Something went wrong while sending.");
   }
   return {
-    canRetry: false,
     header: "Not confirmed",
     text: "It may have gone through. Check your wallet activity or the explorer before you try again.",
     title: "We couldn’t confirm the payment",
@@ -131,7 +121,7 @@ export function addSendBreadcrumb(step: SendStep, context: SendContext) {
   addSentryBreadcrumb(`Send stage: ${step}`, "transaction", { ...getSendTags(context), step });
 }
 
-export function reportSendError(error: unknown, { walletApp, ...context }: SendContext & { walletApp: string }) {
+export function reportSendError(error: unknown, context: SendContext) {
   if (isUserRejection(error)) {
     addSendBreadcrumb("cancelled", context);
     return "cancelled" as const;
@@ -141,7 +131,7 @@ export function reportSendError(error: unknown, { walletApp, ...context }: SendC
   addSendBreadcrumb("failed", context);
   captureWidgetError(new Error(`Send failed: ${errorKey}`), {
     category: "transaction",
-    tags: { ...getSendTags(context), errorKey, stage: "send_sign", walletApp },
+    tags: { ...getSendTags(context), errorKey, stage: "send_sign" },
   });
   return "failed" as const;
 }

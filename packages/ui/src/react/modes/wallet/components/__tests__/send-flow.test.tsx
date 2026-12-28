@@ -78,7 +78,6 @@ describe("SendFlow", () => {
     useSwapKitStore.setState({
       swapKit: {
         estimateTransactionFee: async () => AssetValue.from({ chain: Chain.Ethereum, value: "0.001" }),
-        getWallet: () => undefined,
         transfer: async () => "0xhash",
         validateAddress: () => true,
       } as never,
@@ -124,7 +123,6 @@ describe("SendFlow", () => {
     useSwapKitStore.setState({
       swapKit: {
         estimateTransactionFee: async () => AssetValue.from({ chain: Chain.Ethereum, value: "0.001" }),
-        getWallet: () => undefined,
         transfer: (params: unknown) => {
           transfers.push(params);
           return Promise.resolve("0xhash");
@@ -171,8 +169,7 @@ describe("SendFlow", () => {
     useSwapKitStore.setState({
       swapKit: {
         estimateTransactionFee: async () => AssetValue.from({ chain: Chain.Ethereum, value: "0.001" }),
-        getWallet: () => undefined,
-        transfer: () => Promise.reject(new Error("insufficient funds")),
+        transfer: () => Promise.reject(new Error("rpc down")),
         validateAddress: () => true,
       } as never,
     });
@@ -200,39 +197,11 @@ describe("SendFlow", () => {
     unmount();
   });
 
-  test("does not offer Try again when the payment may have been sent", async () => {
-    useSwapKitStore.setState({
-      swapKit: {
-        estimateTransactionFee: async () => AssetValue.from({ chain: Chain.Ethereum, value: "0.001" }),
-        getWallet: () => undefined,
-        transfer: () => Promise.reject(new Error("rpc down")),
-        validateAddress: () => true,
-      } as never,
-    });
-    const { container, render, unmount } = mountSendFlow();
-
-    render([eth, usdc]);
-    await wait();
-    typeInto(amountInput(container), "0.1");
-    typeInto(container.querySelector<HTMLInputElement>('input[placeholder="Address"]') as HTMLInputElement, RECIPIENT);
-    await wait(800);
-    findButton(container, "Review")?.click();
-    await wait();
-    useModalStore.getState().modals.at(-1)?._promise.resolve({ confirmed: true, data: undefined });
-    await wait();
-
-    expect(container.textContent).toContain("It may have gone through.");
-    expect(findButton(container, "Try again")).toBeUndefined();
-
-    unmount();
-  });
-
   test("Try again shows the blocked form when the selected token left the balances after a failure", async () => {
     useSwapKitStore.setState({
       swapKit: {
         estimateTransactionFee: async () => AssetValue.from({ chain: Chain.Ethereum, value: "0.001" }),
-        getWallet: () => undefined,
-        transfer: () => Promise.reject(new Error("insufficient funds")),
+        transfer: () => Promise.reject(new Error("rpc down")),
         validateAddress: () => true,
       } as never,
     });
@@ -266,7 +235,6 @@ describe("SendFlow", () => {
     useSwapKitStore.setState({
       swapKit: {
         estimateTransactionFee: async () => AssetValue.from({ chain: Chain.Ethereum, value: "0.001" }),
-        getWallet: () => undefined,
         transfer: (params: GenericTransferParams) => {
           transfers.push(params);
           return Promise.resolve("0xhash");

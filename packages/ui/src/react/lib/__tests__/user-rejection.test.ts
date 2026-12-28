@@ -22,7 +22,6 @@ describe("isUserRejection", () => {
 
   test("doesn't treat other failures as a rejection", () => {
     expect(isUserRejection(new Error("insufficient funds for gas"))).toBe(false);
-    expect(isUserRejection(new Error('to: "0x6985884C4392D348587B19cb9eAAf157F13271cd"'))).toBe(false);
     expect(isUserRejection(null)).toBe(false);
     expect(isUserRejection("User rejected")).toBe(false);
   });

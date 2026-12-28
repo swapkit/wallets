@@ -177,27 +177,21 @@ export function OutcomeScreen({
   kind: "cancelled" | "failed";
   chainName: string;
   walletName: string;
-  failure: { canRetry: boolean; header: string; text: string; title: string };
+  failure: { header: string; text: string; title: string };
   errorDetail?: string;
   onRetry: () => void;
   onExit: () => void;
 }) {
   const isCancelled = kind === "cancelled";
-  const canRetry = isCancelled || failure.canRetry;
 
   return (
     <DrawerScreen
       footer={
         <>
-          {canRetry && (
-            <Button onClick={onRetry} size="block" variant="primary">
-              Try again
-            </Button>
-          )}
-          <Button
-            onClick={onExit}
-            size={canRetry ? "block-sm" : "block"}
-            variant={canRetry ? "ghost-strong" : "primary"}>
+          <Button onClick={onRetry} size="block" variant="primary">
+            Try again
+          </Button>
+          <Button onClick={onExit} size="block-sm" variant="ghost-strong">
             {`Back to ${chainName}`}
           </Button>
         </>
