@@ -1,6 +1,6 @@
 "use client";
 
-import { AssetValue, type Chain, ChainToChainId, isUserRejectedRequest } from "@swapkit/helpers";
+import { AssetValue, type Chain, ChainToChainId } from "@swapkit/helpers";
 import { type QuoteResponseRoute, SwapKitApi } from "@swapkit/helpers/api";
 import { Loader2Icon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
@@ -37,6 +37,8 @@ import { isLedgerTronDataNotAllowedError, LEDGER_TRON_ALLOW_DATA_MESSAGE } from 
 import { getMaxAmountOption } from "../../lib/max-amount";
 import { getGasAsset, getGasShortfall, isInsufficientNetworkFeeError } from "../../lib/network-fee";
 import { getSubmitState } from "../../lib/submit-state";
+import { getUnconfirmedSwapMessage } from "../../lib/unconfirmed-swap";
+import { isUserRejection } from "../../lib/user-rejection";
 import { addSentryBreadcrumb, captureWidgetError, isErrorCaptured, setSentryContext } from "../../sentry";
 import { useTransactionHistoryStore } from "../../stores/transaction-history-store";
 import { useWidgetFormStore } from "../../stores/widget-form-store";
@@ -389,7 +391,7 @@ export function SwapPanel({
         return;
       }
 
-      if (isUserRejectedRequest(error)) {
+      if (isUserRejection(error)) {
         toast.warning("Swap rejected in your wallet.", { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
         return;
       }
@@ -429,7 +431,18 @@ export function SwapPanel({
         });
       }
 
-      toast.error(`Swap process failed: ${getErrorMessage(error)}`, { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
+      const sellChain = getAssetChain(route.sellAsset);
+      const unconfirmedMessage =
+        currentStage === "broadcast" &&
+        getUnconfirmedSwapMessage({
+          chain: sellChain,
+          error,
+          walletType: sellChain && connectedWallets.get(sellChain)?.walletType,
+        });
+
+      toast.error(unconfirmedMessage || `Swap process failed: ${getErrorMessage(error)}`, {
+        toasterId: SWAPKIT_WIDGET_TOASTER_ID,
+      });
     } finally {
       finishOperation();
     }
