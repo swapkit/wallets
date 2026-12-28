@@ -1,12 +1,13 @@
 import { aleoAddressFromSeed, publicBalance, reportBroadcasts } from "../../src/chains/aleo";
 import { evmAddressFromSeed, evmProvider } from "../../src/chains/evm";
 import { expect, test } from "../../src/fixtures";
+import { TEST_FUNDS } from "../../src/needed-funds";
 
 // NEAR has no routes for 40 ALEO or less
 const SELL = 70_000_000n;
 const FEE = 5_000n;
 
-test.use({ funds: { "ALEO.ALEO": "70.005" } });
+test.use({ funds: TEST_FUNDS["swap/aleo"] });
 
 test("sells 70 ALEO for AVAX", { tag: "@funds" }, async ({ widget }) => {
   test.setTimeout(45 * 60_000);

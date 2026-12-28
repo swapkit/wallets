@@ -1,6 +1,7 @@
 import type { NearTransaction } from "../../src/chains/near";
 import { nearAddressFromSeed, nearBalance, nearKeys, nearTransaction } from "../../src/chains/near";
 import { expect, test } from "../../src/fixtures";
+import { TEST_FUNDS } from "../../src/needed-funds";
 import { NearNames } from "../../src/ui/near-name";
 import { fakeBalances, SendForm } from "../../src/ui/send";
 import type { Widget } from "../../src/ui/widget";
@@ -53,7 +54,7 @@ test.describe("refusals", () => {
 });
 
 test.describe("real", () => {
-  test.use({ funds: { "NEAR.NEAR": "0.15" } });
+  test.use({ funds: TEST_FUNDS["near-name"] });
   test.describe.configure({ mode: "serial" });
 
   const connect = async (widget: Widget) => {

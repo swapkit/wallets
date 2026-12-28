@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { evmAddressFromSeed, waitForSuccessfulTransaction } from "../../src/chains/evm";
 import { expect, test } from "../../src/fixtures";
+import { TEST_FUNDS } from "../../src/needed-funds";
 import { findOutputWithEstimate, hasEstimate } from "../../src/quotes";
 import type { TrackerAnswer } from "../../src/tracker";
 import { History, readTimeLeft } from "../../src/ui/history";
@@ -10,7 +11,7 @@ const CHAIN_NAMES: Record<string, string> = { "DOGE.DOGE": "Dogecoin", "ETH.ETH"
 
 type Entry = { at: number; estimate?: number | null; line?: string | null; status?: string };
 
-test.use({ funds: { "AVAX.AVAX": "0.32" } });
+test.use({ funds: TEST_FUNDS["history/own-swap"] });
 
 test("the time left of an own swap appears, goes down and disappears", { tag: "@funds" }, async ({ widget }, info) => {
   test.setTimeout(35 * 60_000);

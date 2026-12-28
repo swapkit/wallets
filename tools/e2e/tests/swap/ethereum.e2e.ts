@@ -1,9 +1,10 @@
 import { evmAddressFromSeed, tokenBalance, waitForSuccessfulTransaction } from "../../src/chains/evm";
 import { expect, test } from "../../src/fixtures";
+import { TEST_FUNDS } from "../../src/needed-funds";
 
 const USDC = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
 
-test.use({ funds: { "ETH.ETH": "0.004" }, walletName: "bitget" });
+test.use({ funds: TEST_FUNDS["swap/ethereum"], walletName: "bitget" });
 
 test("swaps ETH to USDC on Ethereum with Bitget", { tag: "@funds" }, async ({ widget }) => {
   const owner = await evmAddressFromSeed();

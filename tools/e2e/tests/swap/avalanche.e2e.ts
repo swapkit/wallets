@@ -1,9 +1,10 @@
 import { evmAddressFromSeed, tokenBalance, waitForSuccessfulTransaction } from "../../src/chains/evm";
 import { expect, test } from "../../src/fixtures";
+import { TEST_FUNDS } from "../../src/needed-funds";
 
 const USDC = "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E";
 
-test.use({ funds: { "AVAX.AVAX": "0.25" }, walletName: "bitget" });
+test.use({ funds: TEST_FUNDS["swap/avalanche"], walletName: "bitget" });
 
 test("swaps AVAX to USDC on Avalanche with Bitget", { tag: "@funds" }, async ({ widget }) => {
   const owner = await evmAddressFromSeed();

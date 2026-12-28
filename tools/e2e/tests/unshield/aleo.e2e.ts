@@ -1,12 +1,13 @@
 import { aleoAddressFromSeed, formatAleo, publicBalance, reportBroadcasts, shield } from "../../src/chains/aleo";
 import { expect, test } from "../../src/fixtures";
+import { TEST_FUNDS } from "../../src/needed-funds";
 import { unshield } from "../../src/ui/unshield";
 
 const SHIELDED = 500_000n;
 // 0.01 ALEO kept as the fee record and 0.01 burned by the split that creates it
 const COST = 20_000n;
 
-test.use({ funds: { "ALEO.ALEO": "1" } });
+test.use({ funds: TEST_FUNDS["unshield/aleo"] });
 
 test("unshields 0.5 ALEO for a cost of 0.02", { tag: "@funds" }, async ({ widget }) => {
   // Two proofs in the browser, about 17 minutes on 4 cores

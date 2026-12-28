@@ -1,5 +1,6 @@
 import { aleoAddressFromSeed, formatAleo, publicBalance, reportBroadcasts } from "../../src/chains/aleo";
 import { expect, test } from "../../src/fixtures";
+import { TEST_FUNDS } from "../../src/needed-funds";
 import { SendForm } from "../../src/ui/send";
 import type { Widget } from "../../src/ui/widget";
 
@@ -23,7 +24,7 @@ async function chargedFee(address: string, before: bigint) {
 }
 
 test.describe("ALEO", () => {
-  test.use({ funds: { "ALEO.ALEO": "1" } });
+  test.use({ funds: TEST_FUNDS["send/aleo"] });
 
   test("the network accepts a send of the whole balance minus the 0.005 ALEO fee", { tag: "@funds" }, async ({
     widget,
@@ -49,7 +50,7 @@ test.describe("ALEO", () => {
 });
 
 test.describe("token", () => {
-  test.use({ funds: { "ALEO.ALEO": "0.1", "ALEO.USDCX-usdcx_stablecoin.aleo": "0.1" } });
+  test.use({ funds: TEST_FUNDS["send/aleo, USDCx"] });
 
   test("the network accepts a USDCX send for at most 0.006 ALEO", { tag: "@funds" }, async ({ widget }) => {
     const address = await aleoAddressFromSeed();

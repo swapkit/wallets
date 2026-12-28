@@ -17,7 +17,7 @@ const SESSION_KEYS = /^(swapkit-transaction-history$|sk-aleo-)/;
 const nativeBalance = async (chain: string) => evmProvider(chain).getBalance(await evmAddressFromSeed());
 
 // Read from the network. The widget can buy the assets with a `buyOn` chain with AVAX; the rest must already be there
-const ASSETS = {
+export const ASSETS = {
   "ALEO.ALEO": { balance: async () => publicBalance(await aleoAddressFromSeed()), buyOn: "Aleo", decimals: 6 },
   "ALEO.USDCX-usdcx_stablecoin.aleo": {
     balance: async () => usdcxBalance(await aleoAddressFromSeed()),

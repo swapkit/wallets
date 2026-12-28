@@ -6,22 +6,12 @@ import { BUNDLED_WIDGET } from "../../src/env";
 import { expect, test } from "../../src/fixtures";
 import { reportTransaction } from "../../src/links";
 import { Matrix } from "../../src/matrix";
+import { neededToLend, SEND_AMOUNTS, type SendChain } from "../../src/needed-funds";
 import { approveInPopup } from "../../src/popup";
 import { BalanceLog } from "../../src/ui/balance-log";
 import { SendForm } from "../../src/ui/send";
 import { WalletMode } from "../../src/ui/wallet-mode";
 import type { WalletName } from "../../src/wallets/launch";
-
-// `lent` covers `returned`, its fee and what the network makes an account keep
-const AMOUNTS = {
-  [Chain.BinanceSmartChain]: { lent: "0.0005", returned: "0.0004" },
-  [Chain.Cosmos]: { lent: "0.05", returned: "0.03" },
-  [Chain.Ethereum]: { lent: "0.0004", returned: "0.0002" },
-  [Chain.Solana]: { lent: "0.005", returned: "0.003" },
-  [Chain.THORChain]: { lent: "0.2", returned: "0.1" },
-  [Chain.Tron]: { lent: "1.5", returned: "1" },
-};
-type SendChain = keyof typeof AMOUNTS;
 
 const WALLETS: { chains: SendChain[]; walletName: WalletName }[] = [
   { chains: [Chain.BinanceSmartChain, Chain.Solana], walletName: "trust" },
@@ -53,15 +43,21 @@ for (const { chains, walletName } of WALLETS) {
 
       for (const chain of chains) {
         const name = getChainName(chain);
-        const { lent, returned } = AMOUNTS[chain];
+        const { lent, returned } = SEND_AMOUNTS[chain];
         if (walletName === "phantom" && !(await phantomServerAnswers(widget.page))) {
           matrix.untested(name, "sends", "Phantom's server does not answer from here");
           continue;
         }
-        await borrower.openChain(name);
-        const address = await borrower.shownAddress();
         await lender.openChain(name);
         const testAddress = await lender.shownAddress();
+        const held = await balances.fresh(chain, testAddress);
+        if (held < neededToLend(chain)) {
+          const detail = `Missing funds: ${testAddress} holds ${held} and needs ${neededToLend(chain)}`;
+          matrix.untested(name, "sends", detail);
+          continue;
+        }
+        await borrower.openChain(name);
+        const address = await borrower.shownAddress();
 
         const isFunded = await matrix.check(name, "receives", async () => {
           const link = await sendFrom(lender, name, lent, address);
@@ -83,6 +79,7 @@ for (const { chains, walletName } of WALLETS) {
       }
 
       matrix.report();
+      test.info().skip(!matrix.hasResults, "Nothing could be sent, see its table");
       expect(matrix.failures).toEqual([]);
     });
   });

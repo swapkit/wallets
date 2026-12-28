@@ -35,7 +35,7 @@ for (const walletName of WALLETS) {
       for (const chain of chains.filter(canSendOnChain)) await checkFundedChain({ balances, chain, matrix, mode });
 
       matrix.report();
-      expect(matrix.rows, "chains with funds in the test wallet").not.toEqual([]);
+      expect(matrix.hasResults, "the test wallet has funds on some chain").toBe(true);
       expect(matrix.failures).toEqual([]);
     });
   });
@@ -52,13 +52,15 @@ async function checkFundedChain({ balances, chain, matrix, mode }: FundedCheck) 
   if (!(await mode.hasChain(name))) return;
   await mode.openChain(name);
   const address = await mode.shownAddress();
-  const { gas } = await balances.of(chain, address);
-  if (gas === 0) return;
+  const { gas, status } = await balances.of(chain, address);
+  if (status === 200 && gas === 0) return matrix.untested(name, "balance", `Missing funds: ${address} is empty`);
 
   await matrix.check(name, "balance", async () => {
+    expect(status, "status of the balance request").toBe(200);
     // The widget shows six significant digits
     await expect.poll(async () => Math.abs((await mode.shownBalance()) / gas - 1)).toBeLessThan(0.0001);
   });
+  if (gas === 0) return;
 
   const send = new SendForm(mode.widget);
   await mode.drawer.getByRole("button", { exact: true, name: "Send" }).click();

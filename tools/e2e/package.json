@@ -10,6 +10,7 @@
   "scripts": {
     "extensions:check": "bun run src/extension-updates.ts check",
     "extensions:download": "bun run src/extension-updates.ts download",
+    "funds:check": "bun run src/funds-check.ts",
     "report": "playwright show-report",
     "test": "playwright test",
     "test:all": "E2E_SPEND=1 playwright test",

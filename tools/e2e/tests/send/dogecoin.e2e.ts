@@ -1,6 +1,7 @@
 import { dogeAddressFromSeed, dogeTransaction, fakeCoin, suggestFeeRate } from "../../src/chains/dogecoin";
 import { expect, test } from "../../src/fixtures";
 import { reportTransaction } from "../../src/links";
+import { TEST_FUNDS } from "../../src/needed-funds";
 import { fakeBalances, SendForm } from "../../src/ui/send";
 
 // sdk PR 595: the lowest Dogecoin fee went from 0.1 to 0.01 DOGE/kB, which is 1,000 sat/byte
@@ -41,7 +42,7 @@ test.describe("simulated", () => {
 });
 
 test.describe("real", () => {
-  test.use({ funds: { "DOGE.DOGE": "3" } });
+  test.use({ funds: TEST_FUNDS["send/dogecoin"] });
 
   for (const { amount, rate, title } of [
     { amount: "1", rate: BELOW_MINIMUM_RATE, title: "the network accepts a send at the 0.01 DOGE/kB minimum" },
