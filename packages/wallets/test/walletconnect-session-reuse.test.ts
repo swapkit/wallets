@@ -1,28 +1,23 @@
 import { describe, expect, it } from "bun:test";
 import { Chain } from "@swapkit/helpers";
-import type { PairingTypes, SessionTypes, SignClientTypes } from "@walletconnect/types";
+import type SignClientClient from "@walletconnect/sign-client";
+import type { SessionTypes, SignClientTypes } from "@walletconnect/types";
 
 import {
-  connectWithPairingFallback,
   createWalletconnectConnection,
   DEFAULT_COSMOS_METHODS,
   DEFAULT_EIP_155_EVENTS,
   DEFAULT_EIP155_METHODS,
   DEFAULT_NEAR_METHODS,
   DEFAULT_TRON_METHODS,
-  getPreferredPairingTopic,
   getPreferredSession,
   getSessionSigningSupport,
-  type PairingConnectClient,
+  getSessionsCoveringChains,
+  getSharedSignClient,
   type WalletconnectLifecycleClient,
 } from "../src/walletconnect";
 import { chainToChainId } from "../src/walletconnect/helpers";
-import {
-  getConnectionNamespaces,
-  getOptionalNamespaces,
-  getSupportedEventsByNamespace,
-  getSupportedMethodsByNamespace,
-} from "../src/walletconnect/namespaces";
+import { getConnectionNamespaces } from "../src/walletconnect/namespaces";
 
 const now = () => Math.floor(Date.now() / 1000);
 
@@ -63,29 +58,26 @@ const makeSession = ({
   topic,
 });
 
-const makePairing = ({
-  active = true,
-  expiry,
-  topic,
-}: {
-  active?: boolean;
-  expiry: number;
-  topic: string;
-}): PairingTypes.Struct => ({ active, expiry, relay: { protocol: "irn" }, topic });
-
 type LifecycleEvent = "session_delete" | "session_expire" | "session_extend" | "session_update";
 type LifecycleListener<Event extends LifecycleEvent> = (args: SignClientTypes.EventArguments[Event]) => void;
 
 const makeLifecycleClient = (storedSessions: SessionTypes.Struct[]) => {
-  const listeners = new Map<LifecycleEvent, (args: unknown) => void>();
+  const listeners = new Map<LifecycleEvent, Set<(args: unknown) => void>>();
   const sessions = new Map(storedSessions.map((session) => [session.topic, session]));
 
   const on: WalletconnectLifecycleClient["on"] = (event, listener) => {
-    listeners.set(event, listener as (args: unknown) => void);
+    const eventListeners = listeners.get(event) ?? new Set();
+    eventListeners.add(listener as (args: unknown) => void);
+    listeners.set(event, eventListeners);
+  };
+
+  const off: WalletconnectLifecycleClient["off"] = (event, listener) => {
+    listeners.get(event)?.delete(listener as (args: unknown) => void);
   };
 
   const client = {
     disconnect: async () => undefined,
+    off,
     on,
     session: {
       get(topic: string) {
@@ -100,57 +92,26 @@ const makeLifecycleClient = (storedSessions: SessionTypes.Struct[]) => {
   return {
     client,
     emit<Event extends LifecycleEvent>(event: Event, args: SignClientTypes.EventArguments[Event]) {
-      const listener = listeners.get(event) as LifecycleListener<Event> | undefined;
-      if (!listener) throw new Error(`Missing listener: ${event}`);
-      listener(args);
+      const eventListeners = listeners.get(event);
+      if (!eventListeners?.size) throw new Error(`Missing listener: ${event}`);
+      for (const listener of eventListeners) (listener as LifecycleListener<Event>)(args);
     },
+    listenerCount: () => [...listeners.values()].reduce((count, eventListeners) => count + eventListeners.size, 0),
   };
 };
 
 describe("WalletConnect namespaces", () => {
-  it("includes namespaces introduced only by optional chains", () => {
-    const optionalChains = ["eip155:56", "cosmos:cosmoshub-4", "near:mainnet", "tron:0x2b6653dc"];
-    const optionalNamespaces = getOptionalNamespaces(["eip155:1"], optionalChains);
+  it("proposes every supported chain as optional with each namespace's methods and events", () => {
+    const namespaces = getConnectionNamespaces(["eip155:1", "eip155:56", "cosmos:cosmoshub-4", "tron:0x2b6653dc"]);
 
-    expect(Object.keys(optionalNamespaces)).toEqual(["eip155", "cosmos", "near", "tron"]);
-    expect(optionalNamespaces.eip155?.chains).toEqual(["eip155:56"]);
-    expect(optionalNamespaces.cosmos?.chains).toEqual(["cosmos:cosmoshub-4"]);
-    expect(optionalNamespaces.near?.chains).toEqual(["near:mainnet"]);
-    expect(optionalNamespaces.tron?.chains).toEqual(["tron:0x2b6653dc"]);
-
-    expect(optionalNamespaces.eip155?.methods).toEqual(Object.values(DEFAULT_EIP155_METHODS));
-    expect(optionalNamespaces.eip155?.events).toEqual(Object.values(DEFAULT_EIP_155_EVENTS));
-    expect(optionalNamespaces.cosmos?.methods).toEqual(Object.values(DEFAULT_COSMOS_METHODS));
-    expect(optionalNamespaces.cosmos?.events).toEqual([]);
-    expect(optionalNamespaces.near?.methods).toEqual(Object.values(DEFAULT_NEAR_METHODS));
-    expect(optionalNamespaces.near?.events).toEqual([]);
-    expect(optionalNamespaces.tron?.methods).toEqual(Object.values(DEFAULT_TRON_METHODS));
-    expect(optionalNamespaces.tron?.events).toEqual([]);
-  });
-
-  it("builds required and optional namespace sections", () => {
-    expect(
-      getConnectionNamespaces({ optionalChains: ["eip155:56", "near:mainnet"], requiredChains: ["eip155:1"] }),
-    ).toEqual({
-      optionalNamespaces: {
-        eip155: {
-          chains: ["eip155:56"],
-          events: getSupportedEventsByNamespace("eip155"),
-          methods: getSupportedMethodsByNamespace("eip155"),
-        },
-        near: {
-          chains: ["near:mainnet"],
-          events: getSupportedEventsByNamespace("near"),
-          methods: getSupportedMethodsByNamespace("near"),
-        },
+    expect(namespaces).toEqual({
+      cosmos: { chains: ["cosmos:cosmoshub-4"], events: [], methods: Object.values(DEFAULT_COSMOS_METHODS) },
+      eip155: {
+        chains: ["eip155:1", "eip155:56"],
+        events: Object.values(DEFAULT_EIP_155_EVENTS),
+        methods: Object.values(DEFAULT_EIP155_METHODS),
       },
-      requiredNamespaces: {
-        eip155: {
-          chains: ["eip155:1"],
-          events: getSupportedEventsByNamespace("eip155"),
-          methods: getSupportedMethodsByNamespace("eip155"),
-        },
-      },
+      tron: { chains: ["tron:0x2b6653dc"], events: [], methods: Object.values(DEFAULT_TRON_METHODS) },
     });
   });
 });
@@ -298,137 +259,64 @@ describe("WalletConnect session reuse", () => {
     expect(getPreferredSession([earlier, expired, later])).toBe(later);
     expect(getPreferredSession([expired])).toBeUndefined();
   });
+});
 
-  it("prefers the most recent unexpired session pairing topic", () => {
-    const client = {
-      core: { pairing: { getPairings: () => [makePairing({ expiry: now() + 300, topic: "later-pairing" })] } },
-      session: {
-        getAll: () => [
-          makeSession({ expiry: now() + 60, pairingTopic: "earlier-pairing", topic: "earlier" }),
-          makeSession({ expiry: now() - 1, pairingTopic: "expired-pairing", topic: "expired" }),
-          makeSession({ expiry: now() + 120, pairingTopic: "later-pairing", topic: "later" }),
-        ],
-      },
-    };
+describe("getSessionsCoveringChains", () => {
+  const ethereum = chainToChainId(Chain.Ethereum);
 
-    expect(getPreferredPairingTopic(client)).toBe("later-pairing");
-  });
-
-  it("ignores a session pairing topic that is not an active unexpired pairing", () => {
-    const client = {
-      core: {
-        pairing: {
-          getPairings: () => [
-            makePairing({ expiry: now() + 120, topic: "active-pairing" }),
-            makePairing({ active: false, expiry: now() + 300, topic: "session-pairing" }),
-          ],
+  it("reuses a session that signs on a requested chain, even if the wallet declined others", () => {
+    const session = makeSession({
+      expiry: now() + 60,
+      namespaces: {
+        [ethereum]: {
+          accounts: [`${ethereum}:0x123`],
+          events: [],
+          methods: [DEFAULT_EIP155_METHODS.ETH_SEND_TRANSACTION],
         },
       },
-      session: {
-        getAll: () => [makeSession({ expiry: now() + 300, pairingTopic: "session-pairing", topic: "session" })],
-      },
-    };
+      topic: "chain-keyed-ethereum",
+    });
 
-    expect(getPreferredPairingTopic(client)).toBe("active-pairing");
+    expect(getSessionsCoveringChains([session], [Chain.Ethereum, Chain.Near])).toEqual([session]);
   });
 
-  it("returns a session pairing topic when its pairing is active and unexpired", () => {
-    const client = {
-      core: {
-        pairing: {
-          getPairings: () => [
-            makePairing({ expiry: now() + 60, topic: "session-pairing" }),
-            makePairing({ expiry: now() + 300, topic: "newer-pairing" }),
-          ],
-        },
-      },
-      session: {
-        getAll: () => [makeSession({ expiry: now() + 300, pairingTopic: "session-pairing", topic: "session" })],
-      },
-    };
+  it("skips a session that cannot sign on any requested chain", () => {
+    const personalSignOnly = makeSession({
+      expiry: now() + 60,
+      namespaces: { eip155: { accounts: [`${ethereum}:0x123`], events: [], methods: ["personal_sign"] } },
+      topic: "personal-sign-only",
+    });
 
-    expect(getPreferredPairingTopic(client)).toBe("session-pairing");
-  });
-
-  it("falls back to the most recent active unexpired pairing", () => {
-    const client = {
-      core: {
-        pairing: {
-          getPairings: () => [
-            makePairing({ active: false, expiry: now() + 300, topic: "inactive" }),
-            makePairing({ expiry: now() - 1, topic: "expired" }),
-            makePairing({ expiry: now() + 60, topic: "earlier" }),
-            makePairing({ expiry: now() + 120, topic: "later" }),
-          ],
-        },
-      },
-      session: { getAll: () => [makeSession({ expiry: now() - 1, topic: "expired-session" })] },
-    };
-
-    expect(getPreferredPairingTopic(client)).toBe("later");
-  });
-
-  it("returns undefined when no reusable session or pairing exists", () => {
-    const client = {
-      core: {
-        pairing: {
-          getPairings: () => [
-            makePairing({ active: false, expiry: now() + 60, topic: "inactive" }),
-            makePairing({ expiry: now() - 1, topic: "expired" }),
-          ],
-        },
-      },
-      session: { getAll: () => [] },
-    };
-
-    expect(getPreferredPairingTopic(client)).toBeUndefined();
+    expect(getSessionsCoveringChains([personalSignOnly], [Chain.Ethereum, Chain.Near])).toEqual([]);
   });
 });
 
-describe("connectWithPairingFallback", () => {
-  it("retries a rejected reused pairing with a fresh pairing and opens its URI", async () => {
-    const freshSession = makeSession({ expiry: now() + 300, topic: "fresh-session" });
-    const connectCalls: Parameters<PairingConnectClient["connect"]>[0][] = [];
-    const client = {
-      connect(params: Parameters<PairingConnectClient["connect"]>[0]) {
-        connectCalls.push(params);
-        if (params.pairingTopic) return Promise.reject(new Error("Failed to publish custom payload"));
+describe("getSharedSignClient", () => {
+  it("reuses one client per project so wallet responses reach the request that sent them", async () => {
+    let inits = 0;
+    const client = {} as SignClientClient;
+    const init = () => {
+      inits += 1;
+      return Promise.resolve(client);
+    };
 
-        return Promise.resolve({ approval: () => Promise.resolve(freshSession), uri: "wc:fresh-uri" });
-      },
-    } satisfies PairingConnectClient;
-    const uris: string[] = [];
+    const [first, second] = await Promise.all([
+      getSharedSignClient("shared-project", init),
+      getSharedSignClient("shared-project", init),
+    ]);
 
-    const session = await connectWithPairingFallback({
-      client,
-      onUri: (uri) => uris.push(uri),
-      optionalNamespaces: {},
-      pairingTopic: "stale-pairing",
-      requiredNamespaces: {},
-    });
-
-    expect(connectCalls).toHaveLength(2);
-    expect(connectCalls[0]).toHaveProperty("pairingTopic", "stale-pairing");
-    expect(connectCalls[1]).not.toHaveProperty("pairingTopic");
-    expect(uris).toEqual(["wc:fresh-uri"]);
-    expect(session).toBe(freshSession);
+    expect(first).toBe(client);
+    expect(second).toBe(client);
+    expect(inits).toBe(1);
   });
 
-  it("propagates a fresh pairing failure after one attempt", async () => {
-    const connectCalls: Parameters<PairingConnectClient["connect"]>[0][] = [];
-    const connectionError = new Error("Fresh pairing failed");
-    const client = {
-      connect(params: Parameters<PairingConnectClient["connect"]>[0]) {
-        connectCalls.push(params);
-        return Promise.reject(connectionError);
-      },
-    } satisfies PairingConnectClient;
+  it("retries initialization after a failed attempt", async () => {
+    const client = {} as SignClientClient;
 
-    await expect(
-      connectWithPairingFallback({ client, onUri: () => {}, optionalNamespaces: {}, requiredNamespaces: {} }),
-    ).rejects.toBe(connectionError);
-    expect(connectCalls).toHaveLength(1);
-    expect(connectCalls[0]).not.toHaveProperty("pairingTopic");
+    await expect(getSharedSignClient("failing-project", () => Promise.reject(new Error("relay down")))).rejects.toThrow(
+      "relay down",
+    );
+    expect(await getSharedSignClient("failing-project", () => Promise.resolve(client))).toBe(client);
   });
 });
 
@@ -442,6 +330,16 @@ describe("createWalletconnectConnection", () => {
 
     expect(walletconnect.session).toBeUndefined();
     expect(walletconnect.accounts).toEqual([]);
+  });
+
+  it("stops listening to the shared client once the session ends", () => {
+    const session = makeSession({ expiry: now() + 60, topic: "session" });
+    const { client, emit, listenerCount } = makeLifecycleClient([session]);
+    createWalletconnectConnection({ client, session });
+
+    expect(listenerCount()).toBe(4);
+    emit("session_delete", { id: 1, topic: session.topic });
+    expect(listenerCount()).toBe(0);
   });
 
   it("clears the current session and accounts on session_expire", () => {

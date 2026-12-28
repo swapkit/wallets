@@ -22,6 +22,7 @@ import { SWAPKIT_WIDGET_TOASTER_ID, toast } from "../../components/ui/sonner";
 import { useAssetPair } from "../../hooks/use-asset-pair";
 import { useDestinationAddress } from "../../hooks/use-destination-address";
 import { useDevRequestParams } from "../../hooks/use-dev-request-params";
+import { useQuoteHostEvent } from "../../hooks/use-host-events-bridge";
 import { showModal } from "../../hooks/use-modal";
 import { useSwapQuote } from "../../hooks/use-swap-quote";
 import { useSwapTo } from "../../hooks/use-swap-to";
@@ -116,13 +117,10 @@ export function SwapPanel({
   const isMaxActive = isMaxAmount && amount === maxAmountOption?.amount;
   const isSweep = isMaxActive && !!maxAmountOption?.enableSweep;
 
-  const { fetchSwapQuote, isFetchingQuote, selectedRoute, setSelectedRouteIndex, routes, reset } = useSwapQuote({
-    amount,
-    enableSweep: isSweep,
-    inputAsset,
-    outputAsset,
-    slippage: slippagePercent,
-  });
+  const { fetchSwapQuote, isFetchingQuote, quoteStatus, selectedRoute, setSelectedRouteIndex, routes, reset } =
+    useSwapQuote({ amount, enableSweep: isSweep, inputAsset, outputAsset, slippage: slippagePercent });
+
+  useQuoteHostEvent({ inputAsset, outputAsset, quoteStatus, route: selectedRoute?.route });
 
   const handleAmountChange = useCallback(
     (nextAmount: string) => {

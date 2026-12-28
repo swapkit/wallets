@@ -24,23 +24,86 @@ jobs:
       - run: bun lint
       - run: bun type-check:ci
 
-  publish:
+  # Opens or updates the Version Packages PR, and works out whether develop
+  # holds package versions npm doesn't have yet. Runs on every push to develop,
+  # so it gets no npm token and needs nobody's approval.
+  release-pr:
     needs: [build-lint-test]
+    if: github.ref_name == 'develop'
     runs-on: ubuntu-latest
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
     permissions:
       contents: write
-      pages: write
-      id-token: write
       pull-requests: write
+
+    outputs:
+      publish: ${{ steps.pending.outputs.any == 'true' }}
 
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          ref: ${{ github.head_ref }}
+
+      - name: Setup Repo
+        uses: ./tools/github/setup-repo
+
+      - name: Set job params
+        shell: bash
+        run: |
+          git config --global user.email "swapkit@users.noreply.github.com"
+          git config --global user.name "swapkit"
+
+      - name: Create or update the Version Packages PR
+        id: changesets
+        uses: changesets/action@v1.4.10
+        with:
+          title: ":tada: Publish Wallets Release"
+          version: bun version-bump
+          setupGitUser: false
+
+      # Only with no changesets pending, as the old single job published only
+      # then. The action leaves the checkout on develop in that case, and an npm
+      # outage can't hold up the Version Packages PR.
+      - name: Find versions not yet on npm
+        id: pending
+        if: steps.changesets.outputs.hasChangesets == 'false'
+        run: bun run tools/unpublished-packages.ts
+
+  # Publishes to npm. Runs in the npm-publish environment, so it waits until a
+  # reviewer other than whoever triggered the run approves, and npm's trusted
+  # publishers accept only this environment (swapkit/devops
+  # infrastructure/widget/github). On develop it starts only when release-pr
+  # succeeded and found unpublished versions with no changesets pending, which
+  # is the merge of the Version Packages PR.
+  #
+  # A newer publish on the same branch replaces one still waiting for approval.
+  # That loses nothing: the newer run publishes every version its commit holds
+  # that npm doesn't have.
+  publish:
+    needs: [build-lint-test, release-pr]
+    if: >-
+      !cancelled() && needs.build-lint-test.result == 'success' && (
+        (github.ref_name == 'develop' && needs.release-pr.result == 'success' &&
+          needs.release-pr.outputs.publish == 'true') ||
+        github.ref_name == 'nightly')
+    runs-on: ubuntu-latest
+    environment: npm-publish
+    concurrency:
+      group: npm-publish-${{ github.ref_name }}
+      cancel-in-progress: false
+    env:
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    permissions:
+      contents: write
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Repo
         uses: ./tools/github/setup-repo
@@ -72,7 +135,9 @@ jobs:
         if: github.ref_name == 'nightly'
         run: bun changeset version --snapshot nightly
 
-      - name: Create Pull Request or Publish to npm
+      # No changesets are pending here, so the action publishes and creates the
+      # GitHub releases instead of opening a PR.
+      - name: Publish to npm
         id: changesets
         if: github.ref_name == 'develop'
         uses: changesets/action@v1.4.10
@@ -83,8 +148,8 @@ jobs:
           setupGitUser: false
           createGithubReleases: true
 
-      # Only when packages were actually published to npm (not on the Version
-      # Packages PR, not on a failed publish). No-op until the secret is set.
+      # Only when packages were actually published to npm (not on a failed
+      # publish). No-op until the secret is set.
       - name: Announce release to Discord
         if: github.ref_name == 'develop' && steps.changesets.outputs.published == 'true'
         continue-on-error: true

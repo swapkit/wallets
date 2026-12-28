@@ -21,15 +21,27 @@ export function isNonProductionNodeEnv(): boolean {
 // check alone hides the request-params tooling exactly where the team tests
 // it. These SwapKit-owned hosts opt in explicitly; the prod studio and
 // customer embeds are never in this list.
-const DEV_TOOLING_HOSTS = ["widget-dev.swapkit.dev", "widget-stage.swapkit.dev"];
+const DEV_TOOLING_HOSTS = ["widget-dev.swapkit.dev", "widget-stage.swapkit.dev", "dashboard-dev.swapkit.dev"];
+
+// Per-PR studio previews on Cloud Run, named in swapkit/devops infrastructure/widget/previews.
+const STUDIO_PREVIEW_HOST = /^pr-\d+---widget-studio-preview-[a-z0-9-]+\.[a-z0-9-]+\.run\.app$/;
+
+export function isStudioPreviewHost(hostname: string): boolean {
+  return STUDIO_PREVIEW_HOST.test(hostname);
+}
+
+function currentHostname() {
+  return typeof window !== "undefined" ? (window.location?.hostname ?? "") : "";
+}
 
 /**
  * Gate for developer request tooling (extra quote/swap params): any
- * non-production build, plus the deployed dev/stage studio hosts.
+ * non-production build, plus the deployed dev/stage studio hosts and PR previews.
  */
 export function isDevToolingEnabled(): boolean {
   if (isNonProductionNodeEnv()) return true;
-  return typeof window !== "undefined" && DEV_TOOLING_HOSTS.includes(window.location.hostname);
+  const hostname = currentHostname();
+  return DEV_TOOLING_HOSTS.includes(hostname) || isStudioPreviewHost(hostname);
 }
 
 const LOCAL_HOSTNAMES = new Set(["localhost", "127.0.0.1", "0.0.0.0", "[::1]"]);
@@ -43,7 +55,8 @@ export function isLocalHost(): boolean {
 const DEV_HOSTS = ["widget-dev.swapkit.dev", "swap-dev.swapkit.dev"];
 
 export function isDevHost(): boolean {
-  return typeof window !== "undefined" && DEV_HOSTS.includes(window.location?.hostname);
+  const hostname = currentHostname();
+  return DEV_HOSTS.includes(hostname) || isStudioPreviewHost(hostname);
 }
 
 // Local or non-production builds never report to Sentry.

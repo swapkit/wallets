@@ -1,5 +1,16 @@
 # @swapkit-dev/wallet-mobile
 
+## 4.3.37
+
+### Patch Changes
+
+- [#294](https://github.com/swapkit/wallets/pull/294) [`5f52380`](https://github.com/swapkit/wallets/commit/5f523804b6ae80d8d625657e782af94c0e90f63c) Thanks [@github-actions](https://github.com/apps/github-actions)! - Update SwapKit SDK dependencies:
+
+  - [#582](https://github.com/swapkit/sdk/pull/582) Trezor integrations can set an app name and icon (via @swapkit/helpers@6.10.0)
+  - [#583](https://github.com/swapkit/sdk/pull/583) [Bot] Update Token List (via @swapkit/helpers@6.10.0)
+  - [#584](https://github.com/swapkit/sdk/pull/584) Accept the new post-quantum Zcash addresses (via @swapkit/toolboxes@7.1.0)
+  - [#585](https://github.com/swapkit/sdk/pull/585) Keep Zcash transfers working after the NU8 network upgrade (via @swapkit/toolboxes@7.1.0)
+
 ## 4.3.36
 
 ### Patch Changes

@@ -54,7 +54,7 @@ export function getHyperCoreSigner({
       if (!result.success) {
         throw new SwapKitError({
           errorKey: "wallet_trezor_failed_to_get_address",
-          info: { chain: Chain.Hype, derivationPath, error: result.payload.error },
+          info: { chain: Chain.Hype, derivationPath, error: result.error.message },
         });
       }
 
@@ -78,7 +78,7 @@ export function getHyperCoreSigner({
       if (!result.success) {
         throw new SwapKitError({
           errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain: Chain.Hype, error: result.payload.error },
+          info: { chain: Chain.Hype, error: result.error.message },
         });
       }
 

@@ -6,6 +6,7 @@ name: Enforce dep changeset
 
 on:
   pull_request:
+    branches: [develop]
     paths:
       - "packages/*/package.json"
 
