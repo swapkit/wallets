@@ -1,7 +1,7 @@
 import { hex } from "@scure/base";
 import { type CardanoMessageSignature, Chain, SwapKitError, type WalletOption } from "@swapkit/helpers";
 import type { CardanoWallet } from "@swapkit/toolboxes/cardano";
-import { invalidSignatureError } from "./messageSigning";
+import { createCardanoMessageSigner } from "./messageSigning";
 
 export type Cip30Api = {
   getChangeAddress: () => Promise<string>;
@@ -54,36 +54,6 @@ export async function getCip30PaymentAddress(
   return unusedAddress ?? api.getChangeAddress();
 }
 
-function createCip30MessageSigner({
-  address,
-  api,
-  wallet,
-  walletAddress,
-}: {
-  address: string;
-  api: Pick<Cip30Api, "signData">;
-  wallet: WalletOption;
-  walletAddress: string;
-}) {
-  if (typeof api.signData !== "function") return undefined;
-
-  return async (message: string): Promise<CardanoMessageSignature> => {
-    const payload = hex.encode(new TextEncoder().encode(message));
-    const signed = await api.signData?.(walletAddress, payload).catch((error: unknown) => {
-      throw CIP30_SIGN_DATA_DECLINED.includes(getCip30ErrorCode(error))
-        ? new SwapKitError("core_transaction_user_rejected", { chain: Chain.Cardano })
-        : toCip30SwapKitError(error, "core_wallet_sign_message_not_supported", { chain: Chain.Cardano, wallet });
-    });
-    const { key, signature } = signed ?? {};
-    const { verifyCardanoSignedMessage } = await import("@swapkit/toolboxes/cardano");
-    if (!(key && signature && (await verifyCardanoSignedMessage({ address, message, publicKey: key, signature })))) {
-      throw invalidSignatureError({ address, chain: Chain.Cardano, wallet });
-    }
-
-    return { key, signature };
-  };
-}
-
 export async function getCip30Toolbox(
   api: Pick<Cip30Api, "signData" | "signTx">,
   walletAddress: string,
@@ -96,7 +66,19 @@ export async function getCip30Toolbox(
     ? walletAddress
     : await getCardanoAddressFromBytes(hex.decode(walletAddress));
 
-  const signMessage = createCip30MessageSigner({ address, api, wallet, walletAddress });
+  const signData = api.signData?.bind(api);
+  const signMessage = createCardanoMessageSigner({
+    address,
+    signData:
+      signData &&
+      ((message) =>
+        signData(walletAddress, hex.encode(message)).catch((error: unknown) => {
+          throw CIP30_SIGN_DATA_DECLINED.includes(getCip30ErrorCode(error))
+            ? new SwapKitError("core_transaction_user_rejected", { chain: Chain.Cardano })
+            : toCip30SwapKitError(error, "core_wallet_sign_message_not_supported", { chain: Chain.Cardano, wallet });
+        })),
+    wallet,
+  });
   const signer = {
     address,
     connect: () => Promise.resolve({ address }),
