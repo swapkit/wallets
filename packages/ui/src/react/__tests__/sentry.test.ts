@@ -250,6 +250,30 @@ describe("captureWidgetError", () => {
     expect(scopeData?.extra.causes).toEqual(["code CONTRACT_VALIDATE_ERROR: account [[REDACTED]] does not exist"]);
   });
 
+  test.each([
+    ["a TON address", "wallet EQBuDCJpv15lrgC-MPsWBaSqR4fSF94nkmAxzlta-QTfQA0p is not active", "EQBuDCJpv15lrgC"],
+    ["a base64 transaction", "bad tx AbC/dEf+ghIJkl/MNop+QRst/UVwx+yz01/2345+6789==", "AbC/dEf"],
+    [
+      "a seed phrase that crosses the length limit",
+      `${"x. ".repeat(90)}abandon ability able about above absent absorb abstract absurd abuse access accident`,
+      "abandon",
+    ],
+  ])("leaves out %s from the reason", (_, message, secret) => {
+    sentry.captureWidgetError({ message }, { category: "wallet" });
+
+    const reported = (fakeSentry.captured().exception as Error).message;
+    expect(reported).toContain("[REDACTED]");
+    expect(reported).not.toContain(secret);
+  });
+
+  test("cleans the code of an error but keeps SDK error keys readable", () => {
+    const error = { code: "0x52908400098527886E0F7030069857D2E4169EE7", message: "toolbox_tron_broadcast_failed" };
+
+    sentry.captureWidgetError(error, { category: "wallet" });
+
+    expect((fakeSentry.captured().exception as Error).message).toBe("code [REDACTED]: toolbox_tron_broadcast_failed");
+  });
+
   describe("supports all 5 categories", () => {
     const categories = ["ui", "api", "wallet", "transaction", "data"] as const;
 

@@ -57,7 +57,7 @@ function scrubAddresses(value: string) {
     .replace(TEXT_ADDRESS_PATTERN, `$1${ADDRESS_MARKER}`);
 }
 
-function scrubString(value: string) {
+export function scrubString(value: string) {
   return scrubAddresses(scrubSecrets(value)).replace(URL_PATTERN, reduceUrl);
 }
 
