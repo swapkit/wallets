@@ -2,17 +2,6 @@ import { expect } from "@playwright/test";
 import { assertMaySpend } from "../spending";
 import type { Widget } from "./widget";
 
-type FakeBalance = { identifier: string; value: string; decimal: number };
-
-// Serves fixed balances for one chain in place of the SwapKit API, so a send can be checked without holding funds
-export async function fakeBalances(widget: Widget, chain: string, balances: FakeBalance[], address = "") {
-  const json = balances.map(({ decimal, identifier, value }) => {
-    const ticker = identifier.split(".")[1]?.split("-")[0] ?? identifier;
-    return { chain, decimal, identifier, symbol: ticker, ticker, value };
-  });
-  await widget.page.route(new RegExp(`/balance\\?chain=${chain}&.*${address}`), (route) => route.fulfill({ json }));
-}
-
 // The wallet-mode Send screen; only confirm() broadcasts
 export class SendForm {
   constructor(readonly widget: Widget) {}
@@ -36,12 +25,6 @@ export class SendForm {
     await this.screen.getByRole("button", { exact: true, name: "Send" }).click();
     await expect(this.screen.getByRole("heading", { name: "Send" })).toBeVisible();
     return address ?? "";
-  }
-
-  async chooseAsset(ticker: string) {
-    await this.screen.getByTitle("Choose asset").click();
-    await this.screen.getByRole("button", { name: new RegExp(`^${ticker}\\b`) }).click();
-    await expect(this.screen.getByRole("heading", { name: "Send" })).toBeVisible();
   }
 
   async fill({ amount, recipient }: { amount: string; recipient?: string }) {

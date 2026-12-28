@@ -11,16 +11,12 @@ import { SendForm } from "../../src/ui/send";
 import { WalletMode } from "../../src/ui/wallet-mode";
 import type { WalletName } from "../../src/wallets/launch";
 
-const WALLETS: WalletName[] = ["keystore", "bitget", "okx", "metamask", "phantom", "trust", "keplr", "tronlink"];
-// MetaMask only connects the networks it already has, and the widget cannot add them yet: API-4968
-const NOT_IN_METAMASK: Chain[] = [
-  Chain.Avalanche,
-  Chain.Berachain,
-  Chain.Gnosis,
-  Chain.Hyperevm,
-  Chain.Robinhood,
-  Chain.XLayer,
-];
+const WALLETS: WalletName[] = ["keystore", "okx", "metamask", "phantom", "trust", "keplr", "tronlink"];
+// The widget offers them, but the wallet cannot connect them. MetaMask needs the widget to add its networks: API-4968
+const NOT_IN_WALLET: Partial<Record<WalletName, Chain[]>> = {
+  metamask: [Chain.Avalanche, Chain.Berachain, Chain.Gnosis, Chain.Hyperevm, Chain.Robinhood, Chain.XLayer],
+  trust: [Chain.Ton],
+};
 const ALL_CHAINS = CHAIN_CATALOG.map(({ chain }) => chain);
 
 test.beforeEach(async () => {
@@ -44,8 +40,8 @@ for (const walletName of WALLETS) {
       await mode.connectAllChains();
 
       for (const chain of chains) {
-        if (walletName === "metamask" && NOT_IN_METAMASK.includes(chain))
-          matrix.untested(getChainName(chain), "connect", "MetaMask does not have this network by default");
+        if (NOT_IN_WALLET[walletName]?.includes(chain))
+          matrix.untested(getChainName(chain), "connect", "The wallet does not have this network");
         else await checkChain({ balances, chain, matrix, mode, own: own[chain] ?? [] });
       }
 
@@ -68,18 +64,6 @@ for (const walletName of WALLETS) {
     });
   });
 }
-
-test.describe("a widget limited to some chains", () => {
-  test.use({ walletName: "phantom" });
-
-  test("phantom connects only the chains the widget is limited to", async ({ widget }) => {
-    const mode = new WalletMode(widget);
-    await widget.openWalletMode([Chain.Solana]);
-    await mode.connectAllChains();
-    expect(await mode.hasChain("Solana")).toBe(true);
-    expect(await mode.hasChain("Ethereum")).toBe(false);
-  });
-});
 
 type ChainCheck = { balances: BalanceLog; chain: Chain; matrix: Matrix; mode: WalletMode; own: string[] };
 

@@ -6,11 +6,6 @@ import { join } from "node:path";
 import { createTempFolder } from "./temp-folders";
 
 export const EXTENSIONS = {
-  bitget: {
-    id: "jiidiaalihmmhddjgbnbgdfflelocpak",
-    sha256: "b6a5d73b597838aee6fe34384135cbc47750a00b7466e04713615e4c65c92db8",
-    version: "2.21.16",
-  },
   keplr: {
     id: "dmkamcknogkgcdfhhbddcghachkejeap",
     sha256: "f8668c23905842aecf2a0b199beffa5dcc27bd8c63c8131471eef0a293c156f5",
