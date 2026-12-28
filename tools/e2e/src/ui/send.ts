@@ -27,6 +27,12 @@ export class SendForm {
     return address ?? "";
   }
 
+  async chooseAsset(ticker: string) {
+    await this.screen.getByTitle("Choose asset").click();
+    await this.screen.getByRole("button", { name: new RegExp(`^${ticker}\\b`) }).click();
+    await expect(this.screen.getByRole("heading", { name: "Send" })).toBeVisible();
+  }
+
   async fill({ amount, recipient }: { amount: string; recipient?: string }) {
     await this.screen.getByRole("textbox", { name: "Amount" }).fill(amount);
     if (recipient !== undefined) await this.screen.getByRole("textbox", { name: "To" }).fill(recipient);

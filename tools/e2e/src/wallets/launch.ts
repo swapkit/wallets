@@ -4,8 +4,11 @@ import { type BrowserContext, chromium, type Page, type TestInfo } from "@playwr
 import { type ExtensionName, ensureExtension, packagePath } from "../extensions";
 import { hasTestWallet, loadSeedPhrase, NO_WALLET, wrapInKeystore } from "../seed";
 import { createTempFolder, removeFolder } from "../temp-folders";
+import { bitget } from "./bitget";
+import { eternl } from "./eternl";
 import { keplr } from "./keplr";
 import { createKeystoreDriver } from "./keystore";
+import { lace } from "./lace";
 import { metamask } from "./metamask";
 import { okx } from "./okx";
 import { phantom } from "./phantom";
@@ -13,7 +16,7 @@ import { tronlink } from "./tronlink";
 import { trust } from "./trust";
 import type { WalletDriver } from "./types";
 
-const EXTENSION_DRIVERS = { keplr, metamask, okx, phantom, tronlink, trust } satisfies Partial<
+const EXTENSION_DRIVERS = { bitget, eternl, keplr, lace, metamask, okx, phantom, tronlink, trust } satisfies Partial<
   Record<ExtensionName, WalletDriver>
 >;
 
@@ -100,6 +103,7 @@ async function launchExtension(
   const launch = (record = false) =>
     chromium.launchPersistentContext(profile, {
       ...browserOptions(),
+      ...(driver.needsWindow && { headless: false }),
       // Headless reports a tiny screen, and wallets that position their popup window against it fail to open it
       args: [`--disable-extensions-except=${path}`, `--load-extension=${path}`, "--screen-info={1920x1080}"],
       channel: "chromium",
@@ -117,9 +121,16 @@ async function launchExtension(
   };
 
   try {
-    const importing = await launch();
+    let importing = await launch();
     context = importing;
     const extensionId = await getExtensionId(importing);
+    if (driver.reloadsOnFirstStart) {
+      const [worker] = importing.serviceWorkers();
+      await worker?.waitForEvent("close", { timeout: 30_000 }).catch(() => {});
+      await importing.close();
+      importing = await launch();
+      context = importing;
+    }
     // Trace snapshots and screencast frames would show the pasted seed: nothing is recorded during the import
     await importing.tracing.stopChunk().catch(() => {});
     await driver.importSeed(importing, extensionId, seedPhrase).catch(async (error) => {

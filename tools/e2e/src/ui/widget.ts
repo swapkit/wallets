@@ -132,7 +132,9 @@ export class Widget {
   }
 
   get walletButton() {
-    return this.panel.getByRole("button", { name: new RegExp(`^${this.wallet.driver.walletOption}\\b`) });
+    return this.panel.getByRole("button", {
+      name: new RegExp(`^${this.wallet.driver.walletButtonLabel ?? this.wallet.driver.walletOption}\\b`),
+    });
   }
 
   private async openChainMenu(chainName: string) {
@@ -154,7 +156,10 @@ export class Widget {
     return (await actions.allTextContents()).map((text) => text.match(/^(Sign|Verify) message/)?.[0]);
   }
 
-  async openChainAction(chainName: string, action: "Sign message" | "Verify message") {
+  async openChainAction(
+    chainName: string,
+    action: "Sign message" | "Verify message" | "Register .near name" | "Use a .near name",
+  ) {
     const address = await this.openChainMenu(chainName);
     await this.drawer.getByRole("button", { name: new RegExp(`^${action}`) }).click();
     await expect(this.drawer.getByRole("heading", { name: action })).toBeVisible();

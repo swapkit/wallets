@@ -13,16 +13,10 @@ import { WalletMode } from "../../src/ui/wallet-mode";
 import type { WalletName } from "../../src/wallets/launch";
 import { phantomServerAnswers } from "../../src/wallets/phantom";
 
-const WALLETS: WalletName[] = ["keystore", "okx", "metamask", "phantom", "trust", "keplr", "tronlink"];
+const WALLETS: WalletName[] = ["keystore", "bitget", "okx", "metamask", "phantom", "trust", "keplr", "tronlink"];
 // The widget offers them, but the wallet cannot connect them. MetaMask needs the widget to add its networks: API-4968
 const NOT_IN_WALLET: Partial<Record<WalletName, Chain[]>> = {
   metamask: [Chain.Avalanche, Chain.Berachain, Chain.Gnosis, Chain.Hyperevm, Chain.Robinhood, Chain.XLayer],
-  trust: [Chain.Ton],
-};
-// The widget reads these fees from the network the wallet has active, so they are missing or wrong
-const WRONG_FEE: Partial<Record<WalletName, Chain[]>> = {
-  okx: [Chain.Avalanche, Chain.BinanceSmartChain],
-  trust: [Chain.Avalanche, Chain.BinanceSmartChain],
 };
 const isEvm = (chain: Chain) => (EVMChains as readonly Chain[]).includes(chain);
 const ALL_CHAINS = CHAIN_CATALOG.map(({ chain }) => chain);
@@ -72,6 +66,18 @@ for (const walletName of WALLETS) {
     });
   });
 }
+
+test.describe("a widget limited to some chains", () => {
+  test.use({ walletName: "phantom" });
+
+  test("phantom connects only the chains the widget is limited to", async ({ widget }) => {
+    const mode = new WalletMode(widget);
+    await widget.openWalletMode([Chain.Solana]);
+    await mode.connectAllChains();
+    expect(await mode.hasChain("Solana")).toBe(true);
+    expect(await mode.hasChain("Ethereum")).toBe(false);
+  });
+});
 
 type ChainCheck = {
   balances: BalanceLog;
@@ -132,8 +138,6 @@ async function checkChain({ balances, chain, matrix, mode, own, walletName }: Ch
   });
 
   if (gas === 0) return matrix.untested(name, "send reaches the review", `Missing funds: ${address} is empty`);
-  if (WRONG_FEE[walletName]?.includes(chain))
-    return matrix.untested(name, "send reaches the review", "The fee is read from the network the wallet has active");
   if (walletName === "phantom" && isEvm(chain) && !(await phantomServerAnswers(mode.widget.page)))
     return matrix.untested(name, "send reaches the review", "Phantom's server does not answer from here");
   // Closes the review instead of confirming it, so nothing is ever signed

@@ -14,7 +14,14 @@ const SELL_AVAX = process.env.E2E_SELL_AVAX ?? "0.3";
 const SESSION_KEYS = /^(swapkit-transaction-history$|sk-aleo-)/;
 
 // The widget can buy the assets with a `buyOn` chain with AVAX; the rest must already be there
-export const ASSETS = { "ALEO.ALEO": { buyOn: "Aleo", decimals: 6 }, "AVAX.AVAX": { buyOn: "", decimals: 18 } };
+export const ASSETS = {
+  "ALEO.ALEO": { buyOn: "Aleo", decimals: 6 },
+  "ALEO.USDCX-usdcx_stablecoin.aleo": { buyOn: "Aleo", decimals: 6 },
+  "AVAX.AVAX": { buyOn: "", decimals: 18 },
+  "DOGE.DOGE": { buyOn: "", decimals: 8 },
+  "ETH.ETH": { buyOn: "", decimals: 18 },
+  "NEAR.NEAR": { buyOn: "NEAR", decimals: 24 },
+};
 
 export type Asset = keyof typeof ASSETS;
 
