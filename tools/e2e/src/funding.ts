@@ -3,10 +3,9 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { expect, test } from "@playwright/test";
 import { formatUnits, parseEther, parseUnits } from "ethers";
-import { aleoAddressFromSeed, publicBalance, reportBroadcasts, usdcxBalance } from "./chains/aleo";
-import { dogeAddressFromSeed, dogeBalance } from "./chains/dogecoin";
-import { evmAddressFromSeed, evmProvider } from "./chains/evm";
-import { nearAddressFromSeed, nearBalance } from "./chains/near";
+import { requireApi } from "./api";
+import { assetBalance } from "./balances";
+import { reportBroadcasts } from "./chains/aleo";
 import { assertMaySpend } from "./spending";
 import { unshield } from "./ui/unshield";
 import type { Widget } from "./ui/widget";
@@ -14,20 +13,14 @@ import type { Widget } from "./ui/widget";
 const SELL_AVAX = process.env.E2E_SELL_AVAX ?? "0.3";
 const SESSION_KEYS = /^(swapkit-transaction-history$|sk-aleo-)/;
 
-const nativeBalance = async (chain: string) => evmProvider(chain).getBalance(await evmAddressFromSeed());
-
-// Read from the network. The widget can buy the assets with a `buyOn` chain with AVAX; the rest must already be there
+// The widget can buy the assets with a `buyOn` chain with AVAX; the rest must already be there
 export const ASSETS = {
-  "ALEO.ALEO": { balance: async () => publicBalance(await aleoAddressFromSeed()), buyOn: "Aleo", decimals: 6 },
-  "ALEO.USDCX-usdcx_stablecoin.aleo": {
-    balance: async () => usdcxBalance(await aleoAddressFromSeed()),
-    buyOn: "Aleo",
-    decimals: 6,
-  },
-  "AVAX.AVAX": { balance: () => nativeBalance("AVAX"), buyOn: "", decimals: 18 },
-  "DOGE.DOGE": { balance: async () => dogeBalance(await dogeAddressFromSeed()), buyOn: "", decimals: 8 },
-  "ETH.ETH": { balance: () => nativeBalance("ETH"), buyOn: "", decimals: 18 },
-  "NEAR.NEAR": { balance: async () => nearBalance(await nearAddressFromSeed()), buyOn: "NEAR", decimals: 24 },
+  "ALEO.ALEO": { buyOn: "Aleo", decimals: 6 },
+  "ALEO.USDCX-usdcx_stablecoin.aleo": { buyOn: "Aleo", decimals: 6 },
+  "AVAX.AVAX": { buyOn: "", decimals: 18 },
+  "DOGE.DOGE": { buyOn: "", decimals: 8 },
+  "ETH.ETH": { buyOn: "", decimals: 18 },
+  "NEAR.NEAR": { buyOn: "NEAR", decimals: 24 },
 };
 
 export type Asset = keyof typeof ASSETS;
@@ -69,7 +62,9 @@ export async function ensureFunds(
   withWidget: (buy: (widget: Widget) => Promise<void>) => Promise<void>,
 ) {
   assertMaySpend();
-  const { balance, buyOn, decimals } = ASSETS[asset];
+  await requireApi();
+  const { buyOn, decimals } = ASSETS[asset];
+  const balance = () => assetBalance(asset);
   const needed = parseUnits(amount, decimals);
   const held = await balance();
   if (held >= needed) return;
@@ -77,7 +72,7 @@ export async function ensureFunds(
   test
     .info()
     .skip(!buyOn, `The test wallet holds ${formatUnits(held, decimals)} ${asset} and this test needs ${amount}`);
-  const avax = await nativeBalance("AVAX");
+  const avax = await assetBalance("AVAX.AVAX");
   // Leaves some for gas
   test
     .info()

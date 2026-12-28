@@ -1,33 +1,11 @@
 import { getAleoToolbox, waitForAleoTransaction } from "@swapkit/toolboxes/aleo";
+import { formatUnits } from "ethers";
 import { reportTransaction } from "../links";
 import { loadSeedPhrase } from "../seed";
 import { assertMaySpend } from "../spending";
 import type { Widget } from "../ui/widget";
 
-const ALEO_RPC = process.env.E2E_ALEO_RPC ?? "https://api.explorer.provable.com/v1";
-
-export async function aleoAddressFromSeed() {
-  return getAleoToolbox({ phrase: await loadSeedPhrase() }).getAddress();
-}
-
-// Read from the network, because the widget shows 0 both for an empty wallet and for a failed balance request
-async function mappingBalance(program: string, mapping: string, address: string) {
-  const response = await fetch(`${ALEO_RPC}/mainnet/program/${program}/mapping/${mapping}/${address}`);
-  if (!response.ok) throw new Error(`Aleo RPC answered ${response.status} for the balance`);
-  const value: string | null = await response.json();
-  if (value === null) return 0n;
-  const [, amount] = /^(\d+)u(?:64|128)$/.exec(value) ?? [];
-  if (!amount) throw new Error(`Unexpected Aleo balance: ${value}`);
-  return BigInt(amount);
-}
-
-export const publicBalance = (address: string) => mappingBalance("credits.aleo", "account", address);
-export const usdcxBalance = (address: string) => mappingBalance("usdcx_stablecoin.aleo", "balances", address);
-
-export function formatAleo(microcredits: bigint) {
-  const digits = microcredits.toString().padStart(7, "0");
-  return `${digits.slice(0, -6)}.${digits.slice(-6)}`.replace(/\.?0+$/, "");
-}
+export const formatAleo = (microcredits: bigint) => formatUnits(microcredits, 6).replace(/\.0$/, "");
 
 // Every transaction the widget broadcasts, as the node answers with its id
 export function reportBroadcasts({ page }: Widget) {

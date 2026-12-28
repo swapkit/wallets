@@ -1,4 +1,7 @@
-import { aleoAddressFromSeed, formatAleo, publicBalance, reportBroadcasts, shield } from "../../src/chains/aleo";
+import { Chain } from "@swapkit/helpers";
+import { assetBalance } from "../../src/balances";
+import { testWalletAddress } from "../../src/chains/addresses";
+import { formatAleo, reportBroadcasts, shield } from "../../src/chains/aleo";
 import { expect, test } from "../../src/fixtures";
 import { TEST_FUNDS } from "../../src/needed-funds";
 import { unshield } from "../../src/ui/unshield";
@@ -12,11 +15,11 @@ test.use({ funds: TEST_FUNDS["unshield/aleo"] });
 test("unshields 0.5 ALEO for a cost of 0.02", { tag: "@funds" }, async ({ widget }) => {
   // Two proofs in the browser, about 17 minutes on 4 cores
   test.setTimeout(60 * 60_000);
-  const address = await aleoAddressFromSeed();
+  const address = await testWalletAddress(Chain.Aleo);
   // A failed run leaves its 0.5 ALEO shielded; passing that transaction id uses it instead of shielding more
   const delivery =
     process.env.E2E_ALEO_DELIVERY ?? (await test.step("receive 0.5 ALEO as a private record", () => shield(SHIELDED)));
-  const before = await publicBalance(address);
+  const before = await assetBalance("ALEO.ALEO");
 
   // What the swap tracker stores when a delivery arrives shielded
   await widget.page.addInitScript(
@@ -31,5 +34,5 @@ test("unshields 0.5 ALEO for a cost of 0.02", { tag: "@funds" }, async ({ widget
   const promised = await test.step("split, prove and broadcast", () => unshield(widget));
   expect(promised).toBe(`Unshield ${formatAleo(SHIELDED - COST)} ALEO`);
 
-  await expect.poll(() => publicBalance(address), { timeout: 120_000 }).toBe(before + SHIELDED - COST);
+  await expect.poll(() => assetBalance("ALEO.ALEO"), { timeout: 120_000 }).toBe(before + SHIELDED - COST);
 });

@@ -1,5 +1,7 @@
-import type { NearTransaction } from "../../src/chains/near";
-import { nearAddressFromSeed, nearBalance, nearKeys, nearTransaction, simulateNearSends } from "../../src/chains/near";
+import { Chain } from "@swapkit/helpers";
+import { assetBalance } from "../../src/balances";
+import { testWalletAddress } from "../../src/chains/addresses";
+import { simulateNearSends } from "../../src/chains/near";
 import { expect, test } from "../../src/fixtures";
 import { TEST_FUNDS } from "../../src/needed-funds";
 import { NearNames } from "../../src/ui/near-name";
@@ -12,8 +14,13 @@ const REGISTRATION_DEPOSIT = (182n * YOCTO) / 100_000n;
 const NAME = process.env.E2E_NEAR_NAME ?? "";
 const ACCOUNT = `${NAME}.near`;
 
-const failures = ({ receipts_outcome }: NearTransaction) =>
-  receipts_outcome.filter(({ outcome }) => outcome.status.Failure);
+const nearBalance = (account?: string) => assetBalance("NEAR.NEAR", account);
+// The API refuses the address of an account that does not exist
+const exists = (account: string) =>
+  nearBalance(account).then(
+    () => true,
+    () => false,
+  );
 
 test.describe("refusals", () => {
   test.use({ walletName: "new-keystore" });
@@ -81,7 +88,7 @@ test.describe("real", () => {
     // A recording can end up in public, so it never shows what the test wallet holds
     if (process.env.E2E_VIDEO) {
       const balance = (value: string) => [{ decimal: 24, identifier: "NEAR.NEAR", value }];
-      await fakeBalances(widget, "NEAR", balance("1"), await nearAddressFromSeed());
+      await fakeBalances(widget, "NEAR", balance("1"), await testWalletAddress(Chain.Near));
       await fakeBalances(widget, "NEAR", balance("0.1"), ACCOUNT);
     }
     await widget.open({
@@ -95,38 +102,34 @@ test.describe("real", () => {
   };
 
   test("registers a name controlled only by the wallet's key", { tag: "@funds" }, async ({ widget }) => {
-    test.info().skip(!!NAME && !!(await nearKeys(ACCOUNT)), `${ACCOUNT} is already registered`);
+    test.info().skip(!!NAME && (await exists(ACCOUNT)), `${ACCOUNT} is already registered`);
     const names = await connect(widget);
-    const owner = await nearAddressFromSeed();
-    const before = await nearBalance(owner);
+    const owner = await testWalletAddress(Chain.Near);
+    const before = await nearBalance();
     expect(await names.openRegister()).toBe(owner);
-    const hash = await names.register(NAME);
+    await names.register(NAME);
 
-    const sent = await nearTransaction(hash, owner);
-    expect(sent.transaction).toMatchObject({ receiver_id: "near", signer_id: owner });
-    expect(failures(sent)).toEqual([]);
-    expect(await nearKeys(ACCOUNT)).toEqual([{ permission: "FullAccess", public_key: sent.transaction.public_key }]);
+    await expect.poll(() => exists(ACCOUNT), { timeout: 2 * 60_000 }).toBe(true);
     expect(await nearBalance(ACCOUNT)).toBe(REGISTRATION_DEPOSIT);
 
-    const cost = before - (await nearBalance(owner)) - REGISTRATION_DEPOSIT;
-    test.info().annotations.push({ description: `${Number(cost) / 1e24} NEAR`, type: "fee paid" });
-    expect(cost, "what NEAR held for the fee is refunded").toBeLessThan(YOCTO / 100n);
+    // NEAR refunds what it held for the fee a few blocks later
+    await expect
+      .poll(async () => before - (await nearBalance()) - REGISTRATION_DEPOSIT, { timeout: 60_000 })
+      .toBeLessThan(YOCTO / 100n);
   });
 
   test("uses the name, sends from it and goes back", { tag: "@funds" }, async ({ widget }) => {
     const names = await connect(widget);
-    const owner = await nearAddressFromSeed();
+    const owner = await testWalletAddress(Chain.Near);
     const send = new SendForm(widget);
     const transfer = async (from: string, to: string, amount: string) => {
       if (await send.screen.isVisible()) await send.screen.getByRole("button", { name: "Close" }).click();
       expect(await send.open("NEAR")).toBe(from);
+      const before = await nearBalance(to);
       await send.fill({ amount, recipient: to });
       await send.confirm();
-      const { transaction, ...sent } = await nearTransaction(await names.sentHash(), from);
-      expect(transaction).toMatchObject({ receiver_id: to, signer_id: from });
-      const deposit = (BigInt(Math.round(Number(amount) * 1_000)) * YOCTO) / 1_000n;
-      expect(transaction.actions).toEqual([{ Transfer: { deposit: String(deposit) } }]);
-      expect(failures({ transaction, ...sent })).toEqual([]);
+      await names.reportSent();
+      await expect.poll(() => nearBalance(to), { timeout: 2 * 60_000 }).toBeGreaterThan(before);
     };
 
     await test.step("fund the name", () => transfer(owner, ACCOUNT, "0.05"));

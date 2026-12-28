@@ -1,5 +1,7 @@
 import { writeFileSync } from "node:fs";
-import { evmAddressFromSeed, waitForSuccessfulTransaction } from "../../src/chains/evm";
+import { Chain } from "@swapkit/helpers";
+import { testWalletAddress } from "../../src/chains/addresses";
+import { waitForSuccessfulTransaction } from "../../src/chains/evm";
 import { expect, test } from "../../src/fixtures";
 import { TEST_FUNDS } from "../../src/needed-funds";
 import { findOutputWithEstimate, hasEstimate } from "../../src/quotes";
@@ -18,7 +20,7 @@ test("the time left of an own swap appears, goes down and disappears", { tag: "@
   const outputAsset = await findOutputWithEstimate("AVAX.AVAX", AMOUNT, Object.keys(CHAIN_NAMES));
   info.skip(!outputAsset, "No route from Avalanche gives a time estimate right now");
   if (!outputAsset) return;
-  const owner = await evmAddressFromSeed();
+  const owner = await testWalletAddress(Chain.Avalanche);
   const history = new History(widget);
   const timeline: Entry[] = [];
   let built: Promise<{ destinationAddress: string; providers: string[] }> | undefined;
@@ -68,7 +70,7 @@ test("the time left of an own swap appears, goes down and disappears", { tag: "@
   }
   await expect(row).not.toContainText(/Time left|Checking for updates/);
 
-  const receipt = await waitForSuccessfulTransaction("AVAX", hash);
+  const receipt = await waitForSuccessfulTransaction(Chain.Avalanche, hash);
   expect(receipt.status).toBe(1);
   expect(receipt.from).toBe(owner);
 

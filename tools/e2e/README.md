@@ -30,7 +30,6 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 | `E2E_VIDEO=1` | Keeps the video of the tests that pass too, slowing each step down and holding each signing result for two seconds. The keystore gets a throwaway password, and `near-name` a made-up balance |
 | `E2E_WIDGET_URL` | Test an already running widget instead of starting the playground |
 | `E2E_EXTENSIONS_DIR` | Folder with the extension packages, `~/.swapkit-e2e/extensions` by default |
-| `E2E_ETH_RPC`, `E2E_AVAX_RPC`, `E2E_ALEO_RPC`, `E2E_DOGE_API`, `E2E_NEAR_RPC` | Nodes used to check balances and transactions |
 
 ## How it is organised
 
@@ -40,7 +39,8 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo
 | `src/fixtures.ts` | Prepares each test: its funds, its wallet and the widget |
 | `src/ui/` | Drives the widget |
 | `src/wallets/` | Launches and drives each wallet |
-| `src/chains/` | Checks balances and transactions outside the widget |
+| `src/chains/` | What each chain needs apart: addresses, simulated answers and links |
+| `src/balances.ts` | Reads the balances from the SwapKit API, like the SDK |
 | `src/needed-funds.ts` | What each test needs in the test wallet, also read by `funds:check` |
 | `src/funding.ts`, `src/spending.ts` | Gets missing funds, and limits what a run spends |
 
@@ -54,7 +54,7 @@ test("sells 70 ALEO for AVAX", { tag: "@funds" }, async ({ widget }) => { ... })
 
 - **`walletName`**: `keystore` (default), `new-keystore` (a wallet nobody has used), `bitget`, `keplr`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
 - **`newSeed`**: imports a wallet nobody has used into the extension, instead of the test wallet.
-- **`funds`**: declared in `src/needed-funds.ts` and read from the network before the test. If something is missing, the widget buys Aleo assets or NEAR with 0.3 AVAX (`E2E_SELL_AVAX`), and unshields the Aleo ones if they arrive shielded. An interrupted purchase is kept in `~/.swapkit-e2e` and continued by the next run. Other assets are not bought: the test is skipped.
+- **`funds`**: declared in `src/needed-funds.ts` and checked before the test. If something is missing, the widget buys Aleo assets or NEAR with 0.3 AVAX (`E2E_SELL_AVAX`), and unshields the Aleo ones if they arrive shielded. An interrupted purchase is kept in `~/.swapkit-e2e` and continued by the next run. Other assets are not bought: the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
 
 ## Results
@@ -108,7 +108,7 @@ They fail until this is released:
 - **`history/live-swap`** borrows somebody else's swap from Ethereum that THORChain is still streaming, so it needs no wallet or funds. It is skipped when there is none.
 - **`history/own-swap`** sells 0.3 AVAX through whichever route gives a time estimate right now, for ETH, LTC or DOGE, and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
 - **`sign/keystore`** creates a new wallet every time and talks to the real networks. That matters on TON and NEAR, where the chain only knows the key of a wallet once it has been used. Wallets already used there are not covered yet.
-- **`src/independent-signatures.ts`** checks Zcash, Sui, TON, Cardano and NEAR signatures from the specification of each network. It must not import the SDK, or it would repeat the mistakes it is there to catch.
+- **`sign`** signs in the widget and checks that its Verify screen accepts the signature, and refuses it for another message. That the format is right is tested in the SDK.
 - **`sign/trust`** should run on its own: with the machine overloaded, Trust now and then approves the connection and never answers the site.
 - **`send/aleo-fees`** serves fixed balances instead of the API, so it can check a wallet with less than 1 ALEO. It uses a new wallet and needs no credentials.
 - **`near-name`** spends about 0.01 NEAR per run and leaves another 0.01 in the name, which stays usable. The test wallet already owns `wallet-e2e-2026`. Registering is also tested with simulated answers, which creates nothing.
@@ -126,8 +126,9 @@ To review updates, for example once a week:
 
 ## Adding coverage
 
-- **A new flow**: a `*.e2e.ts` file in the folder of its feature. If it broadcasts, tag it `@funds` and check the result on chain.
+- **What not to test**: whether the SDK signs, verifies or reads balances right belongs in the SDK's own tests. Here, only that it works through the widget with a real wallet.
+- **A new flow**: a `*.e2e.ts` file in the folder of its feature. If it broadcasts, tag it `@funds` and check that the balance changed.
 - **A new wallet**: pin it in `src/extensions.ts`, write its driver in `src/wallets/` and add it to `src/wallets/launch.ts`. Enter the seed with `pasteSecret`, never `fill`: Playwright traces and reports keep every typed value.
-- **A new asset for `funds`**: add how to read its balance to `src/funding.ts`.
+- **A new asset for `funds`**: add it to `ASSETS` in `src/funding.ts`.
 
 Keep amounts small and send funds back to the same seed so the wallet does not drain.

@@ -2,9 +2,9 @@ import { Chain } from "@swapkit/helpers";
 import { formatUnits } from "ethers";
 import { CHAIN_CATALOG, getChainName } from "../../../packages/ui/src/react/lib/chain-catalog";
 import { canSendOnChain } from "../../../packages/ui/src/react/modes/wallet/lib/send-validation";
-import { WIDGET_ID, WIDGET_KEY, widgetAuthHeaders } from "./api";
+import { WIDGET_ID, WIDGET_KEY } from "./api";
+import { assetBalance, readBalances } from "./balances";
 import { addressesFromSeed } from "./chains/addresses";
-import { API_URL } from "./env";
 import { ASSETS, type Asset } from "./funding";
 import { neededToLend, SEND_AMOUNTS, type SendChain, TEST_FUNDS } from "./needed-funds";
 import { loadSeedPhrase } from "./seed";
@@ -13,6 +13,7 @@ type Need = { amount: number; test: string };
 
 if (!(WIDGET_ID && WIDGET_KEY)) throw new Error("Set SWAPKIT_WIDGET_ID and SWAPKIT_WIDGET_KEY to read the balances");
 
+const assetChain = (asset: Asset) => asset.split(".")[0] as Chain;
 const CHAINS = CHAIN_CATALOG.map(({ chain }) => chain);
 const addresses = addressesFromSeed(CHAINS, await loadSeedPhrase());
 
@@ -22,19 +23,12 @@ const addressOn = (chain: Chain) =>
   "";
 
 async function gasBalance(chain: Chain) {
-  const response = await fetch(`${API_URL}/balance?${new URLSearchParams({ address: addressOn(chain), chain })}`, {
-    headers: await widgetAuthHeaders(),
-    signal: AbortSignal.timeout(30_000),
-  });
-  if (!response.ok) throw new Error(`the API answered ${response.status}`);
-  const [gas] = (await response.json()) as { value: string }[];
+  const [gas] = await readBalances(chain, addressOn(chain));
   return Number(gas?.value ?? 0);
 }
 
-async function assetBalance(asset: Asset) {
-  const { balance, decimals } = ASSETS[asset];
-  return Number(formatUnits(await balance(), decimals));
-}
+const heldAsset = async (asset: Asset) =>
+  Number(formatUnits(await assetBalance(asset, addressOn(assetChain(asset))), ASSETS[asset].decimals));
 
 const testNeeds = (asset: Asset): Need[] =>
   Object.entries(TEST_FUNDS).flatMap(([test, funds]) => {
@@ -62,7 +56,6 @@ async function describe(name: string, chain: Chain, needs: Need[], read: () => P
 }
 
 const assets = Object.keys(ASSETS) as Asset[];
-const assetChain = (asset: Asset) => asset.split(".")[0] as Chain;
 const isGas = (asset: Asset) => !asset.includes("-");
 const covered = new Set(assets.filter(isGas).map(assetChain));
 
@@ -70,7 +63,7 @@ const needed = await Promise.all([
   ...assets.map((asset) => {
     const chain = assetChain(asset);
     const needs = [...testNeeds(asset), ...(isGas(asset) ? sendNeeds(chain) : [])];
-    return describe(asset.split("-")[0] ?? asset, chain, needs, () => assetBalance(asset), !!ASSETS[asset].buyOn);
+    return describe(asset.split("-")[0] ?? asset, chain, needs, () => heldAsset(asset), !!ASSETS[asset].buyOn);
   }),
   ...CHAINS.filter((chain) => chain in SEND_AMOUNTS && !covered.has(chain)).map((chain) =>
     describe(getChainName(chain), chain, sendNeeds(chain), () => gasBalance(chain), false),

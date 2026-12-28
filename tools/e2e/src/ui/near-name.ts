@@ -25,13 +25,11 @@ export class NearNames {
     await this.screen.getByRole("button", { name: `Register ${name}.near` }).click();
     await expect(this.screen.getByRole("heading", { name: "Name registered" })).toBeVisible({ timeout: 2 * 60_000 });
     await this.widget.holdForVideo();
-    return simulated ? "" : this.sentHash();
+    if (!simulated) await this.reportSent();
   }
 
-  async sentHash() {
-    const href = (await this.screen.getByRole("link").getAttribute("href")) ?? "";
-    reportTransaction(href);
-    return href.split("/").pop() ?? "";
+  async reportSent() {
+    reportTransaction((await this.screen.getByRole("link").getAttribute("href")) ?? "");
   }
 
   async switchTo(name: string, outcome: string, password?: string) {

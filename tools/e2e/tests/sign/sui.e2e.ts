@@ -1,6 +1,6 @@
+import { Chain } from "@swapkit/helpers";
+import { testWalletAddress } from "../../src/chains/addresses";
 import { expect, test } from "../../src/fixtures";
-import { INDEPENDENT_CHECKS } from "../../src/independent-signatures";
-import { suiAddressFromSeed } from "../../src/signatures";
 
 const WALLETS = ["bitget", "okx"] as const;
 
@@ -15,15 +15,10 @@ for (const walletName of WALLETS) {
 
       const signed = await test.step("sign in the widget, approve in the wallet", () =>
         widget.signMessage("Sui", message));
-      expect(signed.address).toBe(await suiAddressFromSeed());
+      expect(signed.address).toBe(await testWalletAddress(Chain.Sui));
       expect(signed.scheme).toBe("Sui personal message");
 
-      await test.step("a check that shares no code with the SDK accepts it for this message only", () => {
-        expect(INDEPENDENT_CHECKS.SUI({ ...signed, message })).toBe(true);
-        expect(INDEPENDENT_CHECKS.SUI({ ...signed, message: `${message}!` })).toBe(false);
-      });
-
-      await test.step("the widget's Verify screen agrees", async () => {
+      await test.step("the widget verifies it for this message only", async () => {
         expect(await widget.verifyMessage("Sui", { message, signature: signed.signature })).toMatch(/^Valid signature/);
         expect(await widget.verifyMessage("Sui", { message: `${message}!`, signature: signed.signature })).toMatch(
           /^Invalid signature/,

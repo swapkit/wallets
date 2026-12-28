@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import type { Chain } from "@swapkit/helpers";
+import { loadSeedPhrase } from "../seed";
 
 const SCRIPT = resolve(import.meta.dirname, "derive-addresses.ts");
 
@@ -13,6 +14,16 @@ function derive(args: string[], phrase: string) {
 // Every first-account address the seed has on each chain. Some SDK dependencies only load in Bun, and Playwright runs in Node
 export function addressesFromSeed(chains: Chain[], phrase: string) {
   return derive(chains, phrase);
+}
+
+const testWallet = new Map<Chain, string>();
+
+// The first address of the test wallet on a chain
+export async function testWalletAddress(chain: Chain) {
+  const known = testWallet.get(chain) ?? derive([chain], await loadSeedPhrase())[chain]?.[0];
+  if (!known) throw new Error(`The test wallet has no address on ${chain}`);
+  testWallet.set(chain, known);
+  return known;
 }
 
 // The address at one derivation path, e.g. "m/44'/60'/0'/0/1"

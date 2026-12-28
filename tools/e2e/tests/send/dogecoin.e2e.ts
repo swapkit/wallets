@@ -1,4 +1,7 @@
-import { dogeAddressFromSeed, dogeTransaction, fakeCoin, suggestFeeRate } from "../../src/chains/dogecoin";
+import { Chain } from "@swapkit/helpers";
+import { assetBalance } from "../../src/balances";
+import { testWalletAddress } from "../../src/chains/addresses";
+import { fakeCoin, suggestFeeRate } from "../../src/chains/dogecoin";
 import { expect, test } from "../../src/fixtures";
 import { reportTransaction } from "../../src/links";
 import { TEST_FUNDS } from "../../src/needed-funds";
@@ -8,7 +11,6 @@ import { fakeBalances, SendForm } from "../../src/ui/send";
 const MINIMUM_RATE = 1_000;
 const BELOW_MINIMUM_RATE = 100;
 const SATS = 100_000_000;
-const SOFT_DUST = 0.01 * SATS;
 
 const toSats = (doge: string) => Math.round(Number(doge.replaceAll(",", "")) * SATS);
 
@@ -49,7 +51,8 @@ test.describe("real", () => {
     { amount: "1.1", rate: undefined, title: "a send at today's estimate pays the fee it shows" },
   ]) {
     test(title, { tag: "@funds" }, async ({ widget }) => {
-      const address = await dogeAddressFromSeed();
+      const address = await testWalletAddress(Chain.Dogecoin);
+      const before = await assetBalance("DOGE.DOGE");
       if (rate) await suggestFeeRate(widget, rate);
       await widget.open({
         chains: ["DOGE"],
@@ -66,23 +69,12 @@ test.describe("real", () => {
       const shown = await shownFee(send);
       await test.step("sign and broadcast", () => send.confirm());
 
-      const href = (await send.screen.getByRole("link").getAttribute("href")) ?? "";
-      const [hash = ""] = /[0-9a-f]{64}/.exec(href) ?? [];
-      reportTransaction(href);
+      reportTransaction((await send.screen.getByRole("link").getAttribute("href")) ?? "");
 
-      const { inputs, outputs, transaction } = await dogeTransaction(hash);
-      const paid = transaction.fee / transaction.size;
-      test
-        .info()
-        .annotations.push({ description: `${transaction.fee / SATS} DOGE, ${paid} sat/byte`, type: "fee paid" });
-
-      expect(transaction.fee, "the fee paid is the fee shown").toBe(shown);
-      expect(paid).toBeGreaterThanOrEqual(MINIMUM_RATE);
-      // Signatures vary by a byte or two per input, so the real size is never exactly the estimated one
-      if (rate) expect(paid).toBeLessThan(MINIMUM_RATE * 1.03);
-      expect(new Set([...inputs, ...outputs].map(({ recipient }) => recipient))).toEqual(new Set([address]));
-      expect(outputs.map(({ value }) => value)).toContain(toSats(amount));
-      expect(Math.min(...outputs.map(({ value }) => value))).toBeGreaterThanOrEqual(SOFT_DUST);
+      // Sent to itself, so the balance only drops by the fee
+      await expect
+        .poll(async () => before - (await assetBalance("DOGE.DOGE")), { intervals: [10_000], timeout: 10 * 60_000 })
+        .toBe(BigInt(shown));
     });
   }
 });

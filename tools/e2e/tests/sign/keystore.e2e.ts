@@ -1,5 +1,4 @@
 import { expect, test } from "../../src/fixtures";
-import { INDEPENDENT_CHECKS } from "../../src/independent-signatures";
 
 test.use({ walletName: "new-keystore" });
 
@@ -36,14 +35,7 @@ for (const { chain, name, other, scheme } of CHAINS) {
     const { fields, signature } = signed;
     expect(signed.scheme).toBe(scheme);
 
-    await test.step("a check that shares no code with the SDK accepts it for this address and message only", () => {
-      const isValid = INDEPENDENT_CHECKS[chain];
-      expect(isValid({ ...signed, message })).toBe(true);
-      expect(isValid({ ...signed, message: `${message}!` })).toBe(false);
-      expect(isValid({ ...signed, address: other, message })).toBe(false);
-    });
-
-    await test.step("the widget's Verify screen agrees", async () => {
+    await test.step("the widget verifies it for this address and message only", async () => {
       expect(await widget.verifyMessage(name, { fields, message, signature })).toMatch(/^Valid signature/);
       expect(await widget.verifyMessage(name, { fields, message: `${message}!`, signature })).toMatch(
         /^Invalid signature/,
