@@ -9,6 +9,12 @@ export type WalletDriver = {
   walletOption: string;
   // Types the password of the connected wallet, where the widget itself asks for it
   enterPassword?(input: Locator): Promise<void>;
+  // How the connected wallet is named in the widget, when it is not its WalletOption
+  walletButtonLabel?: string;
+  // Runs in a visible browser: some wallets do not work in a headless one
+  needsWindow?: boolean;
+  // The extension reloads itself the first time, which leaves it blocked until the browser restarts
+  reloadsOnFirstStart?: boolean;
   importSeed(context: BrowserContext, extensionId: string, seed: string): Promise<void>;
   unlock(context: BrowserContext, extensionId: string): Promise<void>;
   // The window that asks to connect; built-in wallets have none

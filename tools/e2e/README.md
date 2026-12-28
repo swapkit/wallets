@@ -54,7 +54,7 @@ test.use({ funds: TEST_FUNDS["swap/aleo"], walletName: "keystore" });
 test("sells 70 ALEO for AVAX", { tag: "@funds" }, async ({ widget }) => { ... });
 ```
 
-- **`walletName`**: `keystore` (default), `new-keystore` (a wallet nobody has used), `bitget`, `keplr`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
+- **`walletName`**: `keystore` (default), `new-keystore` (a wallet nobody has used), `bitget`, `eternl`, `keplr`, `lace`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
 - **`newSeed`**: imports a wallet nobody has used into the extension, instead of the test wallet.
 - **`funds`**: declared in `src/needed-funds.ts` and checked before the test. If something is missing, the widget buys Aleo assets or NEAR with 0.3 AVAX (`E2E_SELL_AVAX`), and unshields the Aleo ones if they arrive shielded. An interrupted purchase is kept in `~/.swapkit-e2e` and continued by the next run. Other assets are not bought: the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
@@ -99,6 +99,7 @@ When one of them starts to work the run fails until its mark is removed.
 
 - **`history/live-swap`** borrows somebody else's swap from Ethereum that THORChain is still streaming, so it needs no wallet or funds. It is skipped when there is none.
 - **`history/own-swap`** sells 0.3 AVAX through whichever route gives a time estimate right now, for ETH, LTC or DOGE, and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
+- **`sign/cardano` with Lace** needs a display, for example `xvfb-run -a bun run test sign/cardano`: its server sends no settings to a headless browser, and without them Lace refuses every site.
 - **`sign/keystore`** creates a new wallet every time and talks to the real networks. That matters on TON and NEAR, where the chain only knows the key of a wallet once it has been used. Wallets already used there are not covered yet.
 - **`sign`** signs in the widget and checks that its Verify screen accepts the signature, and refuses it for another message. That the format is right is tested in the SDK.
 - **`sign/trust`** should run on its own: with the machine overloaded, Trust now and then approves the connection and never answers the site.

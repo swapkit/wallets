@@ -129,7 +129,9 @@ export class Widget {
   }
 
   get walletButton() {
-    return this.panel.getByRole("button", { name: new RegExp(`^${this.wallet.driver.walletOption}\\b`) });
+    return this.panel.getByRole("button", {
+      name: new RegExp(`^${this.wallet.driver.walletButtonLabel ?? this.wallet.driver.walletOption}\\b`),
+    });
   }
 
   private async openChainMenu(chainName: string) {
