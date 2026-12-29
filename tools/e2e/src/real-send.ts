@@ -17,10 +17,13 @@ export type RealSend = { asset?: string; chain: SendChain; maxFeeUsd?: number; n
 
 // What the first deposit of an account leaves out of the balance the API gives, in the network's coin
 const RESERVED: Partial<Record<Chain, string>> = { [Chain.Quantus]: "0.001", [Chain.Stellar]: "1" };
+// On TON the recipient pays a small fee to receive
+const MAX_RECEIVING_FEE: Partial<Record<Chain, string>> = { [Chain.Ton]: "0.0005" };
 // A Bitcoin block can take over half an hour
 const SETTLED = { intervals: [10_000, 20_000, 30_000, 60_000], timeout: 45 * 60_000 };
 // Scammers send dust from lookalike addresses seconds after a real send
-const isExactButForDust = (moved: bigint, units: bigint) => moved >= units && moved - units <= units / 1000n;
+const isExactButForDust = (moved: bigint, units: bigint, receivingFee: bigint) =>
+  moved >= units - receivingFee && moved - units <= units / 1000n;
 
 const gasAsset = (chain: Chain) => `${chain}.${getChainConfig(chain).nativeCurrency}`;
 
@@ -66,7 +69,9 @@ export async function sendAndCheck(
   const { fee, windows } = done;
   if (walletName !== "keystore")
     await matrix.check(row, "wallet shows it", () => {
-      const missing = missingInWindow(windows, { amount: sent, recipient });
+      // OKX shows a TON payment as one number, with the fee added
+      const addedFee = chain === Chain.Ton ? (fee ?? 0) : 0;
+      const missing = missingInWindow(windows, { addedFee, amount: sent, recipient });
       expect(missing, "not in the wallet's window").not.toContain("amount");
       return Promise.resolve(missing.includes("recipient") ? "The wallet shows no recipient" : "");
     });
@@ -80,15 +85,18 @@ export async function sendAndCheck(
     else
       await matrix.check(row, "arrives", async () => {
         const reserved = received.base === 0n && !asset ? parseUnits(RESERVED[chain] ?? "0", held.decimal) : 0n;
+        const receivingFee = asset ? 0n : parseUnits(MAX_RECEIVING_FEE[chain] ?? "0", held.decimal);
         const expected = units - reserved;
         let arrived = 0n;
         await expect
           .poll(async () => {
             arrived = (await readHolding(identifier, recipient)).base - received.base;
-            return arrived >= expected;
+            return arrived >= expected - receivingFee;
           }, SETTLED)
           .toBe(true);
-        expect(isExactButForDust(arrived, expected), `expected ${expected}, arrived ${arrived}`).toBe(true);
+        expect(isExactButForDust(arrived, expected, receivingFee), `expected ${expected}, arrived ${arrived}`).toBe(
+          true,
+        );
       });
     if (asset)
       await matrix.check(row, "only the amount leaves", () =>
@@ -186,12 +194,16 @@ async function approveEveryWindow({ widget: { page, wallet } }: WalletMode, wind
 }
 
 // Wallets shorten addresses, so its first and last four characters are enough
-export function missingInWindow(windows: string[], { amount, recipient }: { amount: string; recipient: string }) {
+export function missingInWindow(
+  windows: string[],
+  { addedFee, amount, recipient }: { addedFee: number; amount: string; recipient: string },
+) {
   const text = windows.join("\n").toLowerCase();
   const address = recipient.toLowerCase();
   const amounts = text.match(/\d[\d,]*(\.\d+)?/g) ?? [];
   const missing: string[] = [];
-  if (!amounts.some((candidate) => Number(candidate.replaceAll(",", "")) === Number(amount))) missing.push("amount");
+  const isAmount = (shown: number) => shown >= Number(amount) && shown <= Number(amount) + addedFee;
+  if (!amounts.some((candidate) => isAmount(Number(candidate.replaceAll(",", ""))))) missing.push("amount");
   if (!(text.includes(address.slice(0, 4)) && text.includes(address.slice(-4)))) missing.push("recipient");
   return missing;
 }
