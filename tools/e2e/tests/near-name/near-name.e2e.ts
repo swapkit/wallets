@@ -9,6 +9,7 @@ import type { Widget } from "../../src/ui/widget";
 
 const YOCTO = 10n ** 24n;
 const NEEDED_TO_REGISTER = (7n * YOCTO) / 100n;
+const NEEDED_TO_SEND_BACK = (48n * YOCTO) / 1_000n;
 const REGISTRATION_DEPOSIT = (182n * YOCTO) / 100_000n;
 // Registered with the test wallet's key. A name lasts forever, so the suite never picks one by itself
 const NAME = process.env.E2E_NEAR_NAME ?? "";
@@ -67,6 +68,8 @@ test.describe("real", () => {
     const before = await nearBalance();
     expect(await names.openRegister()).toBe(owner);
     await names.register(NAME);
+    // The API can take a minute to show a new balance, so the recording ends before waiting for it
+    await widget.page.close();
 
     await expect.poll(() => exists(ACCOUNT), { timeout: 2 * 60_000 }).toBe(true);
     expect(await nearBalance(ACCOUNT)).toBe(REGISTRATION_DEPOSIT);
@@ -80,18 +83,19 @@ test.describe("real", () => {
   test("uses the name, sends from it and goes back", { tag: "@funds" }, async ({ widget }) => {
     const names = await connect(widget);
     const owner = await testWalletAddress(Chain.Near);
+    const before = await nearBalance();
     const send = new SendForm(widget);
     const transfer = async (from: string, to: string, amount: string) => {
       if (await send.screen.isVisible()) await send.screen.getByRole("button", { name: "Close" }).click();
       expect(await send.open("NEAR")).toBe(from);
-      const before = await nearBalance(to);
       await send.fill({ amount, recipient: to });
       await send.confirm();
       await names.reportSent();
-      await expect.poll(() => nearBalance(to), { timeout: 2 * 60_000 }).toBeGreaterThan(before);
     };
 
     await test.step("fund the name", () => transfer(owner, ACCOUNT, "0.05"));
+    // No wait unless the name was almost empty: the widget would still get the old balance and refuse to send
+    await expect.poll(() => nearBalance(ACCOUNT), { timeout: 2 * 60_000 }).toBeGreaterThan(NEEDED_TO_SEND_BACK);
     await test.step("switch to it", () => names.switchTo(NAME, `Now using ${ACCOUNT}`));
     // Sending to a hexadecimal address holds about 0.008 NEAR upfront, in case the network has to create it
     await test.step("send from it", () => transfer(ACCOUNT, owner, "0.04"));
@@ -99,5 +103,13 @@ test.describe("real", () => {
       await names.switchBack();
       expect(await widget.openChainAction("NEAR", "Use a .near name")).toBe(owner);
     });
+    await widget.page.close();
+
+    // 0.05 NEAR went out and 0.04 came back, so only 0.01 and the fees are missing
+    const onlyFeesMissing = async () => {
+      const missing = before - (await nearBalance());
+      return missing > YOCTO / 100n && missing < (11n * YOCTO) / 1_000n;
+    };
+    await expect.poll(onlyFeesMissing, { timeout: 2 * 60_000 }).toBe(true);
   });
 });
