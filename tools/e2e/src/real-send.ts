@@ -96,6 +96,7 @@ export async function sendAndCheck(
       );
     await checkFee({
       chain,
+      dust: asset || isOwn ? 0 : Number(sent) / 1000,
       matrix,
       paid: async () => (await dropOf(gas, gasHeld.base)) - (asset || isOwn ? 0n : units),
       row,
@@ -109,6 +110,7 @@ export async function sendAndCheck(
 
 type FeeCheck = {
   chain: Chain;
+  dust?: number;
   matrix: Matrix;
   paid: () => Promise<bigint>;
   row: string;
@@ -117,7 +119,7 @@ type FeeCheck = {
   walletName: WalletName;
 };
 
-export async function checkFee({ chain, matrix, paid, row, shown, unit, walletName }: FeeCheck) {
+export async function checkFee({ chain, dust = 0, matrix, paid, row, shown, unit, walletName }: FeeCheck) {
   const read = async () => Number(formatUnits(await paid(), unit));
   if (shown === null) return matrix.untested(row, "fee", `The widget shows no fee here. It paid ${await read()}`);
   // Trust pays the fee itself on BNB Chain
@@ -132,7 +134,7 @@ export async function checkFee({ chain, matrix, paid, row, shown, unit, walletNa
       .poll(
         async () => {
           last = await read();
-          return last >= 0 && last <= shown * 1.25;
+          return last >= -dust && last <= shown * 1.25;
         },
         { ...SETTLED, timeout },
       )
@@ -141,6 +143,7 @@ export async function checkFee({ chain, matrix, paid, row, shown, unit, walletNa
       .catch(() => false);
     const both = `shown ${shown}, paid ${last}`;
     expect(settled, both).toBe(true);
+    if (last < 0) return `${both}: dust from someone else hides it`;
     expect(last, both).toBeGreaterThanOrEqual(shown / 4);
     return both;
   });
