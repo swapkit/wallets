@@ -66,7 +66,7 @@ test("the time left of an own swap appears, goes down and disappears", { tag: "@
 ```
 
 - **`walletName`**: `keystore` (default), `keplr`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
-- **`funds`**: declared in `src/needed-funds.ts` and checked before the test. If something is missing, the widget buys ALEO with 0.3 AVAX (`E2E_SELL_AVAX`), and unshields it if it arrives shielded. An interrupted purchase is kept in `~/.swapkit-e2e` and continued by the next run. Other assets are not bought: the test is skipped.
+- **`funds`**: declared in `src/needed-funds.ts` and checked before the test. If something is missing, the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
 
 ## Results

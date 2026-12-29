@@ -1,37 +1,24 @@
 import { writeFileSync } from "node:fs";
 import { test as base, type Request, type TestInfo } from "@playwright/test";
-import { type Asset, ensureFunds } from "./funding";
+import { type Asset, requireFunds } from "./funding";
 import { hideNodeUrls } from "./rpc";
 import { hasTestWallet, NO_WALLET } from "./seed";
 import { Widget } from "./ui/widget";
 import { type ConnectedWallet, launchWallet, type WalletName } from "./wallets/launch";
 
 type Options = {
-  // What the test wallet must hold before the test starts, e.g. { "ALEO.ALEO": "2" }
+  // What the test wallet must hold before the test starts, e.g. { "AVAX.AVAX": "0.32" }
   funds: Partial<Record<Asset, string>>;
   walletName: WalletName;
 };
 type Fixtures = { funded: undefined; wallet: ConnectedWallet; widget: Widget };
 
 export const test = base.extend<Options & Fixtures>({
-  // Buying what is missing can take as long as a swap plus an unshield, so it has its own time limit
-  funded: [
-    async ({ funds }, use, testInfo) => {
-      testInfo.skip(Object.keys(funds).length > 0 && !hasTestWallet(), NO_WALLET);
-      for (const [asset, amount] of Object.entries(funds) as [Asset, string][]) {
-        await ensureFunds(asset, amount, async (buy) => {
-          const { close, wallet } = await launchWallet("keystore", { testInfo, video: !!process.env.E2E_VIDEO });
-          try {
-            await withWidget(wallet, testInfo, `funding-${asset.split("-")[0]}`, buy);
-          } finally {
-            await close();
-          }
-        });
-      }
-      await use(undefined);
-    },
-    { timeout: 60 * 60_000 },
-  ],
+  funded: async ({ funds }, use, testInfo) => {
+    testInfo.skip(Object.keys(funds).length > 0 && !hasTestWallet(), NO_WALLET);
+    for (const [asset, amount] of Object.entries(funds) as [Asset, string][]) await requireFunds(asset, amount);
+    await use(undefined);
+  },
   funds: [{}, { option: true }],
 
   wallet: async ({ funded: _, video, walletName }, use, testInfo) => {

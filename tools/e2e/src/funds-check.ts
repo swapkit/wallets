@@ -1,11 +1,9 @@
 import { Chain } from "@swapkit/helpers";
-import { formatUnits } from "ethers";
 import { CHAIN_CATALOG, getChainName } from "../../../packages/ui/src/react/lib/chain-catalog";
 import { canSendOnChain } from "../../../packages/ui/src/react/modes/wallet/lib/send-validation";
 import { WIDGET_ID, WIDGET_KEY } from "./api";
-import { assetBalance, readBalances } from "./balances";
+import { readBalances } from "./balances";
 import { addressesFromSeed } from "./chains/addresses";
-import { ASSETS, type Asset } from "./funding";
 import { SEND_AMOUNTS, type SendChain, TEST_FUNDS } from "./needed-funds";
 import { loadSeedPhrase } from "./seed";
 
@@ -13,7 +11,6 @@ type Need = { amount: number; test: string };
 
 if (!(WIDGET_ID && WIDGET_KEY)) throw new Error("Set SWAPKIT_WIDGET_ID and SWAPKIT_WIDGET_KEY to read the balances");
 
-const assetChain = (asset: Asset) => asset.split(".")[0] as Chain;
 const CHAINS = CHAIN_CATALOG.map(({ chain }) => chain);
 const addresses = addressesFromSeed(CHAINS, await loadSeedPhrase());
 
@@ -27,60 +24,43 @@ async function gasBalance(chain: Chain) {
   return Number(gas?.value ?? 0);
 }
 
-const heldAsset = async (asset: Asset) =>
-  Number(formatUnits(await assetBalance(asset, addressOn(assetChain(asset))), ASSETS[asset].decimals));
-
-const testNeeds = (asset: Asset): Need[] =>
-  Object.entries(TEST_FUNDS).flatMap(([test, funds]) => {
-    const amount = (funds as Partial<Record<Asset, string>>)[asset];
-    return amount ? [{ amount: Number(amount), test }] : [];
-  });
-
-const sendNeeds = (chain: Chain): Need[] =>
-  chain in SEND_AMOUNTS ? [{ amount: SEND_AMOUNTS[chain as SendChain].needed, test: "wallet-mode/send" }] : [];
+// Every asset the tests need is the gas asset of its chain
+const needsOn = (chain: Chain): Need[] => [
+  ...Object.entries(TEST_FUNDS).flatMap(([test, funds]) =>
+    Object.entries(funds)
+      .filter(([asset]) => asset.startsWith(`${chain}.`))
+      .map(([, amount]) => ({ amount: Number(amount), test })),
+  ),
+  ...(chain in SEND_AMOUNTS ? [{ amount: SEND_AMOUNTS[chain as SendChain].needed, test: "wallet-mode/send" }] : []),
+];
 
 // Tests run one by one, so the balance has to cover the most demanding one
-async function describe(name: string, chain: Chain, needs: Need[], read: () => Promise<number>, buyable: boolean) {
+async function describe(chain: Chain) {
+  const name = getChainName(chain);
+  const needs = needsOn(chain);
   const needed = Math.max(...needs.map(({ amount }) => amount));
   const tests = needs.map(({ test }) => test).join(", ");
   try {
-    const held = await read();
+    const held = await gasBalance(chain);
     const enough = held >= needed;
-    const topUp = enough
-      ? ""
-      : `\n   ${buyable ? "The tests buy it with AVAX, or send it" : "Send it"} to ${addressOn(chain)}`;
-    return { enough, line: `${enough ? "✅" : "➖"} ${name}: holds ${held}, needs ${needed} for ${tests}${topUp}` };
+    const topUp = enough ? "" : `\n   Send it to ${addressOn(chain)}`;
+    return `${enough ? "✅" : "➖"} ${name}: holds ${held}, needs ${needed} for ${tests}${topUp}`;
   } catch (error) {
-    return { enough: false, line: `❔ ${name}: could not be read, ${(error as Error).message}` };
+    return `❔ ${name}: could not be read, ${(error as Error).message}`;
   }
 }
 
-const assets = Object.keys(ASSETS) as Asset[];
-const isGas = (asset: Asset) => !asset.includes("-");
-const covered = new Set(assets.filter(isGas).map(assetChain));
-
-const needed = await Promise.all([
-  ...assets.map((asset) => {
-    const chain = assetChain(asset);
-    const needs = [...testNeeds(asset), ...(isGas(asset) ? sendNeeds(chain) : [])];
-    return describe(asset.split("-")[0] ?? asset, chain, needs, () => heldAsset(asset), !!ASSETS[asset].buyOn);
-  }),
-  ...CHAINS.filter((chain) => chain in SEND_AMOUNTS && !covered.has(chain)).map((chain) =>
-    describe(getChainName(chain), chain, sendNeeds(chain), () => gasBalance(chain), false),
-  ),
-]);
+const needed = await Promise.all(CHAINS.filter((chain) => needsOn(chain).length > 0).map(describe));
 
 const others = await Promise.all(
-  CHAINS.filter((chain) => canSendOnChain(chain) && !covered.has(chain) && !(chain in SEND_AMOUNTS)).map(
-    async (chain) => {
-      const held = addressOn(chain) ? await gasBalance(chain).catch((error: Error) => error.message) : "no address";
-      if (typeof held === "string") return `❔ ${getChainName(chain)}: could not be read, ${held}`;
-      return held > 0 ? "" : `➖ ${getChainName(chain)}: ${addressOn(chain)}`;
-    },
-  ),
+  CHAINS.filter((chain) => canSendOnChain(chain) && needsOn(chain).length === 0).map(async (chain) => {
+    const held = addressOn(chain) ? await gasBalance(chain).catch((error: Error) => error.message) : "no address";
+    if (typeof held === "string") return `❔ ${getChainName(chain)}: could not be read, ${held}`;
+    return held > 0 ? "" : `➖ ${getChainName(chain)}: ${addressOn(chain)}`;
+  }),
 );
 
-console.info(`Needed by the tests that spend:\n\n${needed.map(({ line }) => line).join("\n")}`);
+console.info(`Needed by the tests that spend:\n\n${needed.join("\n")}`);
 console.info("\nEmpty, so `wallet-mode/chains` cannot prepare a send there. Any amount is enough:\n");
 console.info(others.filter(Boolean).join("\n") || "None");
 process.exit(0);

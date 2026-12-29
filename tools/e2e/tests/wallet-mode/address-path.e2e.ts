@@ -35,10 +35,9 @@ test("keystore switches to the next account of each chain family", async ({ widg
 
   for (const chain of CHAINS) {
     const name = getChainName(chain);
-    await mode.openChain(name);
-    const before = await mode.shownAddress();
-
     await matrix.check(name, "next account", async () => {
+      await mode.openChain(name);
+      const before = await mode.shownAddress();
       const { address, path } = await mode.switchToNextAccount();
       expect(address).not.toBe(before);
       expect(address).toBe(addressAtPath(chain, path, widget.wallet.seedPhrase()));
