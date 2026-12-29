@@ -7,12 +7,21 @@ export class SenderChangedError extends Error {
   }
 }
 
-// Wallets sign with their current account, so an account switch that ends while a send or swap is open would go unnoticed.
-export function assertSenderUnchanged(
-  swapKit: { getAddress: (chain: Chain) => string },
-  chain: Chain,
-  reviewedSender: string,
-) {
+type Client = { getAddress: (chain: Chain) => string };
+
+// While a send or swap is open, its account can be switched, or its client replaced by one with other wallets.
+export function assertSenderUnchanged({
+  activeClient,
+  chain,
+  reviewedSender,
+  swapKit,
+}: {
+  activeClient: Client | null;
+  chain: Chain;
+  reviewedSender: string;
+  swapKit: Client;
+}) {
+  if (swapKit !== activeClient) throw new SenderChangedError();
   const current = swapKit.getAddress(chain);
   // EVM wallets report the same account in different letter cases.
   const isSame = EVM_CHAINS.includes(chain)

@@ -41,7 +41,7 @@ import { getSubmitState } from "../../lib/submit-state";
 import { addSentryBreadcrumb, captureWidgetError, isErrorCaptured, setSentryContext } from "../../sentry";
 import { useTransactionHistoryStore } from "../../stores/transaction-history-store";
 import { useWidgetFormStore } from "../../stores/widget-form-store";
-import { useSwapKit } from "../../swapkit-context";
+import { useSwapKit, useSwapKitStore } from "../../swapkit-context";
 import { showSwapKitWalletDrawer } from "../../swapkit-wallet-drawer";
 import {
   type EVMWallet,
@@ -348,7 +348,12 @@ export function SwapPanel({
         routeId: route.routeId,
       });
 
-      assertSenderUnchanged(swapKit, sourceAsset.chain, getRouteParams.sourceAddress);
+      assertSenderUnchanged({
+        activeClient: useSwapKitStore.getState().swapKit,
+        chain: sourceAsset.chain,
+        reviewedSender: getRouteParams.sourceAddress,
+        swapKit,
+      });
       const txHash = await swapKit.swap({ route: swapRoute });
 
       const chainId = ChainToChainId[sourceAsset.chain];

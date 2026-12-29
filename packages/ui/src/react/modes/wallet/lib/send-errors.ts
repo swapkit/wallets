@@ -21,7 +21,7 @@ function isPreSendErrorKey(errorKey: string) {
   return /^wallet_[a-z0-9_]*not_supported$/.test(errorKey) && !errorKey.endsWith("_method_not_supported");
 }
 
-function getErrorInfo(error: unknown) {
+export function getErrorInfo(error: unknown) {
   const info = error && typeof error === "object" ? (error as { info?: unknown }).info : undefined;
   return info && typeof info === "object" ? (info as Record<string, unknown>) : {};
 }

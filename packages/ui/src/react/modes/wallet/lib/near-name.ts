@@ -1,7 +1,7 @@
 import { AssetValue, Chain } from "@swapkit/helpers";
 import { getErrorKey } from "../../../lib/api-errors";
 import { isUserRejection } from "../../../lib/user-rejection";
-import { isInsufficientBalanceError } from "./send-errors";
+import { getErrorInfo, isInsufficientBalanceError } from "./send-errors";
 
 // The SDK documents these nearNames rules and its 0.00182 NEAR minimum but does not export them.
 const NEAR_NAME_LABEL = /^([a-z\d]+[-_])*[a-z\d]+$/;
@@ -46,19 +46,12 @@ export type NearNameFailure =
   | { kind: "form"; message: string }
   | { kind: "failed"; title: string; text: string; txHash?: string };
 
-function getErrorInfo(error: unknown) {
-  const info = (error as { info?: { reason?: unknown; txHash?: unknown } } | null)?.info;
-  return {
-    reason: typeof info?.reason === "string" ? info.reason : undefined,
-    txHash: typeof info?.txHash === "string" && info.txHash ? info.txHash : undefined,
-  };
-}
-
 export function getNearNameFailure(error: unknown, accountId: string): NearNameFailure {
   if (isUserRejection(error)) return { kind: "cancelled" };
 
   const errorKey = getErrorKey(error);
-  const { reason, txHash } = getErrorInfo(error);
+  const { reason, txHash: hash } = getErrorInfo(error);
+  const txHash = typeof hash === "string" && hash ? hash : undefined;
 
   switch (errorKey) {
     case "plugin_near_name_unavailable":
