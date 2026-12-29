@@ -68,13 +68,13 @@ declare module "@swapkit/helpers" {
     MY_WALLET: "MY_WALLET";
   }
   interface SwapKitErrorRegistry {
-    wallet_my_wallet_not_found: 80301;
+    wallet_my_wallet_not_found: 80501;
   }
 }
 
 registerWalletOption("MY_WALLET", "MY_WALLET");
 registerErrorCodes({
-  wallet_my_wallet_not_found: 80301,
+  wallet_my_wallet_not_found: 80501,
 });
 ```
 
@@ -87,7 +87,7 @@ Rules:
   convention, not enforced at runtime; first-party codes live outside it and
   collisions throw only when two keys claim the same number. Grep this repo's
   registers for the next free block (noir-wallet holds 80101–80103,
-  ledger-wallet-provider 80201–80205, cardano 80301–80302).
+  ledger-wallet-provider 80201–80205, cardano 80301–80302, vultisig 80401).
 - Registration is idempotent for identical values and throws
   `helpers_invalid_params` on conflicting re-registration, so the module may
   safely load through multiple import paths.
@@ -188,7 +188,6 @@ and commit the generated file — CI's `check` workflow fails without it.
   grep -o '@swapkit/helpers@[0-9][^"]*' bun.lock | sort | uniq -c
   ```
 
-  One `5.x` entry is correct. (A legacy `4.x` copy nested under the old
-  `@swapkit/ui` devDep is expected and inert.)
+  Exactly one entry is correct.
 
 [swapkit/sdk#346]: https://github.com/swapkit/sdk/pull/346
