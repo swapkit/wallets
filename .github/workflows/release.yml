@@ -21,8 +21,10 @@ jobs:
         uses: ./tools/github/setup-repo
 
       - run: bun build:ci
-      - run: bun lint
+      - run: bun lint:ci
       - run: bun type-check:ci
+      - run: bun test
+      - run: bun run test:ui
 
   # Opens or updates the Version Packages PR, and works out whether develop
   # holds package versions npm doesn't have yet. Runs on every push to develop,

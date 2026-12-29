@@ -42,6 +42,8 @@ export default defineConfig({
       "@swapkit/toolboxes > @ton/crypto",
       "@swapkit/toolboxes > near-seed-phrase",
       "@swapkit/wallets > @metamask/connect-multichain > @metamask/mobile-wallet-protocol-core",
+      // Only found when a keystore is opened, and finding it late reloads the page.
+      "node:crypto",
     ],
   },
 
