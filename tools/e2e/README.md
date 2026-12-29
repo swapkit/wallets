@@ -115,6 +115,8 @@ They stay red until what they need is released or fixed, and then move to the ma
 | `wallet-mode/chains`, limited widget | The widget connects every chain of a wallet picked under "Detected" |
 | `wallet-mode/chains`, Trust on TON | The extension does not support TON |
 | `wallet-mode/chains`, Avalanche and BNB fees on OKX and Trust | The widget reads the fee from the network the wallet has active |
+| `wallet-mode/chains`, Bitcoin fee on OKX | The widget does not show the fee, cause not known yet |
+| `wallet-mode/send`, Phantom | Never run where Phantom's server answers |
 | Everything with Bitget | The pinned version can no longer be downloaded |
 
 ## Notes per test
