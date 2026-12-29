@@ -62,7 +62,7 @@ test("a token listed with two spellings shows once, with its balance", async () 
   const mint = "DezXAZ8z7PnrnRJjz3wXBoRgixCa6xjnB7YaB1pPB263";
   const spellings = [token(`SOL.Bonk-${mint}`, 5), token(`SOL.BONK-${mint}`)];
   expect(await show(spellings)).toEqual({ held: ["Bonk"], rest: [] });
-  expect(await show(spellings.toReversed(), { view: "rwa" })).toEqual({ held: ["Bonk"], rest: [] });
+  expect(await show([...spellings].reverse(), { view: "rwa" })).toEqual({ held: ["Bonk"], rest: [] });
 });
 
 test("a late token that ranks among the first 100 is listed even when 100 rows are already shown", async () => {
