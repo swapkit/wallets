@@ -2,28 +2,21 @@ import { Chain } from "@swapkit/helpers";
 import { testWalletAddress } from "../../src/chains/addresses";
 import { expect, test } from "../../src/fixtures";
 
-const WALLETS = ["bitget", "okx"] as const;
+const MESSAGE = "SwapKit e2e: Bitget signs on Sui";
 
-for (const walletName of WALLETS) {
-  test.describe(walletName, () => {
-    test.use({ walletName });
+test.use({ walletName: "bitget" });
 
-    test(`signs and verifies a Sui message with ${walletName}`, async ({ widget }) => {
-      const message = `SwapKit e2e: ${walletName} signs on Sui`;
-      await widget.openWalletMode(["SUI"]);
-      await widget.connect("Sui");
+test("signs and verifies a Sui message with Bitget", async ({ widget }) => {
+  await widget.openWalletMode(["SUI"]);
+  await widget.connect("Sui");
 
-      const signed = await test.step("sign in the widget, approve in the wallet", () =>
-        widget.signMessage("Sui", message));
-      expect(signed.address).toBe(await testWalletAddress(Chain.Sui));
-      expect(signed.scheme).toBe("Sui personal message");
+  const signed = await test.step("sign in the widget, approve in Bitget", () => widget.signMessage("Sui", MESSAGE));
+  expect(signed.address).toBe(await testWalletAddress(Chain.Sui));
+  expect(signed.scheme).toBe("Sui personal message");
 
-      await test.step("the widget verifies it for this message only", async () => {
-        expect(await widget.verifyMessage("Sui", { message, signature: signed.signature })).toMatch(/^Valid signature/);
-        expect(await widget.verifyMessage("Sui", { message: `${message}!`, signature: signed.signature })).toMatch(
-          /^Invalid signature/,
-        );
-      });
-    });
+  await test.step("the widget verifies it for this message only", async () => {
+    const { signature } = signed;
+    expect(await widget.verifyMessage("Sui", { message: MESSAGE, signature })).toMatch(/^Valid signature/);
+    expect(await widget.verifyMessage("Sui", { message: `${MESSAGE}!`, signature })).toMatch(/^Invalid signature/);
   });
-}
+});

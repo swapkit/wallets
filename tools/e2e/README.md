@@ -30,7 +30,6 @@ Tests run one at a time. `test:wallet-mode` can run two with `--fully-parallel -
 | `SWAPKIT_WIDGET_ID`, `SWAPKIT_WIDGET_KEY` | Widget key from the SwapKit dashboard, used for balances, quotes and tracking. The dev API needs its own. `history`, `wallet-mode` and the tests that spend need it |
 | `SWAPKIT_API_ENV=dev` | Uses the dev API |
 | `E2E_MAX_SPEND_USD` | Most a run may swap in total, 50 by default |
-| `E2E_NEAR_NAME` | A .near name of the test wallet, without `.near`, for `near-name`. If nobody has it, the test registers it for good |
 | `E2E_VIDEO=1` | Records a video of each test, and holds each signing result for two seconds |
 | `E2E_RPC_<CHAIN>` | Your own node for a chain, by its SwapKit name: `E2E_RPC_ETH`, `E2E_RPC_AVAX`, `E2E_RPC_SOL`... See "Own nodes" |
 | `E2E_BLOCKBOOK_<CHAIN>` | Your own Blockbook for `BTC`, `BCH`, `LTC`, `DOGE`, `DASH` or `ZEC`, the part before `/api/v2` |
@@ -50,7 +49,7 @@ Public nodes block an address that asks too much, and the widget then shows no f
 
 | Path | What it holds |
 | --- | --- |
-| `tests/<feature>/` | The tests: `select`, `swap`, `history`, `send`, `sign`, `near-name`, `unshield` and `wallet-mode` |
+| `tests/<feature>/` | The tests, one folder per feature |
 | `src/fixtures.ts` | Prepares each test: its funds, its wallet and the widget |
 | `src/ui/` | Drives the widget |
 | `src/wallets/` | Launches and drives each wallet |
@@ -68,8 +67,8 @@ test.use({ funds: TEST_FUNDS["history/own-swap"], walletName: "keystore" });
 test("the time left of an own swap appears, goes down and disappears", { tag: "@funds" }, async ({ widget }) => { ... });
 ```
 
-- **`walletName`**: `keystore` (default), `bitget`, `eternl`, `keplr`, `lace`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
-- **`funds`**: declared in `src/needed-funds.ts` and checked before the test. If something is missing, the widget buys Aleo assets or NEAR with 0.3 AVAX (`E2E_SELL_AVAX`), and unshields the Aleo ones if they arrive shielded. An interrupted purchase is kept in `~/.swapkit-e2e` and continued by the next run. Other assets are not bought: the test is skipped.
+- **`walletName`**: `keystore` (default), `bitget`, `keplr`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
+- **`funds`**: declared in `src/needed-funds.ts` and checked before the test. If something is missing, the widget buys Aleo assets with 0.3 AVAX (`E2E_SELL_AVAX`), and unshields them if they arrive shielded. An interrupted purchase is kept in `~/.swapkit-e2e` and continued by the next run. Other assets are not bought: the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
 
 ## Results
@@ -98,35 +97,24 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 
 ## Tests that do not pass yet
 
-They stay red until what they need is released or fixed, and then move to the main suite:
+They stay red until what they need is released or fixed, and then move to the main suite. A test that waits for a widget PR lives in that PR:
 
 | Test | What it waits for |
 | --- | --- |
-| `select` | wallets PR 291 and sdk PR 587 |
-| `sign/keystore` | wallets PR 320 and sdk PRs 588, 589, 590, 593 and 594 |
-| `sign/sui` | wallets PR 321 and sdk PR 589 |
-| `sign/cardano` | wallets PR 335 and sdk PR 593 |
-| `near-name` | wallets PR 278 |
 | `send/dogecoin` | sdk PR 595 |
 | `send/aleo` | sdk PR 554 |
 | `swap/aleo` | The network rejects the fee proof when it sends. sdk PR 554 updates the Aleo library, not tried with it yet |
-| `swap/tron` | sdk PR 597 and wallets PR 336 |
-| `unshield/aleo` | sdk PR 554 and wallets PR 329 |
 | `wallet-mode/chains`, limited widget | The widget connects every chain of a wallet picked under "Detected" |
 | `wallet-mode/chains`, Trust on TON | The extension does not support TON |
 | `wallet-mode/chains`, Avalanche and BNB fees on OKX and Trust | The widget reads the fee from the network the wallet has active |
 | `wallet-mode/chains`, Bitcoin fee on OKX | The widget does not show the fee, cause not known yet |
 | `wallet-mode/send`, Phantom | Never run where Phantom's server answers |
-| Everything with Bitget | The pinned version can no longer be downloaded |
+| Everything with Bitget | The pinned version can no longer be downloaded. `sign/sui` also needs wallets PR 321 and sdk PR 589 |
 
 ## Notes per test
 
 - **`history/own-swap`** sells 0.3 AVAX through whichever route gives a time estimate right now, for ETH, LTC or DOGE, and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
-- **`sign/cardano` with Lace** needs a display, for example `xvfb-run -a bun run test sign/cardano`: its server sends no settings to a headless browser, and without them Lace refuses every site.
 - **`sign`** signs in the widget and checks that its Verify screen accepts the signature, and refuses it for another message.
-- **`near-name`** spends about 0.01 NEAR per run and leaves another 0.01 in the name, which stays usable. The test wallet already owns `wallet-e2e-2026`. The registration is a real one, so it only runs with a name that nobody has yet: once registered, that test is skipped.
-- **`swap/tron`** sends the signed payment to the network just before the widget does, as some wallets do on their own, and spends 40 TRX. It does not prove how a real wallet that sends by itself behaves.
-- **`unshield/aleo`** shields 0.5 ALEO first and takes about 20 minutes. If it fails after that, `E2E_ALEO_DELIVERY=<shielding transaction id>` reuses that ALEO.
 
 ## Extension versions
 
