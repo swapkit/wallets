@@ -46,6 +46,6 @@ test("keystore switches to the next account of each chain family", async ({ widg
     });
   }
 
-  matrix.report();
+  await matrix.report();
   expect(matrix.failures).toEqual([]);
 });
