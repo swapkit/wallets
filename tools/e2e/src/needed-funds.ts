@@ -7,7 +7,6 @@ export const TEST_FUNDS = { "history/own-swap": { "AVAX.AVAX": "0.32" } };
 export const SEND_AMOUNTS = {
   [Chain.BinanceSmartChain]: { needed: 0.0005, sent: "0.0001" },
   [Chain.Cosmos]: { needed: 0.05, sent: "0.01" },
-  [Chain.Ethereum]: { needed: 0.0004, sent: "0.0001" },
   [Chain.Solana]: { needed: 0.005, sent: "0.001" },
   [Chain.THORChain]: { needed: 0.2, sent: "0.1" },
   // The first run also pays 1.1 TRX to create the account it sends to

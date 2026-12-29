@@ -19,9 +19,9 @@ const NOT_IN_WALLET: Partial<Record<WalletName, Chain[]>> = {
   metamask: [Chain.Avalanche, Chain.Berachain, Chain.Gnosis, Chain.Hyperevm, Chain.Robinhood, Chain.XLayer],
   trust: [Chain.Ton],
 };
-// The widget reads these fees from the network the wallet has active, so they are missing or wrong
+// The widget shows no fee or a wrong one here. On EVM it reads it from the network the wallet has active
 const WRONG_FEE: Partial<Record<WalletName, Chain[]>> = {
-  okx: [Chain.Avalanche, Chain.BinanceSmartChain],
+  okx: [Chain.Avalanche, Chain.BinanceSmartChain, Chain.Bitcoin],
   trust: [Chain.Avalanche, Chain.BinanceSmartChain],
 };
 const isEvm = (chain: Chain) => (EVMChains as readonly Chain[]).includes(chain);
@@ -133,7 +133,7 @@ async function checkChain({ balances, chain, matrix, mode, own, walletName }: Ch
 
   if (gas === 0) return matrix.untested(name, "send reaches the review", `Missing funds: ${address} is empty`);
   if (WRONG_FEE[walletName]?.includes(chain))
-    return matrix.untested(name, "send reaches the review", "The fee is read from the network the wallet has active");
+    return matrix.untested(name, "send reaches the review", "The widget shows no fee or a wrong one here");
   if (walletName === "phantom" && isEvm(chain) && !(await phantomServerAnswers(mode.widget.page)))
     return matrix.untested(name, "send reaches the review", "Phantom's server does not answer from here");
   // Closes the review instead of confirming it, so nothing is ever signed

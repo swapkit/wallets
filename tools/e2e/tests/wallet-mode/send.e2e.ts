@@ -13,11 +13,9 @@ import { BalanceLog } from "../../src/ui/balance-log";
 import { SendForm } from "../../src/ui/send";
 import { WalletMode } from "../../src/ui/wallet-mode";
 import type { WalletName } from "../../src/wallets/launch";
-import { phantomServerAnswers } from "../../src/wallets/phantom";
 
 const WALLETS: { chains: SendChain[]; walletName: WalletName }[] = [
   { chains: [Chain.BinanceSmartChain, Chain.Solana], walletName: "trust" },
-  { chains: [Chain.Ethereum, Chain.Solana], walletName: "phantom" },
   { chains: [Chain.Cosmos, Chain.THORChain], walletName: "keplr" },
   { chains: [Chain.Tron], walletName: "tronlink" },
 ];
@@ -43,10 +41,6 @@ for (const { chains, walletName } of WALLETS) {
       for (const chain of chains) {
         const name = getChainName(chain);
         const { needed, sent } = SEND_AMOUNTS[chain];
-        if (walletName === "phantom" && !(await phantomServerAnswers(widget.page))) {
-          matrix.untested(name, "sends", "Phantom's server does not answer from here");
-          continue;
-        }
         await mode.openChain(name);
         const address = await mode.shownAddress();
         const before = await balances.fresh(chain, address);

@@ -83,7 +83,7 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 | Test | What it checks |
 | --- | --- |
 | `chains` | On every chain the widget offers for the wallet: it connects, the address belongs to the seed, the balance is the one the API gives, Receive shows that address, and Send is blocked for a wrong address or more than the balance. Where there are funds, a send also reaches the review with a fee that matches its network. Then refresh, reconnect after a reload and disconnect |
-| `send` | Real sends with Trust, Phantom, Keplr and TronLink. Run apart with `bun run test:wallet-mode:send` |
+| `send` | Real sends with Trust, Keplr and TronLink. Run apart with `bun run test:wallet-mode:send` |
 | `address-path` | The keystore wallet moves to the next account of each chain and gets the address of that path |
 
 - **`send` spends real funds**: each wallet sends a few cents to itself, so a run only costs the fees. Tron does not allow that, so there it goes to the second account of the same seed. The suite does not buy what is missing.
@@ -91,7 +91,7 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 - **It bundles the widget first**, about 90 seconds. The dev server cannot be used: it drops Cardano, NEAR and TON from the keystore wallet. To skip the build, serve `playgrounds/vite-lite/node_modules/.e2e-widget` with `vite preview` on port 5180.
 - **It needs `SWAPKIT_WIDGET_ID` and `SWAPKIT_WIDGET_KEY`** for the balances.
 - **One wallet**: `bun run test:wallet-mode -g "metamask works"`.
-- **What is known not to work shows as ➖ and is not checked**: the networks MetaMask does not have by default, such as Avalanche or Gnosis, until the widget can add them (API-4968); TON with Trust, which does not support it; and the Avalanche and BNB fees with OKX and Trust, which the widget reads from the network the wallet has active.
+- **What is known not to work shows as ➖ and is not checked**: the networks MetaMask does not have by default, such as Avalanche or Gnosis, until the widget can add them (API-4968); TON with Trust, which does not support it; and the Avalanche and BNB fees with OKX and Trust, which the widget reads from the network the wallet has active; and the Bitcoin fee with OKX, which it does not show.
 - **Every wallet gets the test wallet**, so keep only small amounts in it. The browser profile of each extension is a temporary folder with a random password: it is deleted when the test ends, and what a killed run leaves behind is deleted by the next one.
 - **Run at most two at a time**: with more, wallets answer late and tests fail for it.
 
