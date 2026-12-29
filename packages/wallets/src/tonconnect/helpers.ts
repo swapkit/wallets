@@ -1,9 +1,10 @@
-import { AssetValue, Chain, type GenericTransferParams, SwapKitError } from "@swapkit/helpers";
+import { AssetValue, Chain, type GenericTransferParams, SwapKitError, WalletOption } from "@swapkit/helpers";
 import type { TONTransactionInput } from "@swapkit/toolboxes/ton";
+import { createTonMessageSigner } from "@swapkit/wallet-extensions/helpers/messageSigning";
 import type { TonConnectUI } from "@tonconnect/ui";
 import { match } from "ts-pattern";
 import type { TonConnectConfig } from "./types";
-import { sendTonConnectTransaction } from "./walletMethods";
+import { canSignTonConnectText, sendTonConnectTransaction, signTonConnectData } from "./walletMethods";
 
 interface GetWalletForChainParams {
   address: string;
@@ -43,6 +44,15 @@ export function getWalletForChain({ address, chain, config, tonConnectUI }: GetW
         return Promise.resolve(AssetValue.from({ chain: Chain.Ton, value: assetValue.isGasAsset ? "0.01" : "0.06" }));
       };
 
+      const signMessage = createTonMessageSigner({
+        address,
+        signData: canSignTonConnectText(tonConnectUI)
+          ? (text) => signTonConnectData({ address, text, tonConnectUI })
+          : undefined,
+        wallet: WalletOption.TON_CONNECT,
+        walletStateInit: tonConnectUI.account?.walletStateInit,
+      });
+
       return {
         ...toolbox,
         estimateTransactionFee,
@@ -53,6 +63,8 @@ export function getWalletForChain({ address, chain, config, tonConnectUI }: GetW
           throw new SwapKitError("core_wallet_sign_message_not_supported", { wallet: "TON Connect" });
         },
         signAndBroadcastTransaction,
+        signing: { message: !!signMessage },
+        signMessage,
         transfer,
       };
     })

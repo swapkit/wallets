@@ -1,6 +1,14 @@
-import { AssetValue, Chain, type GenericTransferParams, SKConfig, SwapKitError } from "@swapkit/helpers";
+import {
+  AssetValue,
+  Chain,
+  type GenericTransferParams,
+  SKConfig,
+  SwapKitError,
+  type WalletOption,
+} from "@swapkit/helpers";
 import type { TONTransactionInput } from "@swapkit/toolboxes/ton";
 import type { TonConnectBridge } from "../types";
+import { createTonMessageSigner } from "./messageSigning";
 
 const TON_MAINNET = "-239";
 const SUPPORTED_SEND_MODE = 3;
@@ -10,7 +18,7 @@ const TON_CONNECT_USER_REJECTS_ERROR = 300;
 
 type TonConnectWalletParams = {
   bridge: TonConnectBridge;
-  wallet: string;
+  wallet: WalletOption;
   noAccountError: () => SwapKitError;
   mainnetOnlyError: () => SwapKitError;
 };
@@ -26,7 +34,7 @@ export async function getTonConnectWallet({
   noAccountError,
   mainnetOnlyError,
 }: TonConnectWalletParams) {
-  const rawAddress = await connect({ bridge, mainnetOnlyError, noAccountError, wallet });
+  const { address: rawAddress, walletStateInit } = await connect({ bridge, mainnetOnlyError, noAccountError, wallet });
   const { Address, Cell } = await import("@ton/core");
   const address = Address.parse(rawAddress).toString({ bounceable: false, urlSafe: true });
 
@@ -91,6 +99,13 @@ export async function getTonConnectWallet({
     return Promise.resolve(AssetValue.from({ chain: Chain.Ton, value: assetValue.isGasAsset ? "0.01" : "0.06" }));
   }
 
+  const signMessage = createTonMessageSigner({
+    address,
+    signData: getSignData({ bridge, from: rawAddress, wallet }),
+    wallet,
+    walletStateInit,
+  });
+
   return {
     ...toolbox,
     address,
@@ -98,7 +113,38 @@ export async function getTonConnectWallet({
     getAddress: () => address,
     getBalance: () => toolbox.getBalance(address),
     signAndBroadcastTransaction,
+    signing: { message: !!signMessage },
+    signMessage,
     transfer,
+  };
+}
+
+// Only wallets advertising text signData get it: Bitget and OKX bridges answer sendTransaction alone.
+function getSignData({ bridge, from, wallet }: { bridge: TonConnectBridge; from: string; wallet: WalletOption }) {
+  const supportsText = bridge.deviceInfo?.features?.some(
+    (feature) => typeof feature === "object" && feature.name === "SignData" && feature.types?.includes("text"),
+  );
+  if (!supportsText) return undefined;
+
+  return async (text: string) => {
+    const response = await bridge.send<Record<string, unknown>>({
+      id: Date.now().toString(),
+      method: "signData",
+      params: [JSON.stringify({ from, network: TON_MAINNET, text, type: "text" })],
+    });
+
+    if (response.error?.code === TON_CONNECT_USER_REJECTS_ERROR) {
+      throw new SwapKitError("core_transaction_user_rejected", { chain: Chain.Ton, error: response.error, wallet });
+    }
+    if (!response.result) {
+      throw new SwapKitError("core_wallet_sign_message_not_supported", {
+        chain: Chain.Ton,
+        error: response.error,
+        wallet,
+      });
+    }
+
+    return response.result;
   };
 }
 
@@ -119,7 +165,7 @@ async function connect({ bridge, wallet, noAccountError, mainnetOnlyError }: Ton
   if (!account?.address) throw noAccountError();
   if (account.network !== TON_MAINNET) throw mainnetOnlyError();
 
-  return account.address;
+  return { address: account.address, walletStateInit: account.walletStateInit };
 }
 
 function requestConnection(bridge: TonConnectBridge, wallet: string) {

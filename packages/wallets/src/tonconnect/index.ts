@@ -32,7 +32,7 @@ export const tonconnectWallet = createWallet({
       return true;
     },
   name: "connectTonConnect",
-  signingSupport: { [Chain.Ton]: { direct: true } },
+  signingSupport: { [Chain.Ton]: { direct: true, message: true } },
   supportedChains: [Chain.Ton],
   walletType: WalletOption.TON_CONNECT,
 });

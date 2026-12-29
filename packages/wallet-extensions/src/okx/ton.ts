@@ -1,4 +1,4 @@
-import { Chain, SwapKitError } from "@swapkit/helpers";
+import { Chain, SwapKitError, WalletOption } from "@swapkit/helpers";
 import { getTonConnectWallet } from "../helpers/tonConnect";
 
 export async function getOkxTonWallet() {
@@ -12,6 +12,6 @@ export async function getOkxTonWallet() {
     mainnetOnlyError: () =>
       new SwapKitError("wallet_okx_chain_not_supported", { chain: Chain.Ton, message: "Mainnet only" }),
     noAccountError: () => new SwapKitError("wallet_okx_no_accounts", { chain: Chain.Ton }),
-    wallet: "OKX",
+    wallet: WalletOption.OKX,
   });
 }
