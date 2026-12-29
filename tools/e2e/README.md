@@ -19,7 +19,7 @@ bun run test:all              # everything, spending real funds
 bun run test:wallet-mode      # every wallet on every chain, see "Wallet mode"
 ```
 
-Add part of a path to run less: `bun run test sign`, `bun run test:all swap/aleo`. `HEADED=1` shows the browser and `bun run report` opens the last report.
+Add part of a path to run less: `bun run test sign`, `bun run test:all history/own-swap`. `HEADED=1` shows the browser and `bun run report` opens the last report.
 
 | Variable | Purpose |
 | --- | --- |
@@ -60,9 +60,9 @@ Public nodes block an address that asks too much, and the widget then shows no f
 A test says what it needs and the fixtures prepare it:
 
 ```ts
-test.use({ funds: TEST_FUNDS["swap/aleo"], walletName: "keystore" });
+test.use({ funds: TEST_FUNDS["history/own-swap"], walletName: "keystore" });
 
-test("sells 70 ALEO for AVAX", { tag: "@funds" }, async ({ widget }) => { ... });
+test("the time left of an own swap appears, goes down and disappears", { tag: "@funds" }, async ({ widget }) => { ... });
 ```
 
 - **`walletName`**: `keystore` (default), `keplr`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
