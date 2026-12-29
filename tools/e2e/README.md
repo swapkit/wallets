@@ -49,7 +49,7 @@ Public nodes block an address that asks too much, and the widget then shows no f
 
 | Path | What it holds |
 | --- | --- |
-| `tests/<feature>/` | The tests: `history`, `sign` and `wallet-mode` |
+| `tests/<feature>/` | The tests, one folder per feature |
 | `src/fixtures.ts` | Prepares each test: its funds, its wallet and the widget |
 | `src/ui/` | Drives the widget |
 | `src/wallets/` | Launches and drives each wallet |
