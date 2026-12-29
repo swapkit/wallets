@@ -107,7 +107,7 @@ export function NearNameFlow({
           <>
             {canUseName && (
               <Button autoFocus onClick={() => setIsUsingName(true)} size="block" variant="primary">
-                {`Use ${submittedName} in this wallet`}
+                <span className="sk-ui-truncate">{`Use ${submittedName}`}</span>
               </Button>
             )}
             <Button
@@ -198,7 +198,9 @@ export function NearNameFlow({
           onClick={() => void register()}
           size="block"
           variant="primary">
-          {!hasEnoughBalance ? "Not enough NEAR" : label && !issue ? `Register ${accountId}` : "Register name"}
+          <span className="sk-ui-truncate">
+            {!hasEnoughBalance ? "Not enough NEAR" : label && !issue ? `Register ${accountId}` : "Register name"}
+          </span>
         </Button>
       }
       onBack={onBack}

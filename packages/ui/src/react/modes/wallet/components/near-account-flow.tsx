@@ -89,7 +89,7 @@ export function NearAccountFlow({
             onClick={() => void switchAccount("name")}
             size="block"
             variant="primary">
-            {label && !issue ? `Use ${accountId}` : "Use name"}
+            <span className="sk-ui-truncate">{label && !issue ? `Use ${accountId}` : "Use name"}</span>
           </Button>
           {usingName && (
             <Button
