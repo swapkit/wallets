@@ -69,7 +69,7 @@ for (const { chains, walletName } of WALLETS) {
         });
       }
 
-      matrix.report();
+      await matrix.report();
       test.info().skip(!matrix.hasResults, "Nothing could be sent, see its table");
       expect(matrix.failures).toEqual([]);
     });

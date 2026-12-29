@@ -79,7 +79,7 @@ The run ends with a link per transaction, also in `test-results/links.md`: the S
 
 ## Wallet mode (`bun run test:wallet-mode`)
 
-Finds out which wallets have problems and on which chains. Nothing is signed or sent, except by `send`. It ends with a table per wallet, also in `test-results/wallet-mode.md`. ➖ means it was not tested, for example because the test wallet has no funds there; the reason and the address to top up are below the table.
+Finds out which wallets have problems and on which chains. Nothing is signed or sent, except by `send`. It ends with a table per wallet, also in `test-results/wallet-mode.md` and attached to each test in the report. ➖ means it was not tested, for example because the test wallet has no funds there; the reason and the address to top up are below the table.
 
 | Test | What it checks |
 | --- | --- |

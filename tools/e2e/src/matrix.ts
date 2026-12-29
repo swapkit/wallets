@@ -1,6 +1,7 @@
 import { test } from "@playwright/test";
 
-export const MATRIX_ANNOTATION = "wallet-mode-matrix";
+// The HTML report hides annotations that start with _, and shows the attached table instead
+export const MATRIX_ANNOTATION = "_wallet-mode-matrix";
 
 export type MatrixRow = { chain: string; detail?: string; feature: string; status: "fail" | "pass" | "untested" };
 
@@ -46,23 +47,61 @@ export class Matrix {
       .map((row) => `${row.chain} ${row.feature}: ${row.detail}`);
   }
 
-  report() {
+  async report() {
     const description = JSON.stringify({
       rows: this.rows,
       wallet: [this.wallet, this.scope].filter(Boolean).join(", "),
     });
     test.info().annotations.push({ description, type: MATRIX_ANNOTATION });
+    await test.info().attach("Results by chain", { body: matrixPage(description), contentType: "text/html" });
   }
 }
 
 const MARKS = { fail: "❌", pass: "✅", untested: "➖" };
 
-export function matrixTable(annotation: string) {
+function readMatrix(annotation: string) {
   const { rows, wallet } = JSON.parse(annotation) as { rows: MatrixRow[]; wallet: string };
   const features = [...new Set(rows.map(({ feature }) => feature))];
   const chains = [...new Set(rows.map(({ chain }) => chain))];
+  const find = (chain: string, feature: string) =>
+    rows.find((candidate) => candidate.chain === chain && candidate.feature === feature);
+  return { chains, features, find, rows, wallet };
+}
+
+const escapeHtml = (text: string) => text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll('"', "&quot;");
+
+export function matrixPage(annotation: string) {
+  const { chains, features, find, rows, wallet } = readMatrix(annotation);
   const cell = (chain: string, feature: string) => {
-    const row = rows.find((candidate) => candidate.chain === chain && candidate.feature === feature);
+    const row = find(chain, feature);
+    return row ? `<td title="${escapeHtml(row.detail ?? "")}">${MARKS[row.status]}</td>` : "<td></td>";
+  };
+  const line = ({ chain, detail = "", feature, status }: MatrixRow) => {
+    const text = escapeHtml(detail);
+    const shown = detail.startsWith("https://") ? `<a href="${text}">${text}</a>` : text;
+    return `<li>${MARKS[status]} ${escapeHtml(`${chain}, ${feature}`)}: ${shown}</li>`;
+  };
+  const list = (title: string, wanted: MatrixRow["status"]) => {
+    const found = rows.filter(({ detail, status }) => detail && status === wanted);
+    return found.length > 0 ? `<h2>${title}</h2><ul>${found.map(line).join("")}</ul>` : "";
+  };
+  return `<!doctype html><meta charset="utf-8"><title>${escapeHtml(wallet)}</title>
+<style>
+:root { color-scheme: light dark; font: 14px system-ui; } body { margin: 24px; }
+table { border-collapse: collapse; } th, td { border: 1px solid #8886; padding: 4px 10px; text-align: center; }
+th:first-child { text-align: left; } ul { list-style: none; padding: 0; } li { margin: 4px 0; overflow-wrap: anywhere; }
+</style>
+<h1>${escapeHtml(wallet)}</h1>
+<table><tr><th></th>${features.map((feature) => `<th>${escapeHtml(feature)}</th>`).join("")}</tr>
+${chains.map((chain) => `<tr><th>${escapeHtml(chain)}</th>${features.map((feature) => cell(chain, feature)).join("")}</tr>`).join("\n")}
+</table>
+${list("Failed", "fail")}${list("Not tested", "untested")}${list("Passed", "pass")}`;
+}
+
+export function matrixTable(annotation: string) {
+  const { chains, features, find, rows, wallet } = readMatrix(annotation);
+  const cell = (chain: string, feature: string) => {
+    const row = find(chain, feature);
     return row ? MARKS[row.status] : "";
   };
   return [

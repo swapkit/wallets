@@ -61,7 +61,7 @@ for (const walletName of WALLETS) {
       });
       await matrix.check("Whole wallet", "disconnect", () => mode.disconnect());
 
-      matrix.report();
+      await matrix.report();
       expect(matrix.failures).toEqual([]);
     });
   });
