@@ -157,7 +157,9 @@ export async function submit(
 ) {
   const windows: string[] = [];
   const reviewed = await Promise.race([send.confirm({ maxFeeUsd, recipient }), approveEveryWindow(mode, windows)]);
-  const link = (await send.screen.getByRole("link").getAttribute("href")) ?? "";
+  const explorer = send.screen.getByRole("link");
+  await expect(explorer, `no link in: ${await send.screen.textContent()}`).toBeVisible();
+  const link = (await explorer.getAttribute("href")) ?? "";
   reportTransaction(link);
   if (isEvm(chain)) {
     const { from, status } = await waitForSuccessfulTransaction(chain, link.split("/").at(-1) ?? "");

@@ -64,6 +64,7 @@ for (const { sends, walletName } of WALLETS) {
       // OKX takes a while to have its TON account, and connecting every chain gives it that time
       const chains = walletName === "okx" ? CHAIN_CATALOG : wanted;
       await widget.openWalletMode([...new Set(chains.map(({ chain }) => chain))]);
+      if (walletName === "okx") await widget.page.waitForTimeout(60_000);
       await mode.connectAllChains();
 
       // Two sends of a chain at once would mix their balances
