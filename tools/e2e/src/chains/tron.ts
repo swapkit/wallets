@@ -33,16 +33,6 @@ export async function sendBeforeTheWidget({ page }: Widget) {
   return broadcasts;
 }
 
-// The signed transaction never leaves the browser, so nothing is spent
-export async function loseTheBroadcast({ page }: Widget) {
-  const lost: string[] = [];
-  await page.route(BROADCAST, (route) => {
-    if (route.request().method() === "POST") lost.push(route.request().postDataJSON().txID);
-    return route.abort();
-  });
-  return lost;
-}
-
 export function readTransaction(hash: string) {
   return nodeRequest<{ blockNumber?: number; id?: string; result?: string }>(
     "https://api.trongrid.io/wallet/gettransactioninfobyid",

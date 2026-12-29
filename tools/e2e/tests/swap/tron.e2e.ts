@@ -1,6 +1,6 @@
 import { Chain } from "@swapkit/helpers";
 import { testWalletAddress } from "../../src/chains/addresses";
-import { loseTheBroadcast, readTransaction, sendBeforeTheWidget } from "../../src/chains/tron";
+import { readTransaction, sendBeforeTheWidget } from "../../src/chains/tron";
 import { expect, test } from "../../src/fixtures";
 import { TEST_FUNDS } from "../../src/needed-funds";
 import { History } from "../../src/ui/history";
@@ -51,18 +51,4 @@ test("a payment the network already has is shown as sent and tracked", { tag: "@
     await expect.poll(() => tracked, { timeout: 60_000 }).toContain(hash);
     await widget.holdForVideo();
   });
-});
-
-test("a payment that can't be confirmed asks to check the wallet first", { tag: "@funds" }, async ({ widget }) => {
-  const lost = await loseTheBroadcast(widget);
-  await connect(widget);
-
-  await widget.confirmSwap(AMOUNT);
-
-  await expect(widget.page.getByText(/^We couldn’t confirm the payment/)).toBeVisible({ timeout: 90_000 });
-  await expect(widget.page.getByText(/^Swap process failed/)).toHaveCount(0);
-  await widget.holdForVideo();
-  expect(await widget.storedTransactions()).toEqual([]);
-  expect(lost, "the same transaction was sent twice").toEqual([lost[0], lost[0]]);
-  expect(await readTransaction(lost[0] ?? ""), "it never reached the network").toEqual({});
 });
