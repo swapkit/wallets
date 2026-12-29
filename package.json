@@ -47,8 +47,8 @@
     "publish-packages": "bun run build:ci && bun run ./tools/builder/set-versions.ts && bunx changeset publish",
     "test": "bun test",
     "test:ui": "bun test --path-ignore-patterns= --preload ./packages/ui/src/react/__tests__/setup-dom.ts ./packages/ui",
-    "type-check": "bun run --filter './packages/*' type-check",
-    "type-check:ci": "bun run --filter './packages/*' type-check",
+    "type-check": "bun run --filter './packages/*' --filter './tools/*' type-check",
+    "type-check:ci": "bun run --filter './packages/*' --filter './tools/*' type-check",
     "version-bump": "bunx changeset version && bun run enrich:changelogs && bun biome format --write . && bun install"
   },
   "workspaces": ["packages/*", "playgrounds/*", "tools/*"]
