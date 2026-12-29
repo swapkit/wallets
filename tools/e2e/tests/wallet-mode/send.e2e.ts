@@ -27,7 +27,9 @@ const WALLETS: { sends: RealSend[]; walletName: WalletName }[] = [
   },
   {
     sends: [
-      ...mainCoins(Chain.Base, Chain.Solana, Chain.Tron, Chain.Sui, Chain.Ton, Chain.Starknet),
+      ...mainCoins(Chain.Base, Chain.Solana, Chain.Tron, Chain.Sui, Chain.Starknet),
+      // What the keystore sent it above is all it has
+      { chain: Chain.Ton, needed: "0.15", sent: "0.1" },
       { chain: Chain.Bitcoin, sent: "0.00004" },
     ],
     walletName: "okx",

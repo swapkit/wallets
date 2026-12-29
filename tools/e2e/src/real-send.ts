@@ -13,7 +13,7 @@ import { SendForm } from "./ui/send";
 import type { WalletMode } from "./ui/wallet-mode";
 import type { WalletName } from "./wallets/launch";
 
-export type RealSend = { asset?: string; chain: SendChain; maxFeeUsd?: number; sent: string };
+export type RealSend = { asset?: string; chain: SendChain; maxFeeUsd?: number; needed?: string; sent: string };
 
 // What the first deposit of an account leaves out of the balance the API gives, in the network's coin
 const RESERVED: Partial<Record<Chain, string>> = { [Chain.Quantus]: "0.001", [Chain.Stellar]: "1" };
@@ -26,7 +26,7 @@ const gasAsset = (chain: Chain) => `${chain}.${getChainConfig(chain).nativeCurre
 
 // Sends once and resolves when the widget says so. `settled` ends when the network has been checked too
 export async function sendAndCheck(
-  { asset, chain, maxFeeUsd, sent }: RealSend,
+  { asset, chain, maxFeeUsd, sent, needed = asset ? sent : String(SEND_AMOUNTS[chain].needed) }: RealSend,
   { matrix, mode, walletName }: { matrix: Matrix; mode: WalletMode; walletName: WalletName },
 ) {
   const gas = gasAsset(chain);
@@ -49,7 +49,6 @@ export async function sendAndCheck(
   if (!prepared) return nothingToSettle;
 
   const { gasHeld, held, received, recipient, sender } = prepared;
-  const needed = asset ? sent : String(SEND_AMOUNTS[chain].needed);
   if (held.base < parseUnits(needed, held.decimal)) {
     matrix.untested(row, "sends", `Missing funds: ${sender} holds ${formatUnits(held.base, held.decimal)} ${ticker}`);
     return nothingToSettle;
@@ -67,8 +66,9 @@ export async function sendAndCheck(
   const { fee, windows } = done;
   if (walletName !== "keystore")
     await matrix.check(row, "wallet shows it", () => {
-      expect(missingInWindow(windows, { amount: sent, recipient }), "not in the wallet's window").toEqual([]);
-      return Promise.resolve();
+      const missing = missingInWindow(windows, { amount: sent, recipient });
+      expect(missing, "not in the wallet's window").not.toContain("amount");
+      return Promise.resolve(missing.includes("recipient") ? "The wallet shows no recipient" : "");
     });
 
   const units = parseUnits(sent, held.decimal);

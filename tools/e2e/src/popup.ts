@@ -31,11 +31,12 @@ async function clickVisibleButton(frame: Frame, labels: string[]) {
       .or(frame.getByText(label, { exact: true }))
       .filter({ visible: true })
       .last();
-    if (!(await button.isEnabled().catch(() => false))) continue;
+    if (!(await button.isEnabled({ timeout: 500 }).catch(() => false))) continue;
     if (
       await button.click({ timeout: 2000 }).then(
         () => true,
-        () => false,
+        // Many windows close as soon as they are pressed
+        () => frame.page().isClosed(),
       )
     )
       return label;

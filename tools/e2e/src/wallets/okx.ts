@@ -32,7 +32,7 @@ async function unlockIfLocked(page: Page) {
 }
 
 const connectionPopup = { labels: ["Connect", "Approve", "Confirm"], prepare: unlockIfLocked };
-const transactionPopup = { labels: ["Confirm", "Approve", "Sign"], mouse: true, prepare: unlockIfLocked };
+const transactionPopup = { labels: ["Confirm", "Approve", "Sign", "Register"], mouse: true, prepare: unlockIfLocked };
 
 export const okx: WalletDriver = {
   async approveConnection(context, extensionId) {
