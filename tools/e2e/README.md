@@ -49,7 +49,7 @@ Public nodes block an address that asks too much, and the widget then shows no f
 
 | Path | What it holds |
 | --- | --- |
-| `tests/<feature>/` | The tests: `history`, `sign` and `wallet-mode` |
+| `tests/<feature>/` | The tests: `history`, `send`, `sign` and `wallet-mode` |
 | `src/fixtures.ts` | Prepares each test: its funds, its wallet and the widget |
 | `src/ui/` | Drives the widget |
 | `src/wallets/` | Launches and drives each wallet |
@@ -102,6 +102,7 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 ## Notes per test
 
 - **`history/own-swap`** sells 0.3 AVAX through whichever route gives a time estimate right now, for ETH, LTC or DOGE, and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
+- **`send/dogecoin`** sends 1.1 DOGE to itself and checks that the balance drops by exactly the fee shown.
 - **`sign`** signs in the widget and checks that its Verify screen accepts the signature, and refuses it for another message.
 
 ## Extension versions
