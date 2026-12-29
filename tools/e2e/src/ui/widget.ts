@@ -209,7 +209,7 @@ export class Widget {
     await this.drawer.getByLabel("Message", { exact: true }).fill(input.message);
     await this.drawer.getByLabel("Signature", { exact: true }).fill(input.signature);
     for (const [label, value] of Object.entries(input.fields ?? {})) {
-      await this.drawer.getByLabel(label, { exact: true }).fill(value);
+      await this.drawer.getByLabel(new RegExp(`^${label}( \\(optional\\))?$`)).fill(value);
     }
     await this.drawer.getByRole("button", { name: "Verify signature" }).click();
 

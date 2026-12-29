@@ -251,8 +251,8 @@ export function VerifyMessageView({ chain, onBack }: { chain: Chain; onBack: () 
         )}
       </Field>
 
-      {signatureFields.map(({ key, label, placeholder }) => (
-        <Field key={key} label={label}>
+      {signatureFields.map(({ key, label, optional, placeholder }) => (
+        <Field key={key} label={optional ? `${label} (optional)` : label}>
           {(id) => (
             <Input
               autoComplete="off"
