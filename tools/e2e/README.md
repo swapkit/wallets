@@ -49,7 +49,7 @@ Public nodes block an address that asks too much, and the widget then shows no f
 
 | Path | What it holds |
 | --- | --- |
-| `tests/<feature>/` | The tests: `history`, `sign` and `wallet-mode` |
+| `tests/<feature>/` | The tests, one folder per feature |
 | `src/fixtures.ts` | Prepares each test: its funds, its wallet and the widget |
 | `src/ui/` | Drives the widget |
 | `src/wallets/` | Launches and drives each wallet |
@@ -103,6 +103,7 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 
 - **`history/own-swap`** sells 0.3 AVAX through whichever route gives a time estimate right now, for ETH, LTC or DOGE, and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
 - **`sign`** signs in the widget and checks that its Verify screen accepts the signature, and refuses it for another message.
+- **`unshield/aleo`** shields 0.5 ALEO first and takes about 20 minutes. If it fails after that, `E2E_ALEO_DELIVERY=<shielding transaction id>` reuses that ALEO.
 
 ## Extension versions
 
