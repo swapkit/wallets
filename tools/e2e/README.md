@@ -125,7 +125,7 @@ They stay red until what they need is released or fixed, and then move to the ma
 - **`sign/cardano` with Lace** needs a display, for example `xvfb-run -a bun run test sign/cardano`: its server sends no settings to a headless browser, and without them Lace refuses every site.
 - **`sign`** signs in the widget and checks that its Verify screen accepts the signature, and refuses it for another message. That the format is right is tested in the SDK.
 - **`sign`** has to run one test at a time, as it does by default: with the machine overloaded, Trust now and then never answers the site and MetaMask takes over a minute to unlock.
-- **`near-name`** spends about 0.01 NEAR per run and leaves another 0.01 in the name, which stays usable. The test wallet already owns `wallet-e2e-2026`.
+- **`near-name`** spends about 0.01 NEAR per run and leaves another 0.01 in the name, which stays usable. The test wallet already owns `wallet-e2e-2026`. The registration is a real one, so it only runs with a name that nobody has yet: once registered, that test is skipped.
 - **`swap/tron`** sends the signed payment to the network just before the widget does, as some wallets do on their own, and spends 40 TRX. It does not prove how a real wallet that sends by itself behaves.
 - **`unshield/aleo`** shields 0.5 ALEO first and takes about 20 minutes. If it fails after that, `E2E_ALEO_DELIVERY=<shielding transaction id>` reuses that ALEO.
 ## Extension versions
