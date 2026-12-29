@@ -3,6 +3,7 @@ import { Chain, type EVMChain, prepareNetworkSwitch, SwapKitError, WalletOption 
 import type { SolanaProvider } from "@swapkit/toolboxes/solana";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
+import { createSolanaMessageSigner, createTronMessageSigner } from "../helpers/messageSigning";
 import { applySolanaSignatures, type SolanaTransaction, solanaMessageOf } from "../helpers/solanaSigner";
 import { createTronSigner } from "../helpers/tronSigner";
 import { getUtxoScriptTypeParams } from "../helpers/utxoScriptType";
@@ -130,7 +131,13 @@ async function getSolanaWalletMethods(provider: TrustWalletSolanaProvider) {
     signTransaction,
   };
 
-  return { ...getSolanaToolbox({ signer }), address };
+  const signMessage = createSolanaMessageSigner({
+    address,
+    sign: provider.signMessage && (async (bytes: Uint8Array) => (await provider.signMessage?.(bytes))?.signature),
+    wallet: WalletOption.TRUSTWALLET_WEB,
+  });
+
+  return { ...getSolanaToolbox({ signer }), address, signing: { message: !!signMessage }, signMessage };
 }
 
 async function getTronWalletMethods(provider: TrustWalletTronProvider) {
@@ -167,7 +174,14 @@ async function getTronWalletMethods(provider: TrustWalletTronProvider) {
     walletName: "Trust Wallet",
   });
 
-  return { ...getTronToolbox({ signer }), address };
+  const { trx } = tronWeb;
+  const signMessage = createTronMessageSigner({
+    address,
+    signMessageV2: trx.signMessageV2?.bind(trx),
+    wallet: WalletOption.TRUSTWALLET_WEB,
+  });
+
+  return { ...getTronToolbox({ signer }), address, signing: { message: !!signMessage }, signMessage };
 }
 
 // Resolves to nothing when this Trust Wallet does not inject the chain, so the caller can leave it out

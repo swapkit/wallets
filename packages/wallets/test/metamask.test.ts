@@ -1,5 +1,7 @@
 import { afterAll, beforeEach, describe, expect, mock, test } from "bun:test";
+import { generateKeyPairSync, sign } from "node:crypto";
 import * as realConnectMultichain from "@metamask/connect-multichain";
+import { base58 } from "@scure/base";
 import * as realHelpers from "@swapkit/helpers";
 import { Chain, SwapKitError, WalletOption } from "@swapkit/helpers";
 import * as realSolanaToolbox from "@swapkit/toolboxes/solana";
@@ -22,6 +24,7 @@ const solanaSigners: Record<string, unknown>[] = [];
 const browserProviders: MockBrowserProvider[] = [];
 
 let connectError: unknown;
+let answerInvoke: (options: InvokeOptions) => unknown;
 const chainsWithRpcDown = new Set<Chain>();
 let sessionData: SessionData | undefined;
 
@@ -46,7 +49,7 @@ const mockClient = {
   },
   invokeMethod: (options: InvokeOptions) => {
     invokeCalls.push(options);
-    return Promise.resolve("0x123");
+    return Promise.resolve().then(() => answerInvoke(options));
   },
   provider: { getSession: async () => sessionData },
 };
@@ -86,6 +89,7 @@ mock.module("@swapkit/toolboxes/solana", () => ({
     solanaSigners.push(signer);
     return { getBalance: () => Promise.resolve([]), validateAddress: () => true };
   },
+  verifySolanaSignedMessage: realSolanaToolboxSnapshot.verifySolanaSignedMessage,
 }));
 
 describe("metamask multichain wallet", () => {
@@ -98,6 +102,7 @@ describe("metamask multichain wallet", () => {
     solanaSigners.length = 0;
     browserProviders.length = 0;
     connectError = undefined;
+    answerInvoke = () => "0x123";
     chainsWithRpcDown.clear();
     sessionData = {
       sessionScopes: {
@@ -245,6 +250,54 @@ describe("metamask multichain wallet", () => {
       }),
     ).rejects.toThrow("helpers_chain_rpc_connection_failed");
     expect(connectCalls).toEqual([]);
+  });
+
+  describe("Solana messages", () => {
+    const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+    const address = base58.encode(publicKey.export({ format: "der", type: "spki" }).subarray(-32));
+    const message = "Prove it’s mine 🔑";
+
+    async function connectSolana() {
+      const { metamaskWallet } = await import("../src/metamask");
+      const added: { signing?: unknown; signMessage?: (message: string) => Promise<string> }[] = [];
+      sessionData = { sessionScopes: { solana: { accounts: [`${SOLANA_MAINNET_CAIP2}:${address}`] } } };
+      await metamaskWallet.connectMetamask.connectWallet({
+        addChain: (chainWallet) => added.push(chainWallet as (typeof added)[number]),
+      })([Chain.Solana], { supportedNetworks: { [SOLANA_MAINNET_CAIP2]: "https://solana.example/rpc" } });
+      return added[0];
+    }
+
+    test("signs the text through MetaMask and returns a base58 signature", async () => {
+      const signature = base58.encode(sign(null, Buffer.from(message), privateKey));
+      answerInvoke = () => ({ signature, signatureType: "ed25519" });
+      const wallet = await connectSolana();
+
+      expect(wallet?.signing).toEqual({ direct: true, message: true });
+      expect(await wallet?.signMessage?.(message)).toBe(signature);
+      expect(invokeCalls).toEqual([
+        {
+          request: {
+            method: "signMessage",
+            params: { account: { address }, message: Buffer.from(message).toString("base64") },
+          },
+          scope: SOLANA_MAINNET_CAIP2,
+        },
+      ]);
+    });
+
+    test("refuses a signature of another text", async () => {
+      answerInvoke = () => ({ signature: base58.encode(sign(null, Buffer.from("Another text"), privateKey)) });
+      const wallet = await connectSolana();
+
+      await expect(wallet?.signMessage?.(message)).rejects.toThrow("core_wallet_sign_message_not_supported");
+    });
+
+    test("reports a rejection as rejected by the user", async () => {
+      answerInvoke = () => Promise.reject(Object.assign(new Error("Unknown error"), { code: 53, rpcCode: 4001 }));
+      const wallet = await connectSolana();
+
+      await expect(wallet?.signMessage?.(message)).rejects.toThrow("core_transaction_user_rejected");
+    });
   });
 
   test("loadWallet returns the multichain MetaMask connector", async () => {
