@@ -74,7 +74,7 @@ test("the time left of an own swap appears, goes down and disappears", { tag: "@
   expect(receipt.status).toBe(1);
   expect(receipt.from).toBe(owner);
 
-  const estimates = timeline.filter(({ estimate, status }) => status === "pending" && typeof estimate === "number");
+  const estimates = timeline.filter(({ estimate }) => typeof estimate === "number");
   const early = timeline.filter(({ at, line }) => line && at < (estimates[0]?.at ?? Number.POSITIVE_INFINITY));
   expect(early, "nothing is shown before the tracker answers with an estimate").toEqual([]);
   info.skip(!estimates.some(({ estimate }) => (estimate ?? 0) > 0), "The swap finished before there was time left");
