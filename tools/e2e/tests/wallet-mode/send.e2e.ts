@@ -47,9 +47,14 @@ for (const { chains, walletName } of WALLETS) {
           matrix.untested(name, "sends", "Phantom's server does not answer from here");
           continue;
         }
-        await mode.openChain(name);
-        const address = await mode.shownAddress();
-        const before = await balances.fresh(chain, address);
+        let address = "";
+        let before = 0;
+        const read = await matrix.check(name, "balance", async () => {
+          await mode.openChain(name);
+          address = await mode.shownAddress();
+          before = await balances.fresh(chain, address);
+        });
+        if (!read) continue;
         if (before < needed) {
           matrix.untested(name, "sends", `Missing funds: ${address} holds ${before} and needs ${needed}`);
           continue;
@@ -70,8 +75,9 @@ for (const { chains, walletName } of WALLETS) {
       }
 
       await matrix.report();
-      test.info().skip(!matrix.hasResults, "Nothing could be sent, see its table");
       expect(matrix.failures).toEqual([]);
+      const sentAny = chains.some((chain) => matrix.passed(getChainName(chain), "sends"));
+      test.info().skip(!sentAny, "Nothing could be sent, see its table");
     });
   });
 }
