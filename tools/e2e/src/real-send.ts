@@ -1,4 +1,4 @@
-import { Chain, getChainConfig } from "@swapkit/helpers";
+import { Chain, getChainConfig, type UTXOChain, UTXOChains } from "@swapkit/helpers";
 import { formatUnits, parseUnits } from "ethers";
 import { getChainName } from "../../../packages/ui/src/react/lib/chain-catalog";
 import { readHolding } from "./balances";
@@ -19,6 +19,8 @@ export type RealSend = { asset?: string; chain: SendChain; maxFeeUsd?: number; s
 const RESERVED: Partial<Record<Chain, string>> = { [Chain.Quantus]: "0.001", [Chain.Stellar]: "1" };
 // A Bitcoin block can take over half an hour
 const SETTLED = { intervals: [10_000, 20_000, 30_000, 60_000], timeout: 45 * 60_000 };
+// Scammers send dust from lookalike addresses seconds after a real send
+const isExactButForDust = (moved: bigint, units: bigint) => moved >= units && moved - units <= units / 1000n;
 
 const gasAsset = (chain: Chain) => `${chain}.${getChainConfig(chain).nativeCurrency}`;
 
@@ -78,9 +80,15 @@ export async function sendAndCheck(
     else
       await matrix.check(row, "arrives", async () => {
         const reserved = received.base === 0n && !asset ? parseUnits(RESERVED[chain] ?? "0", held.decimal) : 0n;
+        const expected = units - reserved;
+        let arrived = 0n;
         await expect
-          .poll(async () => (await readHolding(identifier, recipient)).base - received.base, SETTLED)
-          .toBe(units - reserved);
+          .poll(async () => {
+            arrived = (await readHolding(identifier, recipient)).base - received.base;
+            return arrived >= expected;
+          }, SETTLED)
+          .toBe(true);
+        expect(isExactButForDust(arrived, expected), `expected ${expected}, arrived ${arrived}`).toBe(true);
       });
     if (asset)
       await matrix.check(row, "only the amount leaves", () =>
@@ -116,14 +124,18 @@ export async function checkFee({ chain, matrix, paid, row, shown, unit, walletNa
   if (walletName === "trust" && chain === Chain.BinanceSmartChain && (await read()) === 0)
     return matrix.untested(row, "fee", "The wallet paid it");
 
+  const timeout = UTXOChains.includes(chain as UTXOChain) ? SETTLED.timeout : 10 * 60_000;
   await matrix.check(row, "fee", async () => {
     let last = 0;
     // Bitcoin-like networks count the change only once it is confirmed
     const settled = await expect
-      .poll(async () => {
-        last = await read();
-        return last >= 0 && last <= shown * 1.25;
-      }, SETTLED)
+      .poll(
+        async () => {
+          last = await read();
+          return last >= 0 && last <= shown * 1.25;
+        },
+        { ...SETTLED, timeout },
+      )
       .toBe(true)
       .then(() => true)
       .catch(() => false);
