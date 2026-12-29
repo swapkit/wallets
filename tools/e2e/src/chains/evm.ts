@@ -1,5 +1,7 @@
-import { type Chain, type EVMChain, FeeOption } from "@swapkit/helpers";
+import { type Chain, type EVMChain, EVMChains, FeeOption } from "@swapkit/helpers";
 import { getEvmToolbox, getProvider } from "@swapkit/toolboxes/evm";
+
+export const isEvm = (chain: Chain): chain is EVMChain => (EVMChains as readonly Chain[]).includes(chain);
 
 export async function waitForSuccessfulTransaction(chain: EVMChain, hash: string) {
   const receipt = await (await getProvider(chain)).waitForTransaction(hash, 1, 10 * 60_000);

@@ -2,7 +2,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type Locator, test } from "@playwright/test";
-import { addToBudget, parseSpendLimit } from "./budget";
+import { addSendFee, addToBudget, parseSpendLimit } from "./budget";
 
 const FUNDS_TAG = "@funds";
 
@@ -13,11 +13,20 @@ export function assertMaySpend() {
 }
 
 // Playwright restarts its worker after a failure, so the total of the run lives in a file
-export function assertWithinBudget(usd: number) {
-  const ledger = join(tmpdir(), `swapkit-e2e-spend-${process.env.E2E_RUN_ID}`);
+function updateLedger(name: string, add: (spent: number) => number) {
+  const ledger = join(tmpdir(), `swapkit-e2e-${name}-${process.env.E2E_RUN_ID}`);
   const spent = existsSync(ledger) ? Number(readFileSync(ledger, "utf8")) : 0;
-  const total = addToBudget({ limit: parseSpendLimit(process.env.E2E_MAX_SPEND_USD), spent, usd });
-  writeFileSync(ledger, String(total));
+  writeFileSync(ledger, String(add(spent)));
+}
+
+export function assertWithinBudget(usd: number) {
+  const limit = parseSpendLimit(process.env.E2E_MAX_SPEND_USD);
+  updateLedger("spend", (spent) => addToBudget({ limit, spent, usd }));
+}
+
+export function assertWithinSendLimits(send: { amountUsd: number; feeUsd: number; maxFeeUsd?: number }) {
+  const limit = parseSpendLimit(process.env.E2E_MAX_FEES_USD ?? "10", "E2E_MAX_FEES_USD");
+  updateLedger("fees", (spent) => addSendFee({ ...send, limit, spent }));
 }
 
 // The first dollar amount of the Confirm swap dialog is what the wallet pays

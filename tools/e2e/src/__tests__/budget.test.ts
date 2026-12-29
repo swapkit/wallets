@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { addToBudget, parseSpendLimit } from "../budget";
+import { addSendFee, addToBudget, parseSpendLimit } from "../budget";
 
 describe("spending limit of a run", () => {
   test("defaults to 50 USD and accepts decimals", () => {
@@ -20,5 +20,22 @@ describe("spending limit of a run", () => {
     expect(() => addToBudget({ limit: 50, spent: 0, usd: 0 })).toThrow("no price");
     expect(() => addToBudget({ limit: 50, spent: 0, usd: Number.NaN })).toThrow("no price");
     expect(() => addToBudget({ limit: 50, spent: Number.NaN, usd: 1 })).toThrow("Refusing to swap");
+  });
+});
+
+describe("limits of a real send", () => {
+  const send = { amountUsd: 0.5, feeUsd: 0.2, limit: 10, spent: 1 };
+
+  test("adds up the fees of the run and refuses the send that goes over them", () => {
+    expect(addSendFee(send)).toBeCloseTo(1.2);
+    expect(() => addSendFee({ ...send, spent: 9.9 })).toThrow("in fees");
+  });
+
+  test("refuses too much money, too high a fee and anything unreadable", () => {
+    expect(() => addSendFee({ ...send, amountUsd: 2.01 })).toThrow("Refusing to send");
+    expect(() => addSendFee({ ...send, feeUsd: 1.01 })).toThrow("Refusing to pay");
+    expect(addSendFee({ ...send, feeUsd: 4, maxFeeUsd: 5 })).toBe(5);
+    expect(() => addSendFee({ ...send, amountUsd: Number.NaN })).toThrow("Refusing to send");
+    expect(() => addSendFee({ ...send, feeUsd: Number.NaN })).toThrow("Refusing to pay");
   });
 });

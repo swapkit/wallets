@@ -30,6 +30,8 @@ Tests run one at a time. `test:wallet-mode` can run two with `--fully-parallel -
 | `SWAPKIT_WIDGET_ID`, `SWAPKIT_WIDGET_KEY` | Widget key from the SwapKit dashboard, used for balances, quotes and tracking. The dev API needs its own. `history`, `wallet-mode` and the tests that spend need it |
 | `SWAPKIT_API_ENV=dev` | Uses the dev API |
 | `E2E_MAX_SPEND_USD` | Most a run may swap in total, 50 by default |
+| `E2E_MAX_FEES_USD` | Most a run may pay in fees for its real sends, 10 by default. A single send also stops above 2 USD, or above a fee of 1 USD |
+| `E2E_CHAINS` | Only these chains in `wallet-mode/send`, by their SwapKit name: `BASE,SOL` |
 | `E2E_VIDEO=1` | Records a video of each test, and holds each signing result for two seconds |
 | `E2E_RPC_<CHAIN>` | Your own node for a chain, by its SwapKit name: `E2E_RPC_ETH`, `E2E_RPC_AVAX`, `E2E_RPC_SOL`... See "Own nodes" |
 | `E2E_BLOCKBOOK_<CHAIN>` | Your own Blockbook for `BTC`, `BCH`, `LTC`, `DOGE`, `DASH` or `ZEC`, the part before `/api/v2` |
@@ -85,10 +87,12 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 | Test | What it checks |
 | --- | --- |
 | `chains` | On every chain the widget offers for the wallet: it connects, the address belongs to the seed, the balance is the one the API gives, Receive shows that address, and Send is blocked for a wrong address or more than the balance. Where there are funds, a send also reaches the review with a fee that matches its network. Then refresh, reconnect after a reload and disconnect |
-| `send` | Real sends with Trust, Keplr and TronLink. Run apart with `bun run test:wallet-mode:send` |
+| `send` | Real sends with the keystore, OKX, Trust, MetaMask, Keplr and TronLink, a few tokens, and Max with the keystore. Checks that the wallet's window shows the same amount and recipient, that the exact amount arrives, and that the fee paid is close to the one shown. Run apart with `bun run test:wallet-mode:send` |
 | `address-path` | The keystore wallet moves to the next account on one chain per family and gets the address of that path |
 
-- **`send` spends real funds**: each wallet sends a few cents to itself, so a run only costs the fees. Tron does not allow that, so there it goes to the second account of the same seed.
+- **`send` spends real funds**: a whole run costs about 3 USD in fees, most of it for USDT on Tron. The first one costs more, because it opens accounts on Tron, XRP, Stellar and Hyperliquid. `E2E_CHAINS` and `-g` run a part.
+- **It sends to the second account of the same seed**, so the arrival can be checked. Starknet sends to itself, and the TON accounts of the keystore and OKX send to each other when `E2E_ADDRESS_OKX_TON` is set. Max returns what it finds in the second account of Avalanche, Dogecoin and Solana.
+- **After a failed send, look at the network first**: it may have gone out.
 - **Phantom needs its own server.** Where that is blocked it cannot reach Ethereum and refuses Solana as unsafe, so both are left untested.
 - **It bundles the widget first**, about 90 seconds. The dev server cannot be used: it drops Cardano, NEAR and TON from the keystore wallet.
 - **One wallet**: `bun run test:wallet-mode -g "metamask works"`.

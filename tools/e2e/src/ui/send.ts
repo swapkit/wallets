@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { assertMaySpend } from "../spending";
+import { assertMaySpend, assertWithinSendLimits } from "../spending";
 import type { Widget } from "./widget";
 
 // The wallet-mode Send screen; only confirm() broadcasts
@@ -27,29 +27,65 @@ export class SendForm {
     return this.continueButton;
   }
 
+  // Another asset than the network's coin, by its ticker
+  async chooseToken(ticker: string) {
+    await this.screen.getByTitle("Choose asset").click();
+    await this.screen.getByRole("button", { name: ticker }).click();
+    await expect(this.screen.getByTitle("Choose asset")).toContainText(ticker);
+  }
+
+  async fillMax(recipient: string) {
+    await this.screen.getByRole("button", { exact: true, name: "Max" }).click();
+    await this.screen.getByRole("textbox", { name: "To" }).fill(recipient);
+  }
+
+  private get review() {
+    return this.widget.page.getByRole("dialog", { name: "Confirm send" });
+  }
+
+  // What the user is asked to confirm. The fee is null while the widget cannot tell it
+  private async readReview() {
+    await expect(this.review).toBeVisible();
+    const row = (label: RegExp) => this.review.getByRole("listitem").filter({ hasText: label });
+    const feeText = ((await row(/^Network fee/).textContent()) ?? "").replace("Network fee", "").trim();
+    const fee = feeText.startsWith("Free") ? 0 : readNumber(/^[\d.,]+/.exec(feeText)?.[0]);
+    return {
+      amount: await this.review.getByRole("textbox").inputValue(),
+      amountUsd: readUsd(((await this.review.textContent()) ?? "").split("Recipient")[0]),
+      fee,
+      feeText,
+      feeUsd: fee === 0 ? 0 : readUsd(feeText),
+      recipient:
+        (await row(/^Recipient/)
+          .locator("[title]")
+          .getAttribute("title")) ?? "",
+    };
+  }
+
   async reviewedFee() {
     await (await this.settledButton()).click();
-    const dialog = this.widget.page.getByRole("dialog", { name: "Confirm send" });
-    const fee = await dialog
-      .getByRole("listitem")
-      .filter({ hasText: /^Network fee/ })
-      .textContent();
-    await dialog.getByRole("button", { name: "Close" }).click();
-    await expect(dialog).toBeHidden();
-    return fee?.replace("Network fee", "").trim();
+    const { feeText } = await this.readReview();
+    await this.review.getByRole("button", { name: "Close" }).click();
+    await expect(this.review).toBeHidden();
+    return feeText;
   }
 
   // The keystore wallet proves in the browser, which takes minutes the first time
-  async confirm() {
+  async confirm({ maxFeeUsd, recipient }: { maxFeeUsd?: number; recipient: string }) {
     assertMaySpend();
     await (await this.settledButton()).click();
-    await this.widget.page
-      .getByRole("dialog", { name: "Confirm send" })
-      .getByRole("button", { name: "Confirm send" })
-      .click();
+    const reviewed = await this.readReview();
+    expect(reviewed.recipient, "recipient in the review").toBe(recipient);
+    // A fee the widget cannot tell counts as 1 USD
+    assertWithinSendLimits({ amountUsd: reviewed.amountUsd ?? 0, feeUsd: reviewed.feeUsd ?? 1, maxFeeUsd });
+    await this.review.getByRole("button", { name: "Confirm send" }).click();
     const outcome = this.screen.getByText("Payment sent").or(this.screen.getByRole("button", { name: "Try again" }));
     await expect(outcome).toBeVisible({ timeout: 10 * 60_000 });
     if (await this.screen.getByRole("button", { name: "Try again" }).isVisible())
       throw new Error(`The send failed: ${await this.screen.textContent()}`);
+    return reviewed;
   }
 }
+
+const readNumber = (text?: string) => (text ? Number(text.replaceAll(",", "")) : null);
+const readUsd = (text = "") => readNumber(/\$([\d.,]+)/.exec(text)?.[1]);

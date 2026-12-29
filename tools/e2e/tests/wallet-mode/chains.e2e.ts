@@ -1,9 +1,9 @@
-import { Chain, EVMChains } from "@swapkit/helpers";
+import { Chain } from "@swapkit/helpers";
 import { CHAIN_CATALOG, getChainName } from "../../../../packages/ui/src/react/lib/chain-catalog";
 import { canSendOnChain } from "../../../../packages/ui/src/react/modes/wallet/lib/send-validation";
 import { requireApi } from "../../src/api";
 import { addressesFromSeed, notedAddress } from "../../src/chains/addresses";
-import { transferFee } from "../../src/chains/evm";
+import { isEvm, transferFee } from "../../src/chains/evm";
 import { BUNDLED_WIDGET } from "../../src/env";
 import { expect, test } from "../../src/fixtures";
 import { Matrix } from "../../src/matrix";
@@ -24,7 +24,6 @@ const WRONG_FEE: Partial<Record<WalletName, Chain[]>> = {
   okx: [Chain.Avalanche, Chain.BinanceSmartChain, Chain.Bitcoin],
   trust: [Chain.Avalanche, Chain.BinanceSmartChain],
 };
-const isEvm = (chain: Chain) => (EVMChains as readonly Chain[]).includes(chain);
 const ALL_CHAINS = CHAIN_CATALOG.map(({ chain }) => chain);
 
 test.beforeEach(async () => {
@@ -146,7 +145,7 @@ async function checkChain({ balances, chain, matrix, mode, own, walletName }: Ch
   await matrix.check(name, "send reaches the review", async () => {
     await send.fill({ amount: (gas / 10).toFixed(6) });
     await expect(await send.settledButton()).toHaveText("Review");
-    const fee = (await send.reviewedFee()) ?? "";
+    const fee = await send.reviewedFee();
     // Tron is free while the daily bandwidth lasts, and Hyperliquid always
     expect(fee).toMatch(chain === Chain.Tron || chain === Chain.Hype ? /\d|Free/ : /\d/);
     if (isEvm(chain)) {

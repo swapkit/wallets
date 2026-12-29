@@ -28,6 +28,17 @@ export class Matrix {
     });
   }
 
+  // Same as `check`, for a step whose result the next ones need
+  async value<T>(chain: string, feature: string, run: () => Promise<T>) {
+    let result: T | undefined;
+    await this.check(chain, feature, async () => {
+      result = await run();
+      const link = (result as { link?: unknown } | undefined)?.link;
+      return typeof link === "string" ? link : "";
+    });
+    return result;
+  }
+
   untested(chain: string, feature: string, detail: string) {
     this.rows.push({ chain, detail, feature, status: "untested" });
   }
