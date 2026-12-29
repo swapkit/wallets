@@ -46,7 +46,7 @@ export const bitgetWallet: ExtensionWallet<"connectBitget"> = createWallet({
     [Chain.Bitcoin]: { direct: true, message: true },
     [Chain.Ripple]: { direct: true },
     [Chain.Solana]: { direct: true, message: true },
-    [Chain.Sui]: { direct: true },
+    [Chain.Sui]: { direct: true, message: true },
     [Chain.Ton]: { direct: true },
     // Bitget's signMessageV2 refuses plain text and signs hex as text, so it cannot sign Tron cancels
     [Chain.Tron]: { direct: true },

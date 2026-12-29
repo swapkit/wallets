@@ -53,6 +53,7 @@ export type BitgetSuiProvider = {
     chain: string;
     transaction: { serialize: () => string; toJSON: () => Promise<string> };
   }) => Promise<{ bytes: string; signature: string }>;
+  signPersonalMessage?: (input: { account: BitgetSuiAccount; message: Uint8Array }) => Promise<unknown>;
 };
 
 export type BitgetXrpProvider = {

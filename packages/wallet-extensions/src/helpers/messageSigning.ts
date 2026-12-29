@@ -82,3 +82,23 @@ export async function createBitcoinMessageSigner({
     return signature;
   };
 }
+
+// Sui personal message: the serialized base64 signature (scheme flag, signature, public key), as the keystore.
+export function createSuiMessageSigner({
+  address,
+  sign,
+  wallet,
+}: SignerParams & { sign?: (message: Uint8Array) => Promise<unknown> }) {
+  if (!sign) return undefined;
+
+  return async (message: string) => {
+    const signed = await sign(new TextEncoder().encode(message));
+    const signature = typeof signed === "string" ? signed : (signed as { signature?: unknown } | undefined)?.signature;
+    const { verifySuiSignedMessage } = await import("@swapkit/toolboxes/sui");
+    if (!(typeof signature === "string" && (await verifySuiSignedMessage({ address, message, signature })))) {
+      throw invalidSignatureError({ address, chain: Chain.Sui, wallet });
+    }
+
+    return signature;
+  };
+}

@@ -49,7 +49,7 @@ export const onekeyWallet: ExtensionWallet<"connectOnekeyWallet"> = createWallet
     [Chain.Polygon]: { direct: true, typedData: true },
     [Chain.Solana]: { direct: true, message: true },
     [Chain.Stellar]: { direct: true },
-    [Chain.Sui]: { direct: true },
+    [Chain.Sui]: { direct: true, message: true },
     [Chain.Ton]: { direct: true },
     [Chain.Tron]: { direct: true, message: true },
     [Chain.XLayer]: { direct: true, typedData: true },

@@ -9,6 +9,7 @@ import type { Transaction as NearTransaction } from "near-api-js";
 import {
   createBitcoinMessageSigner,
   createSolanaMessageSigner,
+  createSuiMessageSigner,
   createTronMessageSigner,
 } from "../helpers/messageSigning";
 import { getTonConnectWallet } from "../helpers/tonConnect";
@@ -134,7 +135,13 @@ async function getSuiWalletMethods() {
     toSuiAddress: () => account.address,
   };
 
-  return { ...getSuiToolbox({ signer }), address: account.address };
+  const signMessage = createSuiMessageSigner({
+    address: account.address,
+    sign: provider.signPersonalMessage && (async (message) => provider.signPersonalMessage?.({ account, message })),
+    wallet: WalletOption.ONEKEY,
+  });
+
+  return { ...getSuiToolbox({ signer }), address: account.address, signing: { message: !!signMessage }, signMessage };
 }
 
 async function getTronWalletMethods() {
