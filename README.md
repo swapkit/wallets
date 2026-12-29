@@ -27,8 +27,10 @@ reproducible.
 bun install
 bun run build:ci     # build all packages + .d.ts generation
 bun run type-check   # tsc across packages
-bun test             # bun test across packages
+bun test             # tests for every package except the widget
+bun run test:ui      # widget tests
 bun run lint         # biome check --fix
+bun run lint:ci      # the check CI runs: fixes nothing, fails on warnings
 bun run playground:vite-lite:start   # browser playground
 ```
 

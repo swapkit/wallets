@@ -22,6 +22,7 @@ import { useLimitOrderOwnerAddresses } from "../../hooks/use-limit-order-owner-a
 import { useLimitOrders, useOrderPrices } from "../../hooks/use-limit-orders";
 import { showModal, useModal } from "../../hooks/use-modal";
 import { isRateLimited } from "../../lib/api-errors";
+import { formatDuration } from "../../lib/format-duration";
 import {
   type ActivityType,
   matchesOrderStatus,
@@ -51,6 +52,7 @@ export function showTransactionHistoryDrawer() {
 }
 
 const CLOCK_TICK_MS = 30_000;
+const COUNTDOWN_TICK_MS = 1_000;
 const NO_ORDERS: LimitOrder[] = [];
 
 const TYPE_OPTIONS: readonly FilterOption<ActivityType>[] = [
@@ -78,6 +80,17 @@ function formatAmount(amount: string | undefined, asset: string | undefined) {
   } catch {
     return amount;
   }
+}
+
+function TimeLeft({ estimatedCompletionAt }: { estimatedCompletionAt: number }) {
+  const now = useNow(COUNTDOWN_TICK_MS);
+  const timeLeft = formatDuration((estimatedCompletionAt - now) / 1000);
+
+  return (
+    <span className="sk-ui-text-muted-foreground sk-ui-text-xs">
+      {timeLeft ? `Time left: ${timeLeft}` : "Checking for updates…"}
+    </span>
+  );
 }
 
 function TransactionItem({ transaction }: { transaction: TransactionRecord }) {
@@ -134,6 +147,12 @@ function TransactionItem({ transaction }: { transaction: TransactionRecord }) {
             )}
           </div>
         )}
+
+        {transaction.type === "swap" &&
+        transaction.status === "pending" &&
+        transaction.estimatedCompletionAt !== undefined ? (
+          <TimeLeft estimatedCompletionAt={transaction.estimatedCompletionAt} />
+        ) : null}
       </div>
     </ActivityRow>
   );
@@ -207,13 +226,13 @@ function SwapHistoryContent() {
   );
 }
 
-function useNow() {
+function useNow(tickMs = CLOCK_TICK_MS) {
   const [now, setNow] = useState(Date.now);
 
   useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), CLOCK_TICK_MS);
+    const id = setInterval(() => setNow(Date.now()), tickMs);
     return () => clearInterval(id);
-  }, []);
+  }, [tickMs]);
 
   return now;
 }
