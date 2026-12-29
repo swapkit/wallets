@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs";
 import { test as base, type Request, type TestInfo } from "@playwright/test";
 import { type Asset, ensureFunds } from "./funding";
+import { hideNodeUrls } from "./rpc";
 import { hasTestWallet, NO_WALLET } from "./seed";
 import { Widget } from "./ui/widget";
 import { type ConnectedWallet, launchWallet, type WalletName } from "./wallets/launch";
@@ -81,7 +82,7 @@ async function withWidget(
     for (const request of pending) logs.push(`[api] ${request.method()} ${request.url()} never answered`);
     if (logs.length > 0) {
       const path = testInfo.outputPath(`${name}-console.txt`);
-      writeFileSync(path, logs.join("\n"));
+      writeFileSync(path, hideNodeUrls(logs.join("\n")));
       await testInfo.attach(`${name}-console`, { contentType: "text/plain", path });
     }
   }
