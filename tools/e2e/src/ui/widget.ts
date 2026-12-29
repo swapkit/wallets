@@ -230,12 +230,11 @@ export class Widget {
     return (await verdict.textContent())?.trim() ?? "";
   }
 
-  async swap(amount: string, beforeConfirm?: () => unknown) {
+  // Up to the wallet's signature; what the widget shows next is for the caller to check
+  async confirmSwap(amount: string, beforeConfirm?: () => unknown) {
     assertMaySpend();
     await this.quote(amount);
     await expect(this.swapButton).toBeEnabled();
-
-    const before = await this.storedTransactions();
     await this.swapButton.click();
     const confirm = this.page.getByRole("dialog").getByRole("button", { name: "Confirm swap" });
     await expect(confirm).toBeVisible({ timeout: 120_000 });
@@ -243,6 +242,11 @@ export class Widget {
     await beforeConfirm?.();
     await confirm.click();
     await this.wallet.driver.approveTransaction(this.wallet.context, this.wallet.extensionId);
+  }
+
+  async swap(amount: string, beforeConfirm?: () => unknown) {
+    const before = await this.storedTransactions();
+    await this.confirmSwap(amount, beforeConfirm);
 
     // The widget records the broadcast hash in its history, which is what the user sees afterwards.
     // Selling ALEO proves in the browser first, which takes minutes
