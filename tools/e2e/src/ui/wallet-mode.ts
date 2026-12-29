@@ -69,11 +69,6 @@ export class WalletMode {
     await expect(home).toBeVisible();
   }
 
-  async hasChain(chainName: string) {
-    await this.openHome();
-    return this.drawer.getByRole("button", { exact: true, name: chainName }).isVisible();
-  }
-
   async openChain(chainName: string) {
     await this.openHome();
     await this.drawer.getByRole("button", { exact: true, name: chainName }).click({ timeout: 10_000 });

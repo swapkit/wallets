@@ -14,7 +14,7 @@ export class History {
   }
 }
 
-// "Time left: 1 day, 3 hours" is 97200 seconds, rounded to 3600
+// "Time left: 1 day, 3 hours" is 97200 seconds
 export function readTimeLeft(text: string) {
   const [line] = /Time left: .+/.exec(text) ?? [];
   if (!line) return null;
@@ -23,5 +23,5 @@ export function readTimeLeft(text: string) {
     unit: unit as keyof typeof UNIT_SECONDS,
   }));
   const seconds = parts.reduce((total, { count, unit }) => total + count * UNIT_SECONDS[unit], 0);
-  return { roundedTo: UNIT_SECONDS[parts.at(-1)?.unit === "day" ? "hour" : (parts.at(-1)?.unit ?? "second")], seconds };
+  return { seconds };
 }

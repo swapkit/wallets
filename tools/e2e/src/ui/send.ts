@@ -16,17 +16,6 @@ export class SendForm {
     });
   }
 
-  async open(chainName: string) {
-    await this.widget.walletButton.click();
-    await this.screen.getByRole("button", { exact: true, name: chainName }).click();
-    const address = (await this.screen.getByRole("button", { name: /^Copy address / }).getAttribute("aria-label"))
-      ?.replace("Copy address ", "")
-      .trim();
-    await this.screen.getByRole("button", { exact: true, name: "Send" }).click();
-    await expect(this.screen.getByRole("heading", { name: "Send" })).toBeVisible();
-    return address ?? "";
-  }
-
   async fill({ amount, recipient }: { amount: string; recipient?: string }) {
     await this.screen.getByRole("textbox", { name: "Amount" }).fill(amount);
     if (recipient !== undefined) await this.screen.getByRole("textbox", { name: "To" }).fill(recipient);
