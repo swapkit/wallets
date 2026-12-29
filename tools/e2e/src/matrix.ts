@@ -36,11 +36,6 @@ export class Matrix {
     return this.rows.some((row) => row.chain === chain && row.feature === feature && row.status === "pass");
   }
 
-  // False when every check was left out
-  get hasResults() {
-    return this.rows.some(({ status }) => status !== "untested");
-  }
-
   get failures() {
     return this.rows
       .filter(({ status }) => status === "fail")
