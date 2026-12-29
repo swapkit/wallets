@@ -1,0 +1,23 @@
+{
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@swapkit/wallet-keystore": "^7.0.0",
+    "@types/bun": "1.4.5",
+    "ethers": "6.16.0"
+  },
+  "name": "@internal/e2e",
+  "private": true,
+  "scripts": {
+    "extensions:check": "bun run src/extension-updates.ts check",
+    "extensions:download": "bun run src/extension-updates.ts download",
+    "funds:check": "bun run src/funds-check.ts",
+    "report": "playwright show-report",
+    "test": "playwright test",
+    "test:all": "E2E_SPEND=1 playwright test",
+    "test:wallet-mode": "E2E_BUNDLED=1 playwright test wallet-mode",
+    "test:wallet-mode:send": "E2E_BUNDLED=1 E2E_SPEND=1 playwright test wallet-mode/send",
+    "type-check": "tsc --noEmit"
+  },
+  "type": "module",
+  "version": "0.0.0"
+}

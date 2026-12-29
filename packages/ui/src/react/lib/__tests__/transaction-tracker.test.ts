@@ -54,6 +54,69 @@ describe("startTransactionTracking", () => {
     expect(clearIntervalSpy).toHaveBeenCalledTimes(1);
   });
 
+  test("stores when the estimate runs out and clears it when the swap completes", async () => {
+    const trackerSpy = spyOn(SwapKitApi, "getTrackerDetails").mockResolvedValue({
+      legs: [],
+      status: "swapping",
+      transient: { estimatedTimeToComplete: 240 },
+    } as unknown as Awaited<ReturnType<typeof SwapKitApi.getTrackerDetails>>);
+    spies = [trackerSpy];
+
+    const history = useTransactionHistoryStore.getState();
+    const getTransaction = () => useTransactionHistoryStore.getState().transactions[0];
+
+    history.addTransaction({ chainId: ChainId.Ethereum, hash: "0x123", status: "pending", type: "swap" });
+    stops = [startTransactionTracking()];
+    await waitFor(() => getTransaction()?.checkCount === 1);
+
+    const { estimatedCompletionAt, id = "", lastCheckedAt = 0 } = getTransaction() ?? {};
+    expect(estimatedCompletionAt).toBe(lastCheckedAt + 240_000);
+
+    trackerSpy.mockResolvedValue({
+      legs: [],
+      status: "completed",
+      transient: { estimatedTimeToComplete: 240 },
+    } as unknown as Awaited<ReturnType<typeof SwapKitApi.getTrackerDetails>>);
+    history.updateTransaction(id, { nextCheckAt: 0 });
+    window.dispatchEvent(new Event("focus"));
+    await waitFor(() => getTransaction()?.status === "completed");
+
+    expect(getTransaction()?.status).toBe("completed");
+    expect(getTransaction()?.estimatedCompletionAt).toBeUndefined();
+  });
+
+  test("restarts the countdown only when the estimate changes", async () => {
+    const respondWith = (estimatedTimeToComplete: number) =>
+      ({ legs: [], status: "swapping", transient: { estimatedTimeToComplete } }) as unknown as Awaited<
+        ReturnType<typeof SwapKitApi.getTrackerDetails>
+      >;
+    const trackerSpy = spyOn(SwapKitApi, "getTrackerDetails").mockResolvedValue(respondWith(43));
+    spies = [trackerSpy];
+
+    const history = useTransactionHistoryStore.getState();
+    const getTransaction = () => useTransactionHistoryStore.getState().transactions[0];
+    const pollAgain = async (checkCount: number) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      history.updateTransaction(getTransaction()?.id ?? "", { nextCheckAt: 0 });
+      window.dispatchEvent(new Event("focus"));
+      await waitFor(() => getTransaction()?.checkCount === checkCount);
+      expect(getTransaction()?.checkCount).toBe(checkCount);
+    };
+
+    history.addTransaction({ chainId: ChainId.Avalanche, hash: "0x456", status: "pending", type: "swap" });
+    stops = [startTransactionTracking()];
+    await waitFor(() => getTransaction()?.checkCount === 1);
+    const firstCompletionAt = getTransaction()?.estimatedCompletionAt;
+    expect(firstCompletionAt).toBeDefined();
+
+    await pollAgain(2);
+    expect(getTransaction()?.estimatedCompletionAt).toBe(firstCompletionAt);
+
+    trackerSpy.mockResolvedValue(respondWith(13));
+    await pollAgain(3);
+    expect(getTransaction()?.estimatedCompletionAt).toBe((getTransaction()?.lastCheckedAt ?? 0) + 13_000);
+  });
+
   test("reloads the sell and buy chain balances when a swap completes", async () => {
     const trackerSpy = spyOn(SwapKitApi, "getTrackerDetails").mockResolvedValue({
       legs: [],
