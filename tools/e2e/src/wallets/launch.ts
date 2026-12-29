@@ -1,5 +1,5 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { type BrowserContext, chromium, type Page, type TestInfo } from "@playwright/test";
 import { type ExtensionName, ensureExtension, packagePath } from "../extensions";
 import { hasTestWallet, loadSeedPhrase, NO_WALLET, wrapInKeystore } from "../seed";
@@ -39,7 +39,6 @@ const browserOptions = () => ({
 });
 
 async function attachVideos(testInfo: TestInfo, videos: (string | undefined)[]) {
-  if (testInfo.status === testInfo.expectedStatus && !process.env.E2E_VIDEO) return;
   for (const [index, path] of videos.entries()) {
     if (path) await testInfo.attach(`video-${index}`, { contentType: "video/webm", path });
   }
@@ -83,54 +82,88 @@ async function getExtensionId(context: BrowserContext) {
   return new URL(worker.url()).host;
 }
 
+type ImportedWallet = {
+  extensionId: string;
+  name: ExtensionWalletName;
+  path: string;
+  profile: string;
+  version: string;
+};
+
+// The last wallet imported by this process. Its tests share the unpacked extension, whose path gives it its id
+let imported: ImportedWallet | undefined;
+
+// Importing takes longer than most tests, so it is done once per wallet and each test starts from a copy of the profile
+async function importWallet(name: ExtensionWalletName, seedPhrase: string) {
+  if (imported?.name === name) return imported;
+  if (imported) [imported.path, imported.profile].forEach(removeFolder);
+  imported = undefined;
+
+  const driver = EXTENSION_DRIVERS[name];
+  const { path, version } = ensureExtension(name);
+  const profile = createTempFolder(name);
+  let context: BrowserContext | undefined;
+  try {
+    context = await launchProfile(profile, path);
+    const extensionId = await getExtensionId(context);
+    // Trace snapshots and screencast frames would show the pasted seed: nothing is recorded during the import
+    await context.tracing.stopChunk().catch(() => {});
+    await driver.importSeed(context, extensionId, seedPhrase);
+    await closeBlank(context);
+    imported = { extensionId, name, path, profile, version };
+    return imported;
+  } catch (error) {
+    if (context) await closeBlank(context).catch(() => {});
+    [path, profile].forEach(removeFolder);
+    throw error;
+  }
+}
+
+function launchProfile(profile: string, extensionPath: string, videoDir?: string) {
+  return chromium.launchPersistentContext(profile, {
+    ...browserOptions(),
+    // Headless reports a tiny screen, and wallets that position their popup window against it fail to open it
+    args: [
+      `--disable-extensions-except=${extensionPath}`,
+      `--load-extension=${extensionPath}`,
+      "--screen-info={1920x1080}",
+    ],
+    channel: "chromium",
+    recordVideo: videoDir ? { dir: videoDir, size: viewport } : undefined,
+    viewport,
+  });
+}
+
+// Closing a context screenshots its pages for the failure report: blank them first so no typed seed is kept
+async function closeBlank(opened: BrowserContext) {
+  await Promise.all(opened.pages().map((page) => page.goto("about:blank").catch(() => page.close().catch(() => {}))));
+  // Closing fails when the recording was stopped and never resumed
+  await opened.tracing.startChunk().catch(() => {});
+  await opened.close();
+}
+
 async function launchExtension(
   name: ExtensionWalletName,
   seedPhrase: string,
   { testInfo, video }: LaunchOptions,
 ): Promise<LaunchedWallet> {
   testInfo.skip(!existsSync(packagePath(name)), `Run \`bun run extensions:download ${name}\` first`);
+  const { extensionId, path, profile: importedProfile, version } = await importWallet(name, seedPhrase);
   const driver = EXTENSION_DRIVERS[name];
-  const { path, version } = ensureExtension(name);
   testInfo.annotations.push({ description: `${name} ${version}`, type: "extension" });
 
-  // A fresh profile per test, so no state leaks between runs
+  // Its own copy per test, so no state leaks between them
   const profile = createTempFolder(name);
-  const removeFolders = () => [path, profile].forEach(removeFolder);
   const videoDir = testInfo.outputPath("video");
-  const launch = (record = false) =>
-    chromium.launchPersistentContext(profile, {
-      ...browserOptions(),
-      // Headless reports a tiny screen, and wallets that position their popup window against it fail to open it
-      args: [`--disable-extensions-except=${path}`, `--load-extension=${path}`, "--screen-info={1920x1080}"],
-      channel: "chromium",
-      recordVideo: record ? { dir: videoDir, size: viewport } : undefined,
-      viewport,
-    });
-
   let context: BrowserContext | undefined;
-  // Closing a context screenshots its pages for the failure report: blank them first so no typed seed is kept
-  const closeBlank = async (opened: BrowserContext) => {
-    await Promise.all(opened.pages().map((page) => page.goto("about:blank").catch(() => page.close().catch(() => {}))));
-    // Closing fails when the recording was stopped and never resumed
-    await opened.tracing.startChunk().catch(() => {});
-    await opened.close();
-  };
 
   try {
-    const importing = await launch();
-    context = importing;
-    const extensionId = await getExtensionId(importing);
-    // Trace snapshots and screencast frames would show the pasted seed: nothing is recorded during the import
-    await importing.tracing.stopChunk().catch(() => {});
-    await driver.importSeed(importing, extensionId, seedPhrase).catch(async (error) => {
-      await closeBlank(importing);
-      throw error;
+    cpSync(importedProfile, profile, {
+      filter: (source) => !basename(source).startsWith("Singleton"),
+      recursive: true,
     });
-
-    // Extensions only open approval windows reliably after a restart that follows the import.
-    // Recording starts here so the seed phrase typed during the import never ends up in a video.
-    await closeBlank(importing);
-    const ready = await launch(video);
+    // Recording starts here so the seed phrase typed during the import never ends up in a video
+    const ready = await launchProfile(profile, path, video ? videoDir : undefined);
     context = ready;
     const opened: { at: number; page: Page }[] = [];
     ready.on("page", (page) => opened.push({ at: Date.now(), page }));
@@ -139,7 +172,8 @@ async function launchExtension(
 
     return {
       async close() {
-        await ready.close().finally(removeFolders);
+        await ready.close().finally(() => removeFolder(profile));
+        if (!video) return;
 
         // Each tab and wallet window is its own video; the timeline lets them be lined up afterwards
         const timeline = await Promise.all(
@@ -156,7 +190,7 @@ async function launchExtension(
     };
   } catch (error) {
     await context?.close().catch(() => {});
-    removeFolders();
+    removeFolder(profile);
     throw error;
   }
 }
