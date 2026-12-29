@@ -77,6 +77,11 @@ function useSelectedAsset(assets: AssetValue[], initialAsset?: string) {
   return { assetId, selectedBalance, setAssetId, shownAsset: selectedBalance ?? getUnavailableAsset(assetId) };
 }
 
+// The form belongs to the account it was opened with, so a changed account needs a new one.
+function getRetry(error: unknown, backToForm: () => void, onExit: () => void) {
+  return error instanceof SenderChangedError ? onExit : backToForm;
+}
+
 export function SendFlow({
   address: sender,
   chain,
@@ -276,7 +281,7 @@ export function SendFlow({
         failure={getSendFailure(sendError)}
         kind={step}
         onExit={onExit}
-        onRetry={sendError instanceof SenderChangedError ? onExit : backToForm}
+        onRetry={getRetry(sendError, backToForm, onExit)}
         walletName={submitted?.walletName ?? walletName}
       />
     );

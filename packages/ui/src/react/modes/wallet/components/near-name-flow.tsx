@@ -29,6 +29,11 @@ import { CardLine, SendCard } from "./send-card";
 
 type Outcome = { kind: "registered"; txHash: string } | Exclude<NearNameFailure, { kind: "form" }>;
 
+function getRegisterLabel(accountId: string, hasName: boolean, hasEnoughBalance: boolean) {
+  if (!hasEnoughBalance) return "Not enough NEAR";
+  return hasName ? `Register ${accountId}` : "Register name";
+}
+
 export function NearNameFlow({
   chain,
   balances,
@@ -198,9 +203,7 @@ export function NearNameFlow({
           onClick={() => void register()}
           size="block"
           variant="primary">
-          <span className="sk-ui-truncate">
-            {!hasEnoughBalance ? "Not enough NEAR" : label && !issue ? `Register ${accountId}` : "Register name"}
-          </span>
+          <span className="sk-ui-truncate">{getRegisterLabel(accountId, !!label && !issue, hasEnoughBalance)}</span>
         </Button>
       }
       onBack={onBack}
