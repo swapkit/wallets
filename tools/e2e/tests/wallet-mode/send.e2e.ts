@@ -1,6 +1,6 @@
 import { Chain } from "@swapkit/helpers";
 import { formatUnits } from "ethers";
-import { getChainName } from "../../../../packages/ui/src/react/lib/chain-catalog";
+import { CHAIN_CATALOG, getChainName } from "../../../../packages/ui/src/react/lib/chain-catalog";
 import { requireApi } from "../../src/api";
 import { readHolding } from "../../src/balances";
 import { secondAccount } from "../../src/chains/recipients";
@@ -17,19 +17,20 @@ const mainCoins = (...chains: SendChain[]): RealSend[] =>
   chains.map((chain) => ({ chain, sent: SEND_AMOUNTS[chain].sent }));
 
 const WALLETS: { sends: RealSend[]; walletName: WalletName }[] = [
-  {
-    sends: [
-      ...mainCoins(Chain.Base, Chain.Solana, Chain.Tron, Chain.Sui, Chain.Ton, Chain.Starknet),
-      { chain: Chain.Bitcoin, sent: "0.00004" },
-    ],
-    walletName: "okx",
-  },
+  // First, because it is what funds the TON account of OKX
   {
     sends: [
       ...mainCoins(...(Object.keys(SEND_AMOUNTS) as SendChain[]).filter((chain) => chain !== Chain.Starknet)),
       ...TOKEN_SENDS,
     ],
     walletName: "keystore",
+  },
+  {
+    sends: [
+      ...mainCoins(Chain.Base, Chain.Solana, Chain.Tron, Chain.Sui, Chain.Ton, Chain.Starknet),
+      { chain: Chain.Bitcoin, sent: "0.00004" },
+    ],
+    walletName: "okx",
   },
   { sends: mainCoins(Chain.BinanceSmartChain, Chain.Solana, Chain.Bitcoin), walletName: "trust" },
   { sends: mainCoins(Chain.Ethereum, Chain.Solana), walletName: "metamask" },
@@ -58,7 +59,9 @@ for (const { sends, walletName } of WALLETS) {
       test.info().skip(wanted.length === 0, "None of E2E_CHAINS");
       const matrix = new Matrix(walletName, "real sends");
       const mode = new WalletMode(widget);
-      await widget.openWalletMode([...new Set(wanted.map(({ chain }) => chain))]);
+      // OKX takes a while to have its TON account, and connecting every chain gives it that time
+      const chains = walletName === "okx" ? CHAIN_CATALOG : wanted;
+      await widget.openWalletMode([...new Set(chains.map(({ chain }) => chain))]);
       await mode.connectAllChains();
 
       // Two sends of a chain at once would mix their balances
