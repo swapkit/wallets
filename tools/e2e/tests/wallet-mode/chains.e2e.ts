@@ -104,8 +104,11 @@ async function checkChain({ balances, chain, matrix, mode, own, walletName }: Ch
     matrix.untested(name, "address", `Set E2E_ADDRESS_${walletName.toUpperCase()}_${chain} to check it`);
   else
     await matrix.check(name, "address", () => {
-      expect(expected.map((candidate) => candidate.toLowerCase())).toContain(address.toLowerCase());
-      return Promise.resolve(expected.includes(address) ? "" : "shown in lowercase, without its checksum");
+      const exact = expected.includes(address);
+      // Only EVM addresses mean the same in any case
+      if (isEvm(chain)) expect(expected.map((candidate) => candidate.toLowerCase())).toContain(address.toLowerCase());
+      else expect(expected).toContain(address);
+      return Promise.resolve(exact ? "" : "shown in lowercase, without its checksum");
     });
 
   const { gas, status } = await balances.of(chain, address);
