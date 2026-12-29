@@ -2,6 +2,7 @@ import { Chain } from "@swapkit/helpers";
 import { getChainName } from "../../../../packages/ui/src/react/lib/chain-catalog";
 import { requireApi } from "../../src/api";
 import { addressAtPath } from "../../src/chains/addresses";
+import { waitForSuccessfulTransaction } from "../../src/chains/evm";
 import { BUNDLED_WIDGET } from "../../src/env";
 import { expect, test } from "../../src/fixtures";
 import { reportTransaction } from "../../src/links";
@@ -56,9 +57,14 @@ for (const { chains, walletName } of WALLETS) {
 
         await matrix.check(name, "sends", async () => {
           const link = await sendFrom(mode, name, sent, recipientOn(chain, address, widget.wallet.seedPhrase()));
-          await expect
-            .poll(() => balances.fresh(chain, address), { intervals: [5_000], timeout: 5 * 60_000 })
-            .toBeLessThan(before);
+          // Trust pays the fee itself on BNB Chain, and then the balance stays the same
+          if (chain === Chain.BinanceSmartChain) {
+            const { from, status } = await waitForSuccessfulTransaction(chain, link.split("/").at(-1) ?? "");
+            expect({ from, status }).toEqual({ from: address, status: 1 });
+          } else
+            await expect
+              .poll(() => balances.fresh(chain, address), { intervals: [5_000], timeout: 5 * 60_000 })
+              .toBeLessThan(before);
           return link;
         });
       }
