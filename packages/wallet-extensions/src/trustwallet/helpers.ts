@@ -3,11 +3,10 @@ import { Chain, type EVMChain, prepareNetworkSwitch, SwapKitError, WalletOption 
 import type { SolanaProvider } from "@swapkit/toolboxes/solana";
 import { Transaction } from "@swapkit/utxo-signer";
 import type { Eip1193Provider } from "ethers";
+import { createSolanaMessageSigner, createTronMessageSigner } from "../helpers/messageSigning";
 import { applySolanaSignatures, type SolanaTransaction, solanaMessageOf } from "../helpers/solanaSigner";
-import { canConnectTon, getTonConnectWallet } from "../helpers/tonConnect";
 import { createTronSigner } from "../helpers/tronSigner";
 import { getUtxoScriptTypeParams } from "../helpers/utxoScriptType";
-import type { TonConnectBridge } from "../types";
 import type {
   TrustWalletBtcProvider,
   TrustWalletProvider,
@@ -34,13 +33,6 @@ export function providersNotFoundError(chains: Chain[]) {
   return new SwapKitError({
     errorKey: "wallet_provider_not_found",
     info: { chains, injected: Object.keys(getTrustWallet()), wallet: WalletOption.TRUSTWALLET_WEB },
-  });
-}
-
-function mainnetOnlyError(chain: Chain) {
-  return new SwapKitError({
-    errorKey: "wallet_chain_not_supported",
-    info: { chain, message: "Mainnet only", wallet: WalletOption.TRUSTWALLET_WEB },
   });
 }
 
@@ -139,7 +131,13 @@ async function getSolanaWalletMethods(provider: TrustWalletSolanaProvider) {
     signTransaction,
   };
 
-  return { ...getSolanaToolbox({ signer }), address };
+  const signMessage = createSolanaMessageSigner({
+    address,
+    sign: provider.signMessage && (async (bytes: Uint8Array) => (await provider.signMessage?.(bytes))?.signature),
+    wallet: WalletOption.TRUSTWALLET_WEB,
+  });
+
+  return { ...getSolanaToolbox({ signer }), address, signing: { message: !!signMessage }, signMessage };
 }
 
 async function getTronWalletMethods(provider: TrustWalletTronProvider) {
@@ -176,16 +174,14 @@ async function getTronWalletMethods(provider: TrustWalletTronProvider) {
     walletName: "Trust Wallet",
   });
 
-  return { ...getTronToolbox({ signer }), address };
-}
-
-function getTonWalletMethods(bridge: TonConnectBridge) {
-  return getTonConnectWallet({
-    bridge,
-    mainnetOnlyError: () => mainnetOnlyError(Chain.Ton),
-    noAccountError: () => noAccountsError(Chain.Ton),
+  const { trx } = tronWeb;
+  const signMessage = createTronMessageSigner({
+    address,
+    signMessageV2: trx.signMessageV2?.bind(trx),
     wallet: WalletOption.TRUSTWALLET_WEB,
   });
+
+  return { ...getTronToolbox({ signer }), address, signing: { message: !!signMessage }, signMessage };
 }
 
 // Resolves to nothing when this Trust Wallet does not inject the chain, so the caller can leave it out
@@ -197,8 +193,6 @@ export function getNonEvmWalletMethods(chain: Chain): Promise<WalletMethodsWithA
       return wallet.bitcoin && getBitcoinWalletMethods(wallet.bitcoin);
     case Chain.Solana:
       return wallet.solana && getSolanaWalletMethods(wallet.solana);
-    case Chain.Ton:
-      return canConnectTon(wallet.tonBridge) ? getTonWalletMethods(wallet.tonBridge) : undefined;
     case Chain.Tron: {
       const provider = wallet.tronLink ?? wallet.tron;
       return provider && getTronWalletMethods(provider);

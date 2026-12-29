@@ -256,29 +256,14 @@
       "types": "./dist/types/xaman/index.d.ts"
     }
   },
-  "files": [
-    "dist/",
-    "src/"
-  ],
+  "files": ["dist/", "src/"],
   "homepage": "https://github.com/swapkit/wallets",
   "license": "SEE LICENSE IN LICENSE",
   "name": "@swapkit/wallets",
-  "peerDependencies": {
-    "near-api-js": "^7.5.3"
-  },
-  "peerDependenciesMeta": {
-    "near-api-js": {
-      "optional": true
-    }
-  },
-  "publishConfig": {
-    "access": "public"
-  },
-  "repository": {
-    "directory": "packages/wallets",
-    "type": "git",
-    "url": "git+https://github.com/swapkit/wallets.git"
-  },
+  "peerDependencies": { "near-api-js": "^7.5.3" },
+  "peerDependenciesMeta": { "near-api-js": { "optional": true } },
+  "publishConfig": { "access": "public" },
+  "repository": { "directory": "packages/wallets", "type": "git", "url": "git+https://github.com/swapkit/wallets.git" },
   "scripts": {
     "build": "bun run ./build.ts",
     "build:clean": "rm -rf dist && bun run ./build.ts",
@@ -287,5 +272,5 @@
     "type-check:go": "tsgo"
   },
   "type": "module",
-  "version": "7.1.0"
+  "version": "7.1.1"
 }

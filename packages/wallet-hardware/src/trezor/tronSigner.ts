@@ -111,7 +111,7 @@ export function getTronSigner({
       if (!result.success) {
         throw new SwapKitError({
           errorKey: "wallet_trezor_failed_to_get_address",
-          info: { chain: Chain.Tron, derivationPath, error: result.payload.error },
+          info: { chain: Chain.Tron, derivationPath, error: result.error.message },
         });
       }
 
@@ -138,7 +138,7 @@ export function getTronSigner({
       if (!result.success) {
         throw new SwapKitError({
           errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain: Chain.Tron, error: result.payload.error },
+          info: { chain: Chain.Tron, error: result.error.message },
         });
       }
 

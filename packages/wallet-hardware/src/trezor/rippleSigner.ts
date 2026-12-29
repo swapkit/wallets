@@ -67,7 +67,7 @@ export function getRippleSigner({ derivationPath }: { derivationPath: Derivation
     if (!result.success) {
       throw new SwapKitError({
         errorKey: "wallet_trezor_failed_to_get_address",
-        info: { chain: Chain.Ripple, derivationPath, error: result.payload.error },
+        info: { chain: Chain.Ripple, derivationPath, error: result.error.message },
       });
     }
 
@@ -88,7 +88,7 @@ export function getRippleSigner({ derivationPath }: { derivationPath: Derivation
     if (!result.success) {
       throw new SwapKitError({
         errorKey: "wallet_trezor_failed_to_sign_transaction",
-        info: { chain: Chain.Ripple, error: result.payload.error },
+        info: { chain: Chain.Ripple, error: result.error.message },
       });
     }
 

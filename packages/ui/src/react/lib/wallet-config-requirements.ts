@@ -63,13 +63,12 @@ export const WALLET_CONFIG_REQUIREMENTS: Partial<Record<WalletOption, WalletConf
     required: [{ label: "Manifest URL", path: "integrations.tonConnect.manifestUrl" }],
   },
   [WalletOption.TREZOR]: {
-    link: "https://connect.trezor.io/9/methods/other/init/",
+    link: "https://connect.trezor.io/10/methods/other/init/",
+    // Trezor Suite shows these when asking the user to approve the app; empty fields fall back to SwapKit's
     recommended: [
-      { label: "Email", path: "integrations.trezor.email" },
-      { label: "App URL", path: "integrations.trezor.appUrl" },
+      { label: "App Name", path: "integrations.trezor.appName" },
+      { label: "App Icon URL", path: "integrations.trezor.appIcon" },
     ],
-    // Trezor SDK falls back to empty fields, but TrezorConnect will reject
-    // them at runtime. Treat as soft-required from our perspective.
     required: [],
   },
   [WalletOption.COINBASE_WEB]: {

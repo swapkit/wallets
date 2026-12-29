@@ -2,7 +2,6 @@ import type { AccountData, Algo, AminoSignResponse, OfflineAminoSigner, StdSignD
 import { base64, hex } from "@scure/base";
 import { Chain, type CosmosChain, filterSupportedChains, SKConfig, SwapKitError, WalletOption } from "@swapkit/helpers";
 import type { NearSigner } from "@swapkit/toolboxes/near";
-import type { TronSignedTransaction, TronSigner, TronTransaction } from "@swapkit/toolboxes/tron";
 import { type ChainSigningSupport, createWallet, getWalletSupportedChains } from "@swapkit/wallet-core";
 import type { WalletConnectModal } from "@walletconnect/modal";
 import type SignClientClient from "@walletconnect/sign-client";
@@ -20,6 +19,7 @@ import {
 import { getEVMSigner } from "./evmSigner";
 import { chainToChainId, getApprovedChainAccounts } from "./helpers";
 import { getConnectionNamespaces } from "./namespaces";
+import { createTronSigner } from "./tronSigner";
 import type { ClientMetadata } from "./types";
 
 export * from "./constants";
@@ -419,29 +419,7 @@ async function getToolbox<T extends (typeof WC_SUPPORTED_CHAINS)[number]>({
     case Chain.Tron: {
       const { getTronToolbox } = await import("@swapkit/toolboxes/tron");
 
-      // Create a Tron signer that uses WalletConnect
-      const signer: TronSigner = {
-        getAddress() {
-          return Promise.resolve(address);
-        },
-
-        async signTransaction(transaction: TronTransaction) {
-          const session = walletconnect.session;
-          if (!session) {
-            throw new SwapKitError("wallet_walletconnect_connection_not_established");
-          }
-
-          const signedTx = await walletconnect.client.request({
-            chainId: chainToChainId(Chain.Tron),
-            request: { method: DEFAULT_TRON_METHODS.TRON_SIGN_TRANSACTION, params: { transaction } },
-            topic: session.topic,
-          });
-
-          return signedTx as TronSignedTransaction;
-        },
-      };
-
-      const toolbox = getTronToolbox({ signer });
+      const toolbox = getTronToolbox({ signer: createTronSigner({ address, walletconnect }) });
 
       return toolbox;
     }

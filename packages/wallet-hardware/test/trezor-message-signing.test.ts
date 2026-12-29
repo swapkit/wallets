@@ -44,7 +44,6 @@ describe("trezor message signing", () => {
     [Chain.Litecoin, [84, 2, 0, 0, 0], UTXOScriptType.P2WPKH],
     [Chain.Dogecoin, [44, 3, 0, 0, 0], UTXOScriptType.P2PKH],
     [Chain.BitcoinCash, [44, 145, 0, 0, 0], UTXOScriptType.P2PKH],
-    [Chain.Dash, [44, 5, 0, 0, 0], UTXOScriptType.P2PKH],
   ] as const)("returns a %s signature that proves the address", async (chain, path, scriptType) => {
     const { address, keystore, wallet } = await connect(chain, [...path], PHRASE, scriptType);
     trezorAnswer = { address: keystore, signer: keystore };

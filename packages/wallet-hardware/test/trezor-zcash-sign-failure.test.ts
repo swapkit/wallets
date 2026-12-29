@@ -12,7 +12,7 @@ import {
 } from "@swapkit/utxo-signer";
 
 const signTransaction = mock(() =>
-  Promise.resolve({ payload: { code: "Failure_DataError", message: "Not enough funds" }, success: false }),
+  Promise.resolve({ error: { code: "Failure_DataError", message: "Not enough funds" }, success: false }),
 );
 
 mock.module("@trezor/connect-web", () => ({
@@ -76,7 +76,7 @@ describe("a Trezor refusing to sign a Zcash transaction", () => {
       chain: Chain.Zcash,
       code: "Failure_DataError",
       derivationPath,
-      message: "Not enough funds",
+      error: "Not enough funds",
       request: {
         branchId: ZcashConsensusBranchId.NU6,
         expiry: 0,

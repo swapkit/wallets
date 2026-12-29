@@ -1,5 +1,14 @@
 # @swapkit-dev/wallets
 
+## 7.1.1
+
+### Patch Changes
+
+- [#311](https://github.com/swapkit/wallets/pull/311) [`4db6764`](https://github.com/swapkit/wallets/commit/4db67645ba4a12b78380f47b30bf08bedaa5e9e9) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - OneKey can now sign messages on Bitcoin, Solana and Tron, so its users can cancel limit orders on those chains (via @swapkit/wallet-extensions@5.1.0)
+- [#309](https://github.com/swapkit/wallets/pull/309) [`f11f759`](https://github.com/swapkit/wallets/commit/f11f7596b90e0ef0b45dbb8ef722d24fc0dc8809) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Trust Wallet connects when every chain is selected: TON, which neither the extension nor the mobile app could connect, is no longer offered, and a chain that fails to connect no longer fails the whole connection (via @swapkit/wallet-extensions@5.1.0)
+- [#265](https://github.com/swapkit/wallets/pull/265) [`3978812`](https://github.com/swapkit/wallets/commit/39788128238e9b13806a6e92263c05db2491048e) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Trezor runs on Trezor Connect 10. Approvals, PIN and passphrase now happen in Trezor Suite (desktop when it is running, Suite Web otherwise) instead of the old Connect popup. The `coreMode` setting accepts `auto`, `suite-desktop` or `suite-web`, and Suite's permission prompt shows an `appIcon`, which defaults to the SwapKit emblem. The `popup`, `connectSrc`, `lazyLoad`, `transports`, `transportReconnect`, `pendingTransportEvent` and `interactionTimeout` settings are no longer used. (via @swapkit/wallet-hardware@7.1.0)
+- [#317](https://github.com/swapkit/wallets/pull/317) [`4304535`](https://github.com/swapkit/wallets/commit/4304535bf271cb8dfbc82bf62b7ce861dcfd781b) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Trezor no longer offers Dash. Trezor Connect 10 removed the coin, so connecting it failed with "Coin not found". (via @swapkit/wallet-hardware@7.1.0)
+
 ## 7.1.0
 
 ### Minor Changes

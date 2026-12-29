@@ -21,7 +21,7 @@ export function isNonProductionNodeEnv(): boolean {
 // check alone hides the request-params tooling exactly where the team tests
 // it. These SwapKit-owned hosts opt in explicitly; the prod studio and
 // customer embeds are never in this list.
-const DEV_TOOLING_HOSTS = ["widget-dev.swapkit.dev", "widget-stage.swapkit.dev"];
+const DEV_TOOLING_HOSTS = ["widget-dev.swapkit.dev", "widget-stage.swapkit.dev", "dashboard-dev.swapkit.dev"];
 
 // Per-PR studio previews on Cloud Run, named in swapkit/devops infrastructure/widget/previews.
 const STUDIO_PREVIEW_HOST = /^pr-\d+---widget-studio-preview-[a-z0-9-]+\.[a-z0-9-]+\.run\.app$/;
