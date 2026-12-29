@@ -20,7 +20,7 @@ export const test = base.extend<Options & Fixtures>({
       testInfo.skip(Object.keys(funds).length > 0 && !hasTestWallet(), NO_WALLET);
       for (const [asset, amount] of Object.entries(funds) as [Asset, string][]) {
         await ensureFunds(asset, amount, async (buy) => {
-          const { close, wallet } = await launchWallet("keystore", { testInfo, video: true });
+          const { close, wallet } = await launchWallet("keystore", { testInfo, video: !!process.env.E2E_VIDEO });
           try {
             await withWidget(wallet, testInfo, `funding-${asset.split("-")[0]}`, buy);
           } finally {

@@ -29,7 +29,7 @@ Add part of a path to run less: `bun run test sign`, `bun run test:all history/o
 | `SWAPKIT_API_ENV=dev` | Uses the dev API |
 | `E2E_MAX_SPEND_USD` | Most a run may swap in total, 50 by default |
 | `E2E_NEAR_NAME` | A .near name of the test wallet, without `.near`, for `near-name`. If nobody has it, the test registers it for good |
-| `E2E_VIDEO=1` | Keeps the video of the tests that pass too, slowing each step down and holding each signing result for two seconds. |
+| `E2E_VIDEO=1` | Records a video of each test, slowing each step down and holding each signing result for two seconds. |
 | `E2E_RPC_<CHAIN>` | Your own node for a chain, by its SwapKit name: `E2E_RPC_ETH`, `E2E_RPC_AVAX`, `E2E_RPC_SOL`... See "Own nodes" |
 | `E2E_BLOCKBOOK_<CHAIN>` | Your own Blockbook for `BTC`, `BCH`, `LTC`, `DOGE`, `DASH` or `ZEC`, the part before `/api/v2` |
 | `E2E_ADDRESS_<WALLET>_<CHAIN>` | The address a wallet shows on a chain where it does not come from the seed alone, for example `E2E_ADDRESS_OKX_TON`. Note it once and the suite checks that it never changes; without it that check shows as ➖ |
@@ -72,7 +72,7 @@ test("the time left of an own swap appears, goes down and disappears", { tag: "@
 
 ## Results
 
-- **Failed**: something to look at. Traces, videos and console errors are in the report.
+- **Failed**: something to look at. Traces and console errors are in the report; run it again with `E2E_VIDEO=1` for a video.
 - **Skipped**: could not be checked, for example because the provider is not quoting the pair or an extension is not downloaded. The reasons are listed at the end of the run.
 
 The run ends with a link per transaction, also in `test-results/links.md`: the SwapKit tracker for swaps, the explorer for the rest.
@@ -85,7 +85,7 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 | --- | --- |
 | `chains` | On every chain the widget offers for the wallet: it connects, the address belongs to the seed, the balance is the one the API gives, Receive shows that address, and Send is blocked for a wrong address or more than the balance. Where there are funds, a send also reaches the review with a fee that matches its network. Then refresh, reconnect after a reload and disconnect |
 | `send` | Real sends with Trust, Phantom, Keplr and TronLink. Run apart with `bun run test:wallet-mode:send` |
-| `address-path` | The keystore wallet moves to the next account of each chain and gets the address of that path |
+| `address-path` | The keystore wallet moves to the next account on one chain per family and gets the address of that path |
 
 - **`send` spends real funds**: each wallet sends a few cents to itself, so a run only costs the fees. Tron does not allow that, so there it goes to the second account of the same seed. The suite does not buy what is missing.
 - **Phantom needs its own server.** Where that is blocked it cannot reach Ethereum and refuses Solana as unsafe, so both are left untested.
@@ -93,7 +93,7 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 - **It needs `SWAPKIT_WIDGET_ID` and `SWAPKIT_WIDGET_KEY`** for the balances.
 - **One wallet**: `bun run test:wallet-mode -g "metamask works"`.
 - **MetaMask is not checked on the networks it does not have by default**, such as Avalanche or Gnosis: they show as ➖ until the widget can add them (API-4968).
-- **Every wallet gets the test wallet**, so keep only small amounts in it. The browser profile of each extension is a temporary folder with a random password: it is deleted when the test ends, and what a killed run leaves behind is deleted by the next one.
+- **Every wallet gets the test wallet**, so keep only small amounts in it. Each extension is imported once and every test starts from a copy of that browser profile. They are temporary folders with a random password: the copy is deleted when its test ends and the original at the end of the run at the latest. What a killed run leaves behind is deleted by the next one.
 - **Run at most two at a time**: with more, wallets answer late and tests fail for it.
 
 ## Tests that do not pass yet

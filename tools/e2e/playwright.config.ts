@@ -20,7 +20,12 @@ export default defineConfig({
   testDir: "tests",
   testMatch: "**/*.e2e.ts",
   timeout: 10 * 60_000,
-  use: { actionTimeout: 20_000, screenshot: "only-on-failure", trace: "retain-on-failure", video: "retain-on-failure" },
+  use: {
+    actionTimeout: 20_000,
+    screenshot: "only-on-failure",
+    trace: "retain-on-failure",
+    video: process.env.E2E_VIDEO ? "on" : "off",
+  },
   webServer: process.env.E2E_WIDGET_URL
     ? undefined
     : {
