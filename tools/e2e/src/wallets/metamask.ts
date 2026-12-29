@@ -1,17 +1,9 @@
 import { expect } from "@playwright/test";
-import { approveInPopup, escapeRegExp, unlockIfLocked } from "../popup";
 import { pasteSecret } from "../seed";
 import { simpleDriver } from "./simple";
-import { EXTENSION_PASSWORD, type WalletDriver } from "./types";
+import { EXTENSION_PASSWORD } from "./types";
 
-const signaturePopup = (message: string, label: "Confirm" | "Cancel") => ({
-  contains: new RegExp(`Sign message[^]*${escapeRegExp(message)}`),
-  labels: [label],
-  mouse: true,
-  prepare: unlockIfLocked,
-});
-
-const driver = simpleDriver({
+export const metamask = simpleDriver({
   approveLabels: ["Connect", "Confirm"],
   async importSeed(context, extensionId, seed) {
     const page = await context.newPage();
@@ -45,19 +37,10 @@ const driver = simpleDriver({
     await page.close();
   },
   popupPath: "sidepanel.html",
+  signature: { heading: "Sign message", mouse: true },
   staysOpen: true,
   transactionLabels: ["Confirm", "Approve"],
   unlockedText: "Receive",
   walletOption: "METAMASK",
   widgetLabel: "MetaMask",
 });
-
-export const metamask: WalletDriver = {
-  ...driver,
-  async approveSignature(context, extensionId, message) {
-    await approveInPopup(context, extensionId, signaturePopup(message, "Confirm"));
-  },
-  async rejectSignature(context, extensionId, message) {
-    await approveInPopup(context, extensionId, signaturePopup(message, "Cancel"));
-  },
-};

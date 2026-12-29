@@ -90,9 +90,13 @@ type ChainCheck = {
 
 async function checkChain({ balances, chain, matrix, mode, own, walletName }: ChainCheck) {
   const name = getChainName(chain);
-  if (!(await matrix.check(name, "connect", () => mode.openChain(name)))) return;
+  let address = "";
+  const connected = await matrix.check(name, "connect", async () => {
+    await mode.openChain(name);
+    address = await mode.shownAddress();
+  });
+  if (!connected) return;
 
-  const address = await mode.shownAddress();
   const dependsOnWallet = chain === Chain.Starknet || (chain === Chain.Ton && walletName !== "keystore");
   const noted = notedAddress(walletName, chain);
   const expected = dependsOnWallet ? [noted ?? ""] : own;
@@ -112,17 +116,16 @@ async function checkChain({ balances, chain, matrix, mode, own, walletName }: Ch
     await expect.poll(async () => Math.abs((await mode.shownBalance()) - gas)).toBeLessThanOrEqual(gas / 10_000);
   });
 
-  const received = await matrix.check(name, "receive", async () => {
+  await matrix.check(name, "receive", async () => {
     await mode.drawer.getByRole("button", { exact: true, name: "Receive" }).click();
     await expect(mode.drawer.getByRole("img", { name: `QR code of your ${name} address` })).toBeVisible();
     await expect(mode.drawer.getByText(address, { exact: true })).toBeVisible();
-    await mode.drawer.getByRole("button", { name: "Back" }).click();
   });
 
-  // A failure can leave its screen open, and the next check needs the chain's own
-  if (!received) await mode.openChain(name);
-
-  await matrix.check(name, "more actions", () => mode.moreActions());
+  await matrix.check(name, "more actions", async () => {
+    await mode.openChain(name);
+    return mode.moreActions();
+  });
 
   if (!canSendOnChain(chain)) return matrix.untested(name, "send is blocked", "The widget has no sends on this chain");
   const send = new SendForm(mode.widget);

@@ -43,18 +43,24 @@ export class Widget {
 
     // The playground reads its settings from localStorage, same as a user who configured it
     this.walletMode = setup.modes?.includes("wallet") ?? false;
-    const formValues = {
-      devApiUrl: API_URL,
+    await this.load({
       // Wallet and limit modes only exist in develop mode, which calls devApiUrl whichever API that is
       developMode: USE_DEV_API || this.walletMode || !!setup.modes?.includes("limit"),
       enabledChains: setup.chains,
-      enabledWalletOptions: [this.wallet.driver.walletOption],
       inputAsset: setup.inputAsset,
       ...(setup.modes && { modes: setup.modes }),
       outputAsset: setup.outputAsset,
+    });
+  }
+
+  private async load(settings: Record<string, unknown>) {
+    const formValues = {
+      devApiUrl: API_URL,
+      enabledWalletOptions: [this.wallet.driver.walletOption],
       useApiKeyAuth: false,
       widgetId: WIDGET_ID,
       widgetKey: WIDGET_KEY,
+      ...settings,
       ...NODE_SETTINGS,
     };
     await this.page.addInitScript((values) => {
@@ -76,26 +82,14 @@ export class Widget {
     await this.wallet.context.route(manifestUrl, (route) =>
       route.fulfill({ json: { iconUrl: `${WIDGET_URL}/swapkit-emblem.svg`, name: "SwapKit e2e", url: WIDGET_URL } }),
     );
-    const formValues = {
+    this.walletMode = true;
+    await this.load({
       allowDerivationSelection: addressPath,
-      devApiUrl: API_URL,
       developMode: true,
       enabledChains: chains,
-      enabledWalletOptions: [this.wallet.driver.walletOption],
       integrations: { tonConnect: { manifestUrl } },
       modes: ["swap", "wallet"],
-      useApiKeyAuth: false,
-      widgetId: WIDGET_ID,
-      widgetKey: WIDGET_KEY,
-      ...NODE_SETTINGS,
-    };
-    this.walletMode = true;
-    await this.page.addInitScript((values) => {
-      if (!localStorage.getItem("formValues")) localStorage.setItem("formValues", values);
-    }, JSON.stringify(formValues));
-
-    await this.page.goto(WIDGET_URL);
-    await expect(this.panel.getByText("Pay")).toBeVisible({ timeout: 60_000 });
+    });
   }
 
   async connect(...chainNames: string[]) {
