@@ -21,10 +21,14 @@ export function readChainUrls(prefix: string, isChain: (chain: string) => boolea
 
 const rpcUrls = readChainUrls("E2E_RPC_", isKnownChain);
 const blockbookUrls = readChainUrls("E2E_BLOCKBOOK_", isBlockbookChain);
-const hasOwnNodes = Object.keys({ ...rpcUrls, ...blockbookUrls }).length > 0;
+const ownNodes = [...Object.values(rpcUrls), ...Object.values(blockbookUrls)];
+
+export const hideNodeUrls = (text: string) =>
+  ownNodes.reduce((shown, url) => shown.replaceAll(url, "[own node]"), text);
 
 // For the reads the suite makes itself, outside the widget
 applyWidgetSdkConfig({ rpcUrls, utxoDataProviders: blockbookProvidersFromUrls(blockbookUrls) }, true);
 
 // The widget only takes its own nodes in develop mode
-export const NODE_SETTINGS = hasOwnNodes ? { developMode: true, rpcUrls, utxoDataProviders: blockbookUrls } : {};
+export const NODE_SETTINGS =
+  ownNodes.length > 0 ? { developMode: true, rpcUrls, utxoDataProviders: blockbookUrls } : {};
