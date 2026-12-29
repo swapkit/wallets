@@ -1,0 +1,55 @@
+import { expect } from "@playwright/test";
+import { assertMaySpend } from "../spending";
+import type { Widget } from "./widget";
+
+// The wallet-mode Send screen; only confirm() broadcasts
+export class SendForm {
+  constructor(readonly widget: Widget) {}
+
+  get screen() {
+    return this.widget.drawer;
+  }
+
+  get continueButton() {
+    return this.screen.getByRole("button", {
+      name: /^(Review|Not enough .+|Enter an amount|Add an address to continue|Checking address…|Estimating fee…)$/,
+    });
+  }
+
+  async fill({ amount, recipient }: { amount: string; recipient?: string }) {
+    await this.screen.getByRole("textbox", { name: "Amount" }).fill(amount);
+    if (recipient !== undefined) await this.screen.getByRole("textbox", { name: "To" }).fill(recipient);
+  }
+
+  // Settled once the address is checked and the fee estimated
+  async settledButton() {
+    await expect(this.continueButton).not.toHaveText(/…$/, { timeout: 30_000 });
+    return this.continueButton;
+  }
+
+  async reviewedFee() {
+    await (await this.settledButton()).click();
+    const dialog = this.widget.page.getByRole("dialog", { name: "Confirm send" });
+    const fee = await dialog
+      .getByRole("listitem")
+      .filter({ hasText: /^Network fee/ })
+      .textContent();
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(dialog).toBeHidden();
+    return fee?.replace("Network fee", "").trim();
+  }
+
+  // The keystore wallet proves in the browser, which takes minutes the first time
+  async confirm() {
+    assertMaySpend();
+    await (await this.settledButton()).click();
+    await this.widget.page
+      .getByRole("dialog", { name: "Confirm send" })
+      .getByRole("button", { name: "Confirm send" })
+      .click();
+    const outcome = this.screen.getByText("Payment sent").or(this.screen.getByRole("button", { name: "Try again" }));
+    await expect(outcome).toBeVisible({ timeout: 10 * 60_000 });
+    if (await this.screen.getByRole("button", { name: "Try again" }).isVisible())
+      throw new Error(`The send failed: ${await this.screen.textContent()}`);
+  }
+}
