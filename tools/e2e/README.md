@@ -67,7 +67,7 @@ test.use({ funds: TEST_FUNDS["history/own-swap"], walletName: "keystore" });
 test("the time left of an own swap appears, goes down and disappears", { tag: "@funds" }, async ({ widget }) => { ... });
 ```
 
-- **`walletName`**: `keystore` (default), `keplr`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
+- **`walletName`**: `keystore` (default), `eternl`, `keplr`, `lace`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
 - **`funds`**: declared in `src/needed-funds.ts` and checked before the test. If something is missing, the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
 
@@ -103,6 +103,7 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 
 - **`history/own-swap`** sells 0.3 AVAX through whichever route gives a time estimate right now, for ETH, LTC or DOGE, and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
 - **`sign`** signs in the widget and checks that its Verify screen accepts the signature, and refuses it for another message.
+- **`sign/cardano` with Lace** needs a display, for example `xvfb-run -a bun run test sign/cardano`: its server sends no settings to a headless browser, and without them Lace refuses every site.
 
 ## Extension versions
 

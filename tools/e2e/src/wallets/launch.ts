@@ -4,8 +4,10 @@ import { type BrowserContext, chromium, type Page, type TestInfo } from "@playwr
 import { type ExtensionName, ensureExtension, packagePath } from "../extensions";
 import { hasTestWallet, loadSeedPhrase, NO_WALLET, wrapInKeystore } from "../seed";
 import { createTempFolder, removeFolder } from "../temp-folders";
+import { eternl } from "./eternl";
 import { keplr } from "./keplr";
 import { createKeystoreDriver } from "./keystore";
+import { lace } from "./lace";
 import { metamask } from "./metamask";
 import { okx } from "./okx";
 import { phantom } from "./phantom";
@@ -13,7 +15,7 @@ import { tronlink } from "./tronlink";
 import { trust } from "./trust";
 import type { WalletDriver } from "./types";
 
-const EXTENSION_DRIVERS = { keplr, metamask, okx, phantom, tronlink, trust } satisfies Partial<
+const EXTENSION_DRIVERS = { eternl, keplr, lace, metamask, okx, phantom, tronlink, trust } satisfies Partial<
   Record<ExtensionName, WalletDriver>
 >;
 
@@ -104,8 +106,14 @@ async function importWallet(name: ExtensionWalletName, seedPhrase: string) {
   const profile = createTempFolder(name);
   let context: BrowserContext | undefined;
   try {
-    context = await launchProfile(profile, path);
+    context = await launchProfile(driver, profile, path);
     const extensionId = await getExtensionId(context);
+    if (driver.reloadsOnFirstStart) {
+      const [worker] = context.serviceWorkers();
+      await worker?.waitForEvent("close", { timeout: 30_000 }).catch(() => {});
+      await context.close();
+      context = await launchProfile(driver, profile, path);
+    }
     // Trace snapshots and screencast frames would show the pasted seed: nothing is recorded during the import
     await context.tracing.stopChunk().catch(() => {});
     await driver.importSeed(context, extensionId, seedPhrase);
@@ -119,9 +127,10 @@ async function importWallet(name: ExtensionWalletName, seedPhrase: string) {
   }
 }
 
-function launchProfile(profile: string, extensionPath: string, videoDir?: string) {
+function launchProfile(driver: WalletDriver, profile: string, extensionPath: string, videoDir?: string) {
   return chromium.launchPersistentContext(profile, {
     ...browserOptions(),
+    ...(driver.needsWindow && { headless: false }),
     // Headless reports a tiny screen, and wallets that position their popup window against it fail to open it
     args: [
       `--disable-extensions-except=${extensionPath}`,
@@ -163,7 +172,7 @@ async function launchExtension(
       recursive: true,
     });
     // Recording starts here so the seed phrase typed during the import never ends up in a video
-    const ready = await launchProfile(profile, path, video ? videoDir : undefined);
+    const ready = await launchProfile(driver, profile, path, video ? videoDir : undefined);
     context = ready;
     const opened: { at: number; page: Page }[] = [];
     ready.on("page", (page) => opened.push({ at: Date.now(), page }));
