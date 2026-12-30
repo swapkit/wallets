@@ -69,7 +69,7 @@ test.use({ funds: TEST_FUNDS["history/own-swap"], walletName: "keystore" });
 test("the time left of an own swap appears, goes down and disappears", { tag: "@funds" }, async ({ widget }) => { ... });
 ```
 
-- **`walletName`**: `keystore` (default), `keplr`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
+- **`walletName`**: `keystore` (default), `bitget`, `coinbase`, `keplr`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
 - **`funds`**: declared in `src/needed-funds.ts` and checked before the test. If something is missing, the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
 
@@ -87,7 +87,7 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 | Test | What it checks |
 | --- | --- |
 | `chains` | On every chain the widget offers for the wallet: it connects, the address belongs to the seed, the balance is the one the API gives, Receive shows that address, and Send is blocked for a wrong address or more than the balance. Where there are funds, a send also reaches the review with a fee that matches its network. Then refresh, reconnect after a reload and disconnect |
-| `send` | Real sends with the keystore, OKX, Trust, MetaMask, Keplr and TronLink, a few tokens, and Max with the keystore. Checks that the wallet's window shows the same amount, that the exact amount arrives at the right account, and that the fee paid is between a quarter of the one shown and 25% more. It notes when the wallet's window does not show the recipient. Run apart with `bun run test:wallet-mode:send` |
+| `send` | Real sends with the keystore, OKX, Bitget, Coinbase, Trust, MetaMask, Keplr and TronLink, a few tokens, and Max with the keystore. Checks that the wallet's window shows the same amount, that the exact amount arrives at the right account, and that the fee paid is between a quarter of the one shown and 25% more. It notes when the wallet's window does not show the recipient. Run apart with `bun run test:wallet-mode:send` |
 | `address-path` | The keystore wallet moves to the next account on one chain per family and gets the address of that path |
 
 - **`send` spends real funds**: a whole run costs about 3 USD in fees, most of it for USDT on Tron. The first one costs more, because it opens accounts on Tron, XRP, Stellar and Hyperliquid. `E2E_CHAINS` and `-g` run a part.
@@ -99,7 +99,7 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 - **What is known not to work shows as ➖ and is not checked**:
   - MetaMask on the networks it does not have by default, such as Avalanche or Gnosis, until the widget can add them (API-4968).
   - TON with Trust, which does not support it.
-  - The Avalanche and BNB fees with OKX and Trust: the widget reads them from the network the wallet has active.
+  - The Avalanche and BNB fees with OKX, Trust, Bitget and Coinbase, and the Base one with the last two: the widget reads them from the network the wallet has active.
   - The Bitcoin fee with OKX, which the widget does not show.
 - **Every wallet gets the test wallet**, so keep only small amounts in it. Each extension is imported once and every test starts from a copy of that browser profile. They are temporary folders with a random password: the copy is deleted when its test ends and the original at the end of the run at the latest. What a killed run leaves behind is deleted by the next one.
 

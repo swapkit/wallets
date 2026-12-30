@@ -31,6 +31,8 @@ const NOT_IN_WALLET: Partial<Record<WalletName, Chain[]>> = {
 };
 // The widget shows no fee or a wrong one here. On EVM it reads it from the network the wallet has active
 const WRONG_FEE: Partial<Record<WalletName, Chain[]>> = {
+  bitget: [Chain.Avalanche, Chain.Base, Chain.BinanceSmartChain],
+  coinbase: [Chain.Avalanche, Chain.Base, Chain.BinanceSmartChain],
   okx: [Chain.Avalanche, Chain.BinanceSmartChain, Chain.Bitcoin],
   trust: [Chain.Avalanche, Chain.BinanceSmartChain],
 };

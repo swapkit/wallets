@@ -34,6 +34,16 @@ const WALLETS: { sends: RealSend[]; walletName: WalletName }[] = [
     ],
     walletName: "okx",
   },
+  {
+    sends: [
+      ...mainCoins(Chain.Base, Chain.Solana, Chain.Tron, Chain.Sui),
+      // The keystore already opened the account it sends to
+      { chain: Chain.Ripple, needed: "1.5", sent: "0.1" },
+      { chain: Chain.Ton, needed: "0.15", sent: "0.1" },
+    ],
+    walletName: "bitget",
+  },
+  { sends: mainCoins(Chain.Ethereum, Chain.Base), walletName: "coinbase" },
   { sends: mainCoins(Chain.BinanceSmartChain, Chain.Solana, Chain.Bitcoin), walletName: "trust" },
   { sends: mainCoins(Chain.Ethereum, Chain.Solana), walletName: "metamask" },
   { sends: mainCoins(Chain.Cosmos, Chain.THORChain), walletName: "keplr" },
