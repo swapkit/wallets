@@ -71,13 +71,15 @@ export class SendForm {
   }
 
   // The keystore wallet proves in the browser, which takes minutes the first time
-  async confirm({ maxFeeUsd, recipient }: { maxFeeUsd?: number; recipient: string }) {
+  async confirm({ amount, maxFeeUsd, recipient }: { amount?: string; maxFeeUsd?: number; recipient: string }) {
     assertMaySpend();
     await (await this.settledButton()).click();
     const reviewed = await this.readReview();
     expect(reviewed.recipient, "recipient in the review").toBe(recipient);
-    // A fee the widget cannot tell counts as 1 USD
-    assertWithinSendLimits({ amountUsd: reviewed.amountUsd ?? 0, feeUsd: reviewed.feeUsd ?? 1, maxFeeUsd });
+    if (amount) expect(Number(reviewed.amount), "amount in the review").toBe(Number(amount));
+    // Without a price only a known amount goes on, never Max. A fee the widget cannot tell counts as 1 USD
+    const amountUsd = reviewed.amountUsd ?? (amount ? 0 : Number.NaN);
+    assertWithinSendLimits({ amountUsd, feeUsd: reviewed.feeUsd ?? 1, maxFeeUsd });
     await this.review.getByRole("button", { name: "Confirm send" }).click();
     const outcome = this.screen.getByText("Payment sent").or(this.screen.getByRole("button", { name: "Try again" }));
     await expect(outcome).toBeVisible({ timeout: 10 * 60_000 });

@@ -87,11 +87,11 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 | Test | What it checks |
 | --- | --- |
 | `chains` | On every chain the widget offers for the wallet: it connects, the address belongs to the seed, the balance is the one the API gives, Receive shows that address, and Send is blocked for a wrong address or more than the balance. Where there are funds, a send also reaches the review with a fee that matches its network. Then refresh, reconnect after a reload and disconnect |
-| `send` | Real sends with the keystore, OKX, Trust, MetaMask, Keplr and TronLink, a few tokens, and Max with the keystore. Checks that the wallet's window shows the same amount and recipient, that the exact amount arrives, and that the fee paid is close to the one shown. Run apart with `bun run test:wallet-mode:send` |
+| `send` | Real sends with the keystore, OKX, Trust, MetaMask, Keplr and TronLink, a few tokens, and Max with the keystore. Checks that the wallet's window shows the same amount, that the exact amount arrives at the right account, and that the fee paid is between a quarter of the one shown and 25% more. It notes when the wallet's window does not show the recipient. Run apart with `bun run test:wallet-mode:send` |
 | `address-path` | The keystore wallet moves to the next account on one chain per family and gets the address of that path |
 
 - **`send` spends real funds**: a whole run costs about 3 USD in fees, most of it for USDT on Tron. The first one costs more, because it opens accounts on Tron, XRP, Stellar and Hyperliquid. `E2E_CHAINS` and `-g` run a part.
-- **It sends to the second account of the same seed**, so the arrival can be checked. Starknet sends to itself, and the TON accounts of the keystore and OKX send to each other when `E2E_ADDRESS_OKX_TON` is set. Max returns what it finds in the second account of Avalanche, Dogecoin and Solana.
+- **It sends to the second account of the same seed**, so the arrival can be checked. Starknet sends to itself, and the TON accounts of the keystore and OKX send to each other when `E2E_ADDRESS_OKX_TON` is set. That address is trusted as written, so run `chains` first: it checks it against OKX. Max returns what it finds in the second account of Avalanche, Dogecoin and Solana.
 - **After a failed send, look at the network first**: it may have gone out.
 - **Phantom needs its own server.** Where that is blocked it cannot reach Ethereum and refuses Solana as unsafe, so both are left untested.
 - **It bundles the widget first**, about 90 seconds. The dev server cannot be used: it drops Cardano, NEAR and TON from the keystore wallet.

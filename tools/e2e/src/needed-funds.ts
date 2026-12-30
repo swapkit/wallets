@@ -25,7 +25,7 @@ export const SEND_AMOUNTS = {
   // The first send to an account has to leave the network's reserve in it: 1 XRP, 1 XLM
   [Chain.Ripple]: { needed: 2.2, sent: "1.1" },
   [Chain.Solana]: { needed: 0.005, sent: "0.002" },
-  [Chain.Starknet]: { needed: 3, sent: "1" },
+  [Chain.Starknet]: { needed: 3, sent: "1.37" },
   [Chain.Stellar]: { needed: 1.6, sent: "1.5" },
   [Chain.Sui]: { needed: 0.2, sent: "0.1" },
   [Chain.THORChain]: { needed: 0.2, sent: "0.1" },

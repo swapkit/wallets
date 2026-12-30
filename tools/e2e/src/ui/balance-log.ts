@@ -29,13 +29,6 @@ export class BalanceLog {
     return seen ?? this.ask(chain, address);
   }
 
-  // The balance right now
-  async fresh(chain: string, address: string) {
-    const { gas, status } = await this.ask(chain, address);
-    if (status !== 200) throw new Error(`The API answered ${status} for the ${chain} balance`);
-    return gas;
-  }
-
   private ask(chain: string, address: string) {
     return readBalances(chain as Chain, address).then(
       ([gas]) => ({ gas: Number(gas?.value ?? 0), status: 200 }),

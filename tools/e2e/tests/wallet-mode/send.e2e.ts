@@ -8,7 +8,7 @@ import { BUNDLED_WIDGET } from "../../src/env";
 import { expect, test } from "../../src/fixtures";
 import { Matrix } from "../../src/matrix";
 import { SEND_AMOUNTS, type SendChain, TOKEN_SENDS } from "../../src/needed-funds";
-import { checkFee, type RealSend, sendAndCheck, submit } from "../../src/real-send";
+import { checkFee, type RealSend, SETTLED, sendAndCheck, submit } from "../../src/real-send";
 import { SendForm } from "../../src/ui/send";
 import { WalletMode } from "../../src/ui/wallet-mode";
 import type { WalletName } from "../../src/wallets/launch";
@@ -30,7 +30,7 @@ const WALLETS: { sends: RealSend[]; walletName: WalletName }[] = [
       ...mainCoins(Chain.Base, Chain.Solana, Chain.Tron, Chain.Sui, Chain.Starknet),
       // What the keystore sent it above is all it has
       { chain: Chain.Ton, needed: "0.15", sent: "0.1" },
-      { chain: Chain.Bitcoin, sent: "0.00004" },
+      { chain: Chain.Bitcoin, needed: "0.00006", sent: "0.00004" },
     ],
     walletName: "okx",
   },
@@ -114,9 +114,8 @@ test("keystore empties its second account with Max", { tag: "@funds" }, async ({
       await send.fillMax(first);
       const { amount, fee, link } = await submit(mode, send, { chain, recipient: first, sender: second });
 
-      const settled = { intervals: [10_000, 20_000, 30_000, 60_000], timeout: 45 * 60_000 };
       const arrived = async () => (await readHolding(asset, first)).base - before.base;
-      await expect.poll(arrived, settled).toBeGreaterThan(0n);
+      await expect.poll(arrived, SETTLED).toBeGreaterThan(0n);
       const received = await arrived();
       expect(Number(formatUnits(received, held.decimal)), "received against the review").toBeCloseTo(Number(amount), 6);
       let left = held.base;
@@ -125,7 +124,7 @@ test("keystore empties its second account with Max", { tag: "@funds" }, async ({
         .poll(async () => {
           left = (await readHolding(asset, second)).base;
           return Number(formatUnits(left, held.decimal));
-        }, settled)
+        }, SETTLED)
         .toBeLessThan(fee ?? 0);
       await checkFee({
         chain,

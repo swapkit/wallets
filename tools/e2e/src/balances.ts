@@ -9,9 +9,7 @@ export const readBalances = (chain: Chain, address: string) =>
 // In base units, of the test wallet unless another address is given
 export async function assetBalance(asset: string, address?: string) {
   const chain = asset.split(".")[0] as Chain;
-  const balances = await readBalances(chain, address ?? (await testWalletAddress(chain)));
-  const held = balances.find(({ identifier }) => identifier.toLowerCase() === asset.toLowerCase());
-  return held ? parseUnits(held.value, held.decimal) : 0n;
+  return (await readHolding(asset, address ?? (await testWalletAddress(chain)))).base;
 }
 
 // In base units, with 0 decimals for an asset the account does not hold

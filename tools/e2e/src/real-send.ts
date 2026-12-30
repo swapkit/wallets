@@ -20,7 +20,7 @@ const RESERVED: Partial<Record<Chain, string>> = { [Chain.Quantus]: "0.001", [Ch
 // On TON the recipient pays a small fee to receive
 const MAX_RECEIVING_FEE: Partial<Record<Chain, string>> = { [Chain.Ton]: "0.0005" };
 // A Bitcoin block can take over half an hour
-const SETTLED = { intervals: [10_000, 20_000, 30_000, 60_000], timeout: 45 * 60_000 };
+export const SETTLED = { intervals: [10_000, 20_000, 30_000, 60_000], timeout: 45 * 60_000 };
 // Scammers send dust from lookalike addresses seconds after a real send
 const isExactButForDust = (moved: bigint, units: bigint, receivingFee: bigint) =>
   moved >= units - receivingFee && moved - units <= units / 1000n;
@@ -52,7 +52,7 @@ export async function sendAndCheck(
   if (!prepared) return nothingToSettle;
 
   const { gasHeld, held, received, recipient, sender } = prepared;
-  if (held.base < parseUnits(needed, held.decimal)) {
+  if (held.base === 0n || held.base < parseUnits(needed, held.decimal)) {
     matrix.untested(row, "sends", `Missing funds: ${sender} holds ${formatUnits(held.base, held.decimal)} ${ticker}`);
     return nothingToSettle;
   }
@@ -62,7 +62,7 @@ export async function sendAndCheck(
     await mode.drawer.getByRole("button", { exact: true, name: "Send" }).click();
     if (asset) await send.chooseToken(ticker);
     await send.fill({ amount: sent, recipient });
-    return submit(mode, send, { chain, maxFeeUsd, recipient, sender });
+    return submit(mode, send, { amount: sent, chain, maxFeeUsd, recipient, sender });
   });
   if (!done) return nothingToSettle;
 
@@ -73,7 +73,7 @@ export async function sendAndCheck(
       const addedFee = chain === Chain.Ton ? (fee ?? 0) : 0;
       const missing = missingInWindow(windows, { addedFee, amount: sent, recipient });
       expect(missing, "not in the wallet's window").not.toContain("amount");
-      return Promise.resolve(missing.includes("recipient") ? "The wallet shows no recipient" : "");
+      return Promise.resolve(missing.includes("recipient") ? "The recipient was not found in the wallet's window" : "");
     });
 
   const units = parseUnits(sent, held.decimal);
@@ -113,7 +113,7 @@ export async function sendAndCheck(
       walletName,
     });
   };
-  return { settled: settle() };
+  return { settled: settle().catch((error) => matrix.check(row, "fee", () => Promise.reject(error))) };
 }
 
 type FeeCheck = {
@@ -135,25 +135,24 @@ export async function checkFee({ chain, dust = 0, matrix, paid, row, shown, unit
     return matrix.untested(row, "fee", "The wallet paid it");
 
   const timeout = UTXOChains.includes(chain as UTXOChain) ? SETTLED.timeout : 10 * 60_000;
-  await matrix.check(row, "fee", async () => {
-    let last = 0;
-    // Bitcoin-like networks count the change only once it is confirmed
-    const settled = await expect
-      .poll(
-        async () => {
-          last = await read();
-          return last >= -dust && last <= shown * 1.25;
-        },
-        { ...SETTLED, timeout },
-      )
-      .toBe(true)
-      .then(() => true)
-      .catch(() => false);
-    const both = `shown ${shown}, paid ${last}`;
-    expect(settled, both).toBe(true);
-    if (last < 0) return `${both}: dust from someone else hides it`;
-    expect(last, both).toBeGreaterThanOrEqual(shown / 4);
-    return both;
+  let last = 0;
+  // Bitcoin-like networks count the change only once it is confirmed
+  const isClose = await expect
+    .poll(
+      async () => {
+        last = await read();
+        return last < 0 ? last >= -dust : last >= shown / 4 && last <= shown * 1.25;
+      },
+      { ...SETTLED, timeout },
+    )
+    .toBe(true)
+    .then(() => true)
+    .catch(() => false);
+  const both = `shown ${shown}, paid ${last}`;
+  if (isClose && last < 0) return matrix.untested(row, "fee", `${both}: dust from someone else hides it`);
+  await matrix.check(row, "fee", () => {
+    expect(isClose, both).toBe(true);
+    return Promise.resolve(both);
   });
 }
 
@@ -161,10 +160,19 @@ export async function checkFee({ chain, dust = 0, matrix, paid, row, shown, unit
 export async function submit(
   mode: WalletMode,
   send: SendForm,
-  { chain, maxFeeUsd, recipient, sender }: { chain: Chain; maxFeeUsd?: number; recipient: string; sender: string },
+  {
+    amount,
+    chain,
+    maxFeeUsd,
+    recipient,
+    sender,
+  }: { amount?: string; chain: Chain; maxFeeUsd?: number; recipient: string; sender: string },
 ) {
   const windows: string[] = [];
-  const reviewed = await Promise.race([send.confirm({ maxFeeUsd, recipient }), approveEveryWindow(mode, windows)]);
+  const reviewed = await Promise.race([
+    send.confirm({ amount, maxFeeUsd, recipient }),
+    approveEveryWindow(mode, windows),
+  ]);
   const explorer = send.screen.getByRole("link");
   await expect(explorer, `no link in: ${await send.screen.textContent()}`).toBeVisible();
   const link = (await explorer.getAttribute("href")) ?? "";
