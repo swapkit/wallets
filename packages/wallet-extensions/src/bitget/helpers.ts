@@ -60,6 +60,11 @@ async function getEvmWalletMethods(chain: EVMChain) {
   return { ...evmWallet, address };
 }
 
+// Bitget answers a declined Bitcoin request with the generic code -32603, so only the text tells it apart
+function isBitcoinRejection(error: unknown) {
+  return (error as { message?: unknown } | null)?.message === "user reject this request";
+}
+
 async function getBitcoinWalletMethods() {
   const wallet = getProvider("unisat", Chain.Bitcoin);
   const [address] = await wallet.requestAccounts();
@@ -82,7 +87,12 @@ async function getBitcoinWalletMethods() {
 
   const signMessage = await createBitcoinMessageSigner({
     address,
-    sign: (message, type) => wallet.signMessage(message, type),
+    sign: (message, type) =>
+      wallet.signMessage(message, type).catch((error: unknown) => {
+        throw isBitcoinRejection(error)
+          ? new SwapKitError("core_transaction_user_rejected", { chain: Chain.Bitcoin, wallet: WalletOption.BITGET })
+          : error;
+      }),
     wallet: WalletOption.BITGET,
   });
 

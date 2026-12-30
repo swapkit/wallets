@@ -327,6 +327,14 @@ describe("Bitget message signing", () => {
     expect(verifyBIP322SignedMessage({ address, message: MESSAGE, signature: await signMessage(MESSAGE) })).toBe(true);
   });
 
+  test("reports a declined Bitcoin request as a user rejection", async () => {
+    const [bitcoin] = await connectWallets(PHRASE);
+    globalThis.window.bitkeep.unisat.signMessage = () =>
+      Promise.reject({ code: -32603, message: "user reject this request" });
+
+    await expect(bitcoin.signMessage(MESSAGE)).rejects.toThrow("core_transaction_user_rejected");
+  });
+
   test("refuses signatures from another account", async () => {
     for (const wallet of await connectWallets(OTHER_PHRASE)) {
       await expect(wallet.signMessage(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
