@@ -98,10 +98,10 @@ export function getSignatureFields(chain: Chain): SignatureField[] {
   return scheme ? DETAILED_SPECS[scheme].fields.map(({ from: _, ...field }) => field) : [];
 }
 
-// Outside the keystore, only TON wallets that declare message signing get a detailed scheme.
+// Outside the keystore, only TON and Cardano wallets that declare message signing get a detailed scheme.
 function getDetailedSpec(wallet: NonNullable<SigningWallet>) {
   const scheme = DETAILED_SCHEMES[wallet.chain];
-  const declared = scheme === DetailedScheme.TonConnect && wallet.signing?.message === true;
+  const declared = scheme !== DetailedScheme.NEP413 && wallet.signing?.message === true;
   if (!scheme || !(wallet.walletType === WalletOption.KEYSTORE || declared)) return undefined;
   const spec = DETAILED_SPECS[scheme];
   return typeof wallet[spec.method] === "function" ? spec : undefined;

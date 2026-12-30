@@ -1,5 +1,5 @@
 import { base58 } from "@scure/base";
-import { Chain, SwapKitError, type WalletOption } from "@swapkit/helpers";
+import { type CardanoMessageSignature, Chain, SwapKitError, type WalletOption } from "@swapkit/helpers";
 
 type SignerParams = { address: string; wallet: WalletOption };
 
@@ -137,5 +137,24 @@ export function createTonMessageSigner({
       timestamp,
       walletStateInit,
     };
+  };
+}
+
+// CIP-8, as CIP-30 `signData`: the hex COSE_Sign1 and the COSE_Key needed to check it.
+export function createCardanoMessageSigner({
+  address,
+  signData,
+  wallet,
+}: SignerParams & { signData?: (message: Uint8Array) => Promise<Partial<CardanoMessageSignature> | undefined> }) {
+  if (!signData) return undefined;
+
+  return async (message: string) => {
+    const { key, signature } = (await signData(new TextEncoder().encode(message))) ?? {};
+    const { verifyCardanoSignedMessage } = await import("@swapkit/toolboxes/cardano");
+    if (!(key && signature && (await verifyCardanoSignedMessage({ address, message, publicKey: key, signature })))) {
+      throw invalidSignatureError({ address, chain: Chain.Cardano, wallet });
+    }
+
+    return { key, signature };
   };
 }

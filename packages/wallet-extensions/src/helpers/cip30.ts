@@ -1,12 +1,14 @@
 import { hex } from "@scure/base";
-import { Chain, SwapKitError } from "@swapkit/helpers";
+import { type CardanoMessageSignature, Chain, SwapKitError, type WalletOption } from "@swapkit/helpers";
 import type { CardanoWallet } from "@swapkit/toolboxes/cardano";
+import { createCardanoMessageSigner } from "./messageSigning";
 
 export type Cip30Api = {
   getChangeAddress: () => Promise<string>;
   getNetworkId: () => Promise<number>;
   getUnusedAddresses: () => Promise<string[]>;
   getUsedAddresses: () => Promise<string[]>;
+  signData?: (address: string, payload: string) => Promise<Partial<CardanoMessageSignature> | undefined>;
   signTx: (transaction: string, partialSign?: boolean) => Promise<string>;
 };
 
@@ -21,6 +23,8 @@ export type Cip30Provider = {
 export const CARDANO_MAINNET_NETWORK_ID = 1;
 export const CIP30_REFUSED = -3;
 const CIP30_SIGN_DECLINED = 2;
+// The standard code, and the one OKX answers instead
+const CIP30_SIGN_DATA_DECLINED: readonly unknown[] = [3, 4001];
 
 export function getCip30ErrorCode(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
@@ -28,7 +32,10 @@ export function getCip30ErrorCode(error: unknown) {
 
 export function toCip30SwapKitError(
   error: unknown,
-  errorKey: "core_wallet_connection_failed" | "toolbox_cardano_sign_transaction_failed",
+  errorKey:
+    | "core_wallet_connection_failed"
+    | "core_wallet_sign_message_not_supported"
+    | "toolbox_cardano_sign_transaction_failed",
   info: Record<string, unknown> = {},
 ) {
   if (error instanceof SwapKitError) return error;
@@ -48,9 +55,10 @@ export async function getCip30PaymentAddress(
 }
 
 export async function getCip30Toolbox(
-  api: Pick<Cip30Api, "signTx">,
+  api: Pick<Cip30Api, "signData" | "signTx">,
   walletAddress: string,
-): Promise<CardanoWallet & { address: string }> {
+  wallet: WalletOption,
+): Promise<CardanoWallet & { address: string; signing: { message: boolean } }> {
   const { addCardanoVkeyWitnesses, decodeCardanoWitnessSet, getCardanoAddressFromBytes, getCardanoToolbox } =
     await import("@swapkit/toolboxes/cardano");
 
@@ -58,11 +66,24 @@ export async function getCip30Toolbox(
     ? walletAddress
     : await getCardanoAddressFromBytes(hex.decode(walletAddress));
 
+  const signMessage = createCardanoMessageSigner({
+    address,
+    signData:
+      api.signData &&
+      (async (message) =>
+        api.signData?.(walletAddress, hex.encode(message)).catch((error: unknown) => {
+          throw CIP30_SIGN_DATA_DECLINED.includes(getCip30ErrorCode(error))
+            ? new SwapKitError("core_transaction_user_rejected", { chain: Chain.Cardano })
+            : toCip30SwapKitError(error, "core_wallet_sign_message_not_supported", { chain: Chain.Cardano, wallet });
+        })),
+    wallet,
+  });
   const signer = {
     address,
     connect: () => Promise.resolve({ address }),
     disconnect: () => Promise.resolve(),
     getAddress: () => Promise.resolve(address),
+    signMessage,
     signTransaction: async (transaction: string) => {
       const witnessSet = await api.signTx(transaction).catch((error: unknown) => {
         throw getCip30ErrorCode(error) === CIP30_SIGN_DECLINED
@@ -74,5 +95,5 @@ export async function getCip30Toolbox(
     },
   };
 
-  return { ...getCardanoToolbox({ signer }), address };
+  return { ...getCardanoToolbox({ signer }), address, signing: { message: !!signMessage } };
 }

@@ -229,7 +229,7 @@ export async function getWalletMethods(chain: Chain): Promise<WalletMethodsWithA
           throw new SwapKitError("wallet_okx_chain_not_supported", { chain: Chain.Cardano, message: "Mainnet only" });
         }
 
-        return getCip30Toolbox(api, await api.getChangeAddress());
+        return getCip30Toolbox(api, await api.getChangeAddress(), WalletOption.OKX);
       })
       .with(Chain.Sui, () => getOkxSuiWallet())
       .with(Chain.Ton, () => getOkxTonWallet())

@@ -50,22 +50,14 @@ export const cardanoWallet: ExtensionWallet<"connectCardano", Chain[], [chains: 
           throw new SwapKitError("wallet_cip30_network_not_supported", { message: "Mainnet only", walletKey });
         }
 
-        const toolbox = await getCip30Toolbox(api, await getCip30PaymentAddress(api));
+        const toolbox = await getCip30Toolbox(api, await getCip30PaymentAddress(api), WalletOption.CIP30);
 
-        addChain({
-          ...toolbox,
-          chain: Chain.Cardano,
-          signMessage: () =>
-            Promise.reject(
-              new SwapKitError("core_wallet_sign_message_not_supported", { chain: Chain.Cardano, wallet: walletKey }),
-            ),
-          walletType,
-        });
+        addChain({ ...toolbox, chain: Chain.Cardano, walletType });
 
         return true;
       },
     name: "connectCardano",
-    signingSupport: { [Chain.Cardano]: { direct: true } },
+    signingSupport: { [Chain.Cardano]: { direct: true, message: true } },
     supportedChains: [Chain.Cardano],
     walletType: WalletOption.CIP30,
   });

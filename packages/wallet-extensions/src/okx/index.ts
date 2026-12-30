@@ -40,7 +40,7 @@ export const okxWallet: ExtensionWallet<"connectOkx"> = createWallet({
     [Chain.Berachain]: { direct: true, typedData: true },
     [Chain.BinanceSmartChain]: { direct: true, typedData: true },
     [Chain.Bitcoin]: { direct: true, message: true },
-    [Chain.Cardano]: { direct: true },
+    [Chain.Cardano]: { direct: true, message: true },
     [Chain.Cosmos]: { direct: true },
     [Chain.Ethereum]: { direct: true, typedData: true },
     [Chain.Gnosis]: { direct: true, typedData: true },

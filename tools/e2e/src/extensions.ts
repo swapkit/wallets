@@ -6,10 +6,20 @@ import { join } from "node:path";
 import { createTempFolder } from "./temp-folders";
 
 export const EXTENSIONS = {
+  eternl: {
+    id: "kmhcihpebfmpgmihbkipmjlmmioameka",
+    sha256: "197ceedd026bf491995444e6f6ccb1f067d544d515caf52565e54d62fa778e6e",
+    version: "2.4.3.3",
+  },
   keplr: {
     id: "dmkamcknogkgcdfhhbddcghachkejeap",
     sha256: "f8668c23905842aecf2a0b199beffa5dcc27bd8c63c8131471eef0a293c156f5",
     version: "0.13.53",
+  },
+  lace: {
+    id: "gafhhkghbfjjkeiendhlofajokpaflmk",
+    sha256: "1e3d3d55d9e701f627c84d380d21b124129298fde7ed1467ccb3f38d720c55fe",
+    version: "2.5.3",
   },
   metamask: {
     id: "nkbihfbeogaeaoehlefnkodbefgpgknn",
