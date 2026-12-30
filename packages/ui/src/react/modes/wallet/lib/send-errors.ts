@@ -1,6 +1,7 @@
 import { type Chain, getChainConfig, SwapKitNumber, type WalletOption } from "@swapkit/helpers";
 import { getErrorKey } from "../../../lib/api-errors";
 import { getErrorMessage } from "../../../lib/error-message";
+import { SenderChangedError } from "../../../lib/sender-change";
 import {
   isUnconfirmedPaymentError,
   UNCONFIRMED_PAYMENT_TEXT,
@@ -25,7 +26,7 @@ function isPreSendErrorKey(errorKey: string) {
   return /^wallet_[a-z0-9_]*not_supported$/.test(errorKey) && !errorKey.endsWith("_method_not_supported");
 }
 
-function getErrorInfo(error: unknown) {
+export function getErrorInfo(error: unknown) {
   const info = error && typeof error === "object" ? (error as { info?: unknown }).info : undefined;
   return info && typeof info === "object" ? (info as Record<string, unknown>) : {};
 }
@@ -54,11 +55,17 @@ const NOT_CONFIRMED = { header: "Not confirmed", text: UNCONFIRMED_PAYMENT_TEXT,
 
 const notSent = (text: string) => ({ header: "Not sent", text, title: "Payment not sent" });
 
+const INSUFFICIENT_PATTERN = /insufficient|not (have )?enough balance|LackBalanceForState|NotEnoughBalance/i;
+
+export function isInsufficientBalanceError(error: unknown) {
+  return !!getErrorKey(error)?.includes("insufficient") || INSUFFICIENT_PATTERN.test(getErrorMessage(error));
+}
+
 export function getSendFailure(error: unknown) {
   if (isUnconfirmedPaymentError(error)) return NOT_CONFIRMED;
-
+  if (error instanceof SenderChangedError) return notSent(error.message);
   const errorKey = getErrorKey(error);
-  if (errorKey?.includes("insufficient") || /insufficient/i.test(getErrorMessage(error))) {
+  if (isInsufficientBalanceError(error)) {
     return notSent("There isn’t enough balance to cover the amount and the network fee.");
   }
   if (errorKey === "helpers_invalid_memo_type") {

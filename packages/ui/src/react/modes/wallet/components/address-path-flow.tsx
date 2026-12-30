@@ -11,6 +11,7 @@ import { useSwapKit } from "../../../swapkit-context";
 import type { BalanceDetails } from "../../../types";
 import { useAddressPath } from "../hooks/use-address-path";
 import { resolveAddressPathSwitch } from "../lib/address-path";
+import { isNamedNearAccount } from "../lib/near-name";
 import { AddressPathConfirm, AddressPathCustom, AddressPathDone, AddressPathSettings } from "./address-path-screens";
 
 type Step = "settings" | "custom" | "confirm";
@@ -44,7 +45,7 @@ export function AddressPathFlow({
   onBack: () => void;
   onExit: () => void;
 }) {
-  const { switchDeviceDerivation, switchKeystoreDerivation } = useSwapKit();
+  const { swapKit, switchDeviceDerivation, switchKeystoreDerivation } = useSwapKit();
   const addressPath = useAddressPath(chain);
   const chainName = getChainName(chain);
 
@@ -91,7 +92,11 @@ export function AddressPathFlow({
     setIsPending(true);
     setError(null);
     const previousGas = gasBalance;
-    const previousName = previousAddressName(options, addressPath.selection, selection);
+    const previousAddress = swapKit?.getAddress(chain);
+    const previousName =
+      previousAddress && isNamedNearAccount(previousAddress)
+        ? previousAddress
+        : previousAddressName(options, addressPath.selection, selection);
 
     try {
       const { address } = device

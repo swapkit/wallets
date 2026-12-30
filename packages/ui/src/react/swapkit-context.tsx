@@ -15,6 +15,7 @@ import {
   type UTXOScriptType,
   WalletOption,
 } from "@swapkit/helpers";
+import type { KeystoreConnectOptions } from "@swapkit/wallet-keystore";
 import type { GetExtendedPublicKey, SKWallets } from "@swapkit/wallets";
 import type { CardanoWalletInfo } from "@swapkit/wallets/cardano";
 import { useCallback, useMemo } from "react";
@@ -23,7 +24,7 @@ import { createSwapKitStore } from "./create-swapkit-store";
 import { useTokenPriceActions } from "./hooks/use-token-prices";
 import { isAssetIdentifierAlias } from "./lib/asset-aliases";
 import { buildConnectedWallets, type ConnectedWallet, connectedWalletsKey } from "./lib/connected-wallets";
-import { keystoreDerivationState, walletDerivationState } from "./lib/derivation-presets";
+import { keystoreDerivationState, parseDerivationPath, walletDerivationState } from "./lib/derivation-presets";
 import {
   chainsLeavingKeystore,
   type KeystoreDerivationSwitch,
@@ -260,7 +261,7 @@ function isCurrentClient(swapKit: SwapKitClient | null) {
 
 function assertClientIsCurrent(swapKit: SwapKitClient) {
   if (isCurrentClient(swapKit)) return;
-  throw new Error("SwapKit SDK reloaded while connecting — please connect again");
+  throw new Error("SwapKit SDK reloaded while connecting. Please connect again");
 }
 
 // A replaced client's connection can still end, but the connection state is its replacement's by then
@@ -365,6 +366,7 @@ type UseSwapKitReturn = {
   checkIfChainConnected: (chain: Chain) => boolean;
   canSwitchKeystoreDerivation: (chain: Chain) => boolean;
   switchKeystoreDerivation: (params: KeystoreDerivationSwitch & { password: string }) => Promise<{ address: string }>;
+  switchKeystoreNearAccount: (params: { password: string; accountId?: string }) => Promise<{ address: string }>;
   switchDeviceDerivation: (params: {
     chain: Chain;
     derivationPath: DerivationPathArray;
@@ -483,7 +485,7 @@ export const useSwapKit = (): UseSwapKitReturn => {
 
       try {
         if (!swapKit) {
-          throw new Error("SwapKit SDK is not ready yet — please try again in a moment");
+          throw new Error("SwapKit SDK is not ready yet. Please try again in a moment");
         }
 
         switch (option) {
@@ -721,7 +723,7 @@ export const useSwapKit = (): UseSwapKitReturn => {
         setConnecting(swapKit, true);
 
         if (!swapKit) {
-          throw new Error("SwapKit SDK is not ready yet — please try again in a moment");
+          throw new Error("SwapKit SDK is not ready yet. Please try again in a moment");
         }
 
         const { decryptFromKeystore } = await import("@swapkit/wallet-keystore");
@@ -764,7 +766,7 @@ export const useSwapKit = (): UseSwapKitReturn => {
 
   const showSwitchedAddress = useCallback(
     async (chain: Chain) => {
-      if (!swapKit) throw new Error("SwapKit SDK is not ready yet — please try again in a moment");
+      if (!swapKit) throw new Error("SwapKit SDK is not ready yet. Please try again in a moment");
 
       const address = swapKit.getAddress(chain);
       if (!address) throw new Error(`Failed to derive a ${chain} address`);
@@ -788,20 +790,29 @@ export const useSwapKit = (): UseSwapKitReturn => {
     [swapKit, fetchTokenPrices, incrementWalletRefreshKey],
   );
 
+  const reconnectKeystoreChain = useCallback(
+    async (chain: Chain, password: string, derivation: KeystoreDerivation, options?: KeystoreConnectOptions) => {
+      const keystore = useSwapKitStore.getState().keystores[chain];
+
+      if (!swapKit) throw new Error("SwapKit SDK is not ready yet. Please try again in a moment");
+      if (!keystore) throw new Error(`${chain} is not connected with a keystore`);
+
+      const { decryptFromKeystore } = await import("@swapkit/wallet-keystore");
+
+      await swapKit.connectKeystore?.([chain], await decryptFromKeystore(keystore, password), derivation, options);
+      assertClientIsCurrent(swapKit);
+    },
+    [swapKit],
+  );
+
   const switchKeystoreDerivation = useCallback(
     async ({ password, ...target }: KeystoreDerivationSwitch & { password: string }) => {
       const { chain } = target;
-      const keystore = useSwapKitStore.getState().keystores[chain];
 
       try {
-        if (!swapKit) throw new Error("SwapKit SDK is not ready yet — please try again in a moment");
-        if (!keystore) throw new Error(`${chain} is not connected with a keystore`);
-
-        const { decryptFromKeystore } = await import("@swapkit/wallet-keystore");
         const { derivation, state } = keystoreChainSwitch(target);
 
-        await swapKit.connectKeystore?.([chain], await decryptFromKeystore(keystore, password), derivation);
-        assertClientIsCurrent(swapKit);
+        await reconnectKeystoreChain(chain, password, derivation);
 
         setDerivationPaths(state.derivationPaths);
         setForcedScriptTypes(state.forcedScriptTypes);
@@ -815,7 +826,34 @@ export const useSwapKit = (): UseSwapKitReturn => {
         throw error;
       }
     },
-    [swapKit, showSwitchedAddress, setDerivationPaths, setForcedScriptTypes],
+    [reconnectKeystoreChain, showSwitchedAddress, setDerivationPaths, setForcedScriptTypes],
+  );
+
+  // A named account (alice.near) keeps NEAR's current key; without accountId the implicit account comes back.
+  const switchKeystoreNearAccount = useCallback(
+    async ({ password, accountId }: { password: string; accountId?: string }) => {
+      try {
+        const currentPath = derivationPaths[Chain.Near];
+        const derivationPath = currentPath ? parseDerivationPath(currentPath, Chain.Near) : null;
+        const derivation = derivationPath ? { [Chain.Near]: derivationPath } : 0;
+
+        await reconnectKeystoreChain(
+          Chain.Near,
+          password,
+          derivation,
+          accountId ? { nearAccountId: accountId } : undefined,
+        );
+
+        return await showSwitchedAddress(Chain.Near);
+      } catch (error) {
+        captureWidgetError(error, {
+          category: "wallet",
+          tags: { action: "switch_near_account", chain: Chain.Near, provider: "keystore" },
+        });
+        throw error;
+      }
+    },
+    [reconnectKeystoreChain, derivationPaths, showSwitchedAddress],
   );
 
   const switchDeviceDerivation = useCallback(
@@ -823,7 +861,7 @@ export const useSwapKit = (): UseSwapKitReturn => {
       const device = swapKit?.getWallet(chain)?.walletType;
 
       try {
-        if (!swapKit) throw new Error("SwapKit SDK is not ready yet — please try again in a moment");
+        if (!swapKit) throw new Error("SwapKit SDK is not ready yet. Please try again in a moment");
 
         if (device === WalletOption.LEDGER && swapKit.connectLedger) {
           await swapKit.connectLedger([chain], derivationPath);
@@ -914,6 +952,7 @@ export const useSwapKit = (): UseSwapKitReturn => {
       refreshBalances,
       switchDeviceDerivation,
       switchKeystoreDerivation,
+      switchKeystoreNearAccount,
     }),
     [
       swapKit,
@@ -937,6 +976,7 @@ export const useSwapKit = (): UseSwapKitReturn => {
       refreshBalances,
       switchDeviceDerivation,
       switchKeystoreDerivation,
+      switchKeystoreNearAccount,
     ],
   );
 };
