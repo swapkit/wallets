@@ -110,18 +110,13 @@ export async function startTrezor(): Promise<TrezorEmulator> {
     processes.push(
       spawn(LOADER, [toolPath("emulator"), "-O0", "-X", "heapsize=20M", "-m", "main"], {
         cwd: folder,
-        env: {
-          ...process.env,
-          SDL_VIDEODRIVER: "dummy",
-          TREZOR_PROFILE_DIR: folder,
-          TREZOR_UDP_PORT: `${DEVICE_PORT}`,
-        },
+        env: { SDL_VIDEODRIVER: "dummy", TREZOR_PROFILE_DIR: folder, TREZOR_UDP_PORT: `${DEVICE_PORT}` },
         stdio: "ignore",
       }),
     );
     await waitUntilOn(device);
     await loadSeed(device, debug);
-    processes.push(spawn(bridge, ["-e", `${DEVICE_PORT}`, "-u=false"], { stdio: "ignore" }));
+    processes.push(spawn(bridge, ["-e", `${DEVICE_PORT}`, "-u=false"], { env: {}, stdio: "ignore" }));
     stopAdapter = await startBridgeAdapter(onButtonRequest);
   } catch (error) {
     stop();

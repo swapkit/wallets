@@ -10,6 +10,7 @@ import type { CoinSymbol } from "@trezor/connect-web";
 
 const REJECTION_CODES = new Set([
   "Failure_ActionCancelled",
+  "Failure_PinCancelled",
   "Method_Cancel",
   "Method_Interrupted",
   "Method_PermissionsNotGranted",

@@ -31,6 +31,7 @@ export function whyTrezorCannotRun() {
   if (!(existsSync(toolPath("bridge")) && existsSync(toolPath("emulator")))) {
     return "Run `bun run trezor:download` first";
   }
+  if (spawnSync("dpkg-deb", ["--version"]).error) return "Unpacking Trezor Bridge needs dpkg-deb";
   const { stderr, stdout } = spawnSync(LOADER, ["--list", toolPath("emulator")], { encoding: "utf8" });
   const missing = `${stdout}${stderr}`.match(/lib[\w.-]+(?= => not found|: cannot open)/)?.[0];
   return missing && `The Trezor emulator needs ${missing} (packages libsdl2-2.0-0 and libsdl2-image-2.0-0)`;
