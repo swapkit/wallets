@@ -315,25 +315,42 @@ export function SwapAssetSelectTokenDialog({
               query={searchQuery}
             />
           ) : (
-            <div className="sk-ui-flex sk-ui-flex-1 sk-ui-flex-col sk-ui-items-center sk-ui-justify-center sk-ui-gap-2 sk-ui-py-10 sk-ui-text-center">
-              <span className="sk-ui-font-medium sk-ui-text-foreground">{emptyState.title}</span>
-              <span
-                className={cn(
-                  "sk-ui-text-muted-foreground sk-ui-text-sm",
-                  assetFilter?.emptyState && "sk-ui-max-w-[280px]",
-                )}>
-                {emptyState.body}
-              </span>
-              {hasActiveFilters && (
-                <Button className="sk-ui-mt-1" onClick={clearFilters} size="sm" variant="ghost">
-                  Clear filters
-                </Button>
-              )}
-            </div>
+            <NoTokensState
+              emptyState={emptyState}
+              hasActiveFilters={hasActiveFilters}
+              isNarrow={!!assetFilter?.emptyState}
+              onClearFilters={clearFilters}
+            />
           )}
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function NoTokensState({
+  emptyState,
+  hasActiveFilters,
+  isNarrow,
+  onClearFilters,
+}: {
+  emptyState: { body: string; title: string };
+  hasActiveFilters: boolean;
+  isNarrow: boolean;
+  onClearFilters: () => void;
+}) {
+  return (
+    <div className="sk-ui-flex sk-ui-flex-1 sk-ui-flex-col sk-ui-items-center sk-ui-justify-center sk-ui-gap-2 sk-ui-py-10 sk-ui-text-center">
+      <span className="sk-ui-font-medium sk-ui-text-foreground">{emptyState.title}</span>
+      <span className={cn("sk-ui-text-muted-foreground sk-ui-text-sm", isNarrow && "sk-ui-max-w-[280px]")}>
+        {emptyState.body}
+      </span>
+      {hasActiveFilters && (
+        <Button className="sk-ui-mt-1" onClick={onClearFilters} size="sm" variant="ghost">
+          Clear filters
+        </Button>
+      )}
+    </div>
   );
 }
 
