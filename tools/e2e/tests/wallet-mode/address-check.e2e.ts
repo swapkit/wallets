@@ -15,7 +15,6 @@ test("checking an address does not load the libraries of other chains", async ({
   await mode.connectAllChains();
   const address = await send.open("Bitcoin");
   await send.fill({ amount: "1" });
-  await widget.page.waitForLoadState("networkidle");
 
   // Connecting already loaded what Bitcoin needs, so nothing is left to download
   const scripts: string[] = [];

@@ -160,9 +160,11 @@ The event detail types (`SwapKitWidgetEventMap`) are exported from `@swapkit/ui/
 
 ## Chain libraries and Content Security Policy
 
-`chains` decides which chains users are offered. Every chain's library ships with the widget, but the browser downloads the ones a chain needs only when that chain is used.
+`chains` decides which chains users are offered. Every chain's library ships with the widget. Most are downloaded only when their chain is used, for example when a wallet connects it; a few shared ones load when the widget opens.
 
-Aleo needs WebAssembly. If your page sends a Content Security Policy, add `'wasm-unsafe-eval'` to `script-src` to offer it. Without it, a keystore wallet connects the other chains and skips Aleo; you can also leave it out with `chains-exclude="ALEO"`, or `chains={{ exclude: [Chain.Aleo] }}` in React.
+Aleo is the largest, about 13 MB, and needs WebAssembly. If your page sends a Content Security Policy, add `'wasm-unsafe-eval'` to `script-src` to offer it. With the hosted widget, also allow `data:` in `connect-src` if your policy limits it. Otherwise a keystore wallet connects the other chains and skips Aleo.
+
+To leave Aleo out, use `chains-exclude="ALEO"`, or `chains={{ exclude: [Chain.Aleo] }}` in React.
 
 ## Slippage tolerance
 
