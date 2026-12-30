@@ -66,13 +66,12 @@ export async function getCip30Toolbox(
     ? walletAddress
     : await getCardanoAddressFromBytes(hex.decode(walletAddress));
 
-  const signData = api.signData?.bind(api);
   const signMessage = createCardanoMessageSigner({
     address,
     signData:
-      signData &&
-      ((message) =>
-        signData(walletAddress, hex.encode(message)).catch((error: unknown) => {
+      api.signData &&
+      (async (message) =>
+        api.signData?.(walletAddress, hex.encode(message)).catch((error: unknown) => {
           throw CIP30_SIGN_DATA_DECLINED.includes(getCip30ErrorCode(error))
             ? new SwapKitError("core_transaction_user_rejected", { chain: Chain.Cardano })
             : toCip30SwapKitError(error, "core_wallet_sign_message_not_supported", { chain: Chain.Cardano, wallet });
