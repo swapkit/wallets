@@ -29,7 +29,7 @@ export const SwapQuoteRouteSelectDialog = ({
             const isSelected = route?.routeIndex === selectedRoute?.routeIndex;
             return (
               <div className="sk-ui-relative" key={`swap-quote-route-${route?.routeIndex}`}>
-                <RoutePriorityRibbon surfaceVar="--sk-ui-background" tags={route?.tags} />
+                {!isBlocked && <RoutePriorityRibbon surfaceVar="--sk-ui-background" tags={route?.tags} />}
                 <button
                   className={cn(
                     "sk-ui-relative sk-ui-flex sk-ui-w-full sk-ui-cursor-pointer sk-ui-items-center sk-ui-gap-3 sk-ui-rounded-lg sk-ui-border sk-ui-border-border sk-ui-bg-background sk-ui-p-3 sk-ui-text-left sk-ui-transition-colors hover:sk-ui-bg-bg-hover focus-visible:sk-ui-outline-none focus-visible:sk-ui-ring-2 focus-visible:sk-ui-ring-ring",
