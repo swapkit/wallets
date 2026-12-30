@@ -2,6 +2,11 @@ import { type Chain, getChainConfig, SwapKitNumber, type WalletOption } from "@s
 import { getErrorKey } from "../../../lib/api-errors";
 import { getErrorMessage } from "../../../lib/error-message";
 import { SenderChangedError } from "../../../lib/sender-change";
+import {
+  isUnconfirmedPaymentError,
+  UNCONFIRMED_PAYMENT_TEXT,
+  UNCONFIRMED_PAYMENT_TITLE,
+} from "../../../lib/unconfirmed-payment";
 import { isUserRejection } from "../../../lib/user-rejection";
 import { addSentryBreadcrumb, captureWidgetError } from "../../../sentry";
 
@@ -46,6 +51,8 @@ function getTrustlineFullText(error: unknown) {
     : `${base}. Try a smaller amount.`;
 }
 
+const NOT_CONFIRMED = { header: "Not confirmed", text: UNCONFIRMED_PAYMENT_TEXT, title: UNCONFIRMED_PAYMENT_TITLE };
+
 const notSent = (text: string) => ({ header: "Not sent", text, title: "Payment not sent" });
 
 const INSUFFICIENT_PATTERN = /insufficient|not (have )?enough balance|LackBalanceForState|NotEnoughBalance/i;
@@ -55,6 +62,7 @@ export function isInsufficientBalanceError(error: unknown) {
 }
 
 export function getSendFailure(error: unknown) {
+  if (isUnconfirmedPaymentError(error)) return NOT_CONFIRMED;
   if (error instanceof SenderChangedError) return notSent(error.message);
   const errorKey = getErrorKey(error);
   if (isInsufficientBalanceError(error)) {
@@ -93,11 +101,7 @@ export function getSendFailure(error: unknown) {
   if (isUserRejection(error) || (errorKey && isPreSendErrorKey(errorKey))) {
     return notSent("Something went wrong while sending.");
   }
-  return {
-    header: "Not confirmed",
-    text: "It may have gone through. Check your wallet activity or the explorer before you try again.",
-    title: "We couldn’t confirm the payment",
-  };
+  return NOT_CONFIRMED;
 }
 
 function describeContext(cause: unknown) {

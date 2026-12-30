@@ -38,6 +38,11 @@ import { getMaxAmountOption } from "../../lib/max-amount";
 import { getGasAsset, getGasShortfall, isInsufficientNetworkFeeError } from "../../lib/network-fee";
 import { assertSenderUnchanged } from "../../lib/sender-change";
 import { getSubmitState } from "../../lib/submit-state";
+import {
+  isUnconfirmedPaymentError,
+  UNCONFIRMED_PAYMENT_TEXT,
+  UNCONFIRMED_PAYMENT_TITLE,
+} from "../../lib/unconfirmed-payment";
 import { addSentryBreadcrumb, captureWidgetError, isErrorCaptured, setSentryContext } from "../../sentry";
 import { useTransactionHistoryStore } from "../../stores/transaction-history-store";
 import { useWidgetFormStore } from "../../stores/widget-form-store";
@@ -406,7 +411,9 @@ export function SwapPanel({
         return;
       }
 
-      if (isInsufficientNetworkFeeError(error)) {
+      const isUnconfirmed = isUnconfirmedPaymentError(error);
+
+      if (!isUnconfirmed && isInsufficientNetworkFeeError(error)) {
         const gasTicker = getGasAsset(route.sellAsset).ticker;
         toast.error(
           `Not enough ${gasTicker} to pay the network fees for this transaction. Add ${gasTicker} to your wallet and try again.`,
@@ -434,6 +441,14 @@ export function SwapPanel({
             stage: currentStage,
           },
         });
+      }
+
+      if (isUnconfirmed) {
+        toast.warning(`${UNCONFIRMED_PAYMENT_TITLE}. ${UNCONFIRMED_PAYMENT_TEXT}`, {
+          duration: 10_000,
+          toasterId: SWAPKIT_WIDGET_TOASTER_ID,
+        });
+        return;
       }
 
       toast.error(`Swap process failed: ${getErrorMessage(error)}`, { toasterId: SWAPKIT_WIDGET_TOASTER_ID });

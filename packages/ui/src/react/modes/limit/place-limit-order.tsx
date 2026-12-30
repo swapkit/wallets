@@ -17,6 +17,11 @@ import type { LimitDirection } from "../../lib/limit-orders/price";
 import { limitOrderKeys } from "../../lib/limit-orders/query-keys";
 import { getTicker } from "../../lib/limit-orders/row-model";
 import type { QueryClient } from "../../lib/query-client";
+import {
+  isUnconfirmedPaymentError,
+  UNCONFIRMED_PAYMENT_TEXT,
+  UNCONFIRMED_PAYMENT_TITLE,
+} from "../../lib/unconfirmed-payment";
 import { isUserRejection } from "../../lib/user-rejection";
 import { addSentryBreadcrumb, captureWidgetError, isErrorCaptured } from "../../sentry";
 import { useTransactionHistoryStore } from "../../stores/transaction-history-store";
@@ -157,6 +162,15 @@ function handleSignError(error: unknown, held: LimitHeldOrder, stage: LimitStage
 
   captureLimitError(error, { kind, orderId: build.orderId, route, stage });
   releaseHeldLimitOrder();
+
+  if (isUnconfirmedPaymentError(error)) {
+    toast.warning(`${UNCONFIRMED_PAYMENT_TITLE}. ${UNCONFIRMED_PAYMENT_TEXT}`, {
+      duration: 10_000,
+      toasterId: SWAPKIT_WIDGET_TOASTER_ID,
+    });
+    return;
+  }
+
   showError(cannotSign ? WALLET_CANNOT_SIGN_MESSAGE : `Couldn't place the order: ${getLimitErrorMessage(error)}`);
 }
 

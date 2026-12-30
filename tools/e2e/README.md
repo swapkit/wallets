@@ -104,6 +104,7 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 
 - **`near-name`** spends about 0.01 NEAR per run and leaves another 0.01 in the name, which stays usable. The test wallet already owns `wallet-e2e-2026`. The registration is a real one, so it only runs with a name that nobody has yet: once registered, that test is skipped.
 - **`history/own-swap`** sells 0.3 AVAX through whichever route gives a time estimate right now, for ETH, LTC or DOGE, and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
+- **`swap/tron`** sends the signed payment to the network just before the widget does, as some wallets do on their own, and spends 40 TRX. It does not prove how a real wallet that sends by itself behaves.
 - **`sign`** signs in the widget and checks that its Verify screen accepts the signature, and refuses it for another message.
 
 ## Extension versions
