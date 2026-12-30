@@ -88,6 +88,7 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 | `chains` | On every chain the widget offers for the wallet: it connects, the address belongs to the seed, the balance is the one the API gives, Receive shows that address, and Send is blocked for a wrong address or more than the balance. Where there are funds, a send also reaches the review with a fee that matches its network. Then refresh, reconnect after a reload and disconnect |
 | `send` | Real sends with Trust, Keplr and TronLink. Run apart with `bun run test:wallet-mode:send` |
 | `address-path` | The keystore wallet moves to the next account on one chain per family and gets the address of that path |
+| `address-check` | Checking an address in Send accepts a good one, refuses a wrong one and downloads no other chain's library |
 
 - **`send` spends real funds**: each wallet sends a few cents to itself, so a run only costs the fees. Tron does not allow that, so there it goes to the second account of the same seed.
 - **Phantom needs its own server.** Where that is blocked it cannot reach Ethereum and refuses Solana as unsafe, so both are left untested.
