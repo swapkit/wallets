@@ -21,10 +21,8 @@ import {
   getUTXOAccountIndexFromPath,
   getUTXOAccountPath,
   getUtxoApi,
-  isSingleKeyBIP137Address,
   type UTXOToolboxes,
   type UTXOType,
-  verifyBitcoinSignedMessage,
 } from "@swapkit/toolboxes/utxo";
 import type { BTCNetwork, PCZT, Transaction, ZcashPSBT, ZcashTransaction } from "@swapkit/utxo-signer";
 import { createWallet, getWalletSupportedChains, type HardwareExtendedPublicKeyInfo } from "@swapkit/wallet-core";
@@ -32,6 +30,7 @@ import { createWallet, getWalletSupportedChains, type HardwareExtendedPublicKeyI
 import type { CoinSymbol } from "@trezor/connect-web";
 
 import { applyMissingSpendingMetadata } from "../helpers/psbt";
+import { createTrezorMessageSigner } from "./messageSigner";
 
 type TrezorBip32Derivation = [Uint8Array, { fingerprint: number; path: number[] }];
 type TrezorTapBip32Derivation = [Uint8Array, { der: { fingerprint: number; path: number[] }; hashes: Uint8Array[] }];
@@ -840,7 +839,17 @@ async function getTrezorWallet<T extends Chain>({
         return toolbox.broadcastTx(serializedTx);
       };
 
-      return { ...toolbox, address, signAndBroadcastTransaction, signPCZT: signer.signPCZT, transfer };
+      const signMessage = createTrezorMessageSigner({ address, chain: Chain.Zcash, derivationPath });
+
+      return {
+        ...toolbox,
+        address,
+        signAndBroadcastTransaction,
+        signing: { message: !!signMessage },
+        signMessage,
+        signPCZT: signer.signPCZT,
+        transfer,
+      };
     }
 
     case Chain.Bitcoin:
@@ -878,36 +887,7 @@ async function getTrezorWallet<T extends Chain>({
       const address = providedAddress ?? (await getAddress());
       const baseToolbox = getUtxoToolbox(chain, toolboxParams);
 
-      const signMessage = isSingleKeyBIP137Address(address, utxoChain)
-        ? async (message: string) => {
-            const TrezorConnect = (await import("@trezor/connect-web")).default;
-            const result = await TrezorConnect.signMessage({
-              coin,
-              message,
-              path: derivationPathToString(derivationPath),
-            });
-
-            if (!result.success) {
-              throw new SwapKitError({
-                errorKey: "toolbox_utxo_message_signing_failed",
-                info: { chain, code: result.error.code, error: result.error.message },
-              });
-            }
-
-            const { payload } = result;
-
-            const signer = chain === Chain.BitcoinCash ? stripPrefix(payload.address) : payload.address;
-            const { signature } = payload;
-            if (signer !== address || !verifyBitcoinSignedMessage({ address, chain: utxoChain, message, signature })) {
-              throw new SwapKitError({
-                errorKey: "toolbox_utxo_message_signing_failed",
-                info: { address, chain, error: "Signature does not match the connected address", signer },
-              });
-            }
-
-            return signature;
-          }
-        : undefined;
+      const signMessage = createTrezorMessageSigner({ address, chain: utxoChain, derivationPath });
 
       const signTransaction = async (tx: Transaction, inputs: UTXOType[], memo = "") => {
         await assertTransactionCarriesMemo(tx, memo, chain);
@@ -1535,7 +1515,7 @@ export const trezorWallet = createWallet({
     [Chain.Stellar]: { direct: true },
     [Chain.Tron]: { direct: true },
     [Chain.XLayer]: { direct: true, typedData: true },
-    [Chain.Zcash]: { direct: true },
+    [Chain.Zcash]: { direct: true, message: true },
   },
   supportedChains: [
     Chain.Arbitrum,

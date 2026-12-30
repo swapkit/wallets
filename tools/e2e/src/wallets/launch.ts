@@ -1,15 +1,25 @@
 import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { type BrowserContext, chromium, type Page, type TestInfo } from "@playwright/test";
+import {
+  type BrowserContext,
+  type BrowserContextOptions,
+  chromium,
+  devices,
+  type Page,
+  type TestInfo,
+} from "@playwright/test";
 import { type ExtensionName, ensureExtension, packagePath } from "../extensions";
 import { hasTestWallet, loadSeedPhrase, NO_WALLET, wrapInKeystore } from "../seed";
 import { createTempFolder, removeFolder } from "../temp-folders";
+import { startTrezor, TREZOR_SEED } from "../trezor/emulator";
+import { TREZOR_VERSION, whyTrezorCannotRun } from "../trezor/tools";
 import { bitget } from "./bitget";
 import { keplr } from "./keplr";
 import { createKeystoreDriver } from "./keystore";
 import { metamask } from "./metamask";
 import { okx } from "./okx";
 import { phantom } from "./phantom";
+import { createTrezorDriver } from "./trezor";
 import { tronlink } from "./tronlink";
 import { trust } from "./trust";
 import type { WalletDriver } from "./types";
@@ -19,7 +29,7 @@ const EXTENSION_DRIVERS = { bitget, keplr, metamask, okx, phantom, tronlink, tru
 >;
 
 type ExtensionWalletName = keyof typeof EXTENSION_DRIVERS;
-export type WalletName = ExtensionWalletName | "keystore";
+export type WalletName = ExtensionWalletName | "keystore" | "trezor";
 export type ConnectedWallet = {
   context: BrowserContext;
   driver: WalletDriver;
@@ -39,40 +49,78 @@ const browserOptions = () => ({
   slowMo: process.env.E2E_VIDEO ? 400 : 0,
 });
 
-async function attachVideos(testInfo: TestInfo, videos: (string | undefined)[]) {
-  for (const [index, path] of videos.entries()) {
-    if (path) await testInfo.attach(`video-${index}`, { contentType: "video/webm", path });
-  }
+// Each tab and wallet window is its own video; the timeline lets them be lined up afterwards
+function trackVideos(context: BrowserContext, videoDir: string, testInfo: TestInfo) {
+  const opened: { at: number; page: Page }[] = [];
+  context.on("page", (page) => opened.push({ at: Date.now(), page }));
+
+  return async () => {
+    const timeline = await Promise.all(
+      opened.map(async ({ at, page }) => ({ at, url: page.url(), video: await page.video()?.path() })),
+    );
+    mkdirSync(videoDir, { recursive: true });
+    writeFileSync(join(videoDir, "timeline.json"), JSON.stringify(timeline, null, 2));
+    for (const [index, { video }] of timeline.entries()) {
+      if (video) await testInfo.attach(`video-${index}`, { contentType: "video/webm", path: video });
+    }
+  };
 }
 
 // A browser with the test wallet ready to be connected to the widget
 export async function launchWallet(name: WalletName, { testInfo, video }: LaunchOptions) {
+  if (name === "trezor") return launchTrezor({ testInfo, video });
+
   testInfo.skip(!hasTestWallet(), NO_WALLET);
   const seedPhrase = await loadSeedPhrase();
 
   if (name in EXTENSION_DRIVERS) return launchExtension(name as ExtensionWalletName, seedPhrase, { testInfo, video });
   const driver = createKeystoreDriver(() => wrapInKeystore(seedPhrase));
-  return launchKeystore(driver, seedPhrase, { testInfo, video });
+  return launchBrowser(driver, seedPhrase, { testInfo, video });
 }
 
-// The keystore wallet is part of the widget, so a plain browser is enough
-async function launchKeystore(
+async function launchTrezor(options: LaunchOptions): Promise<LaunchedWallet> {
+  const { testInfo } = options;
+  const reason = whyTrezorCannotRun();
+  testInfo.skip(!!reason, reason ?? "");
+  testInfo.annotations.push({ description: TREZOR_VERSION, type: "trezor" });
+
+  const device = await startTrezor();
+  try {
+    const { close, wallet } = await launchBrowser(createTrezorDriver(device), TREZOR_SEED, options, {
+      // Trezor's window refuses the headless shell and any browser that calls itself headless
+      channel: "chromium",
+      // What a person allows in the browser the first time they use Trezor's window
+      permissions: ["storage-access", "local-network-access"],
+      userAgent: devices["Desktop Chrome"].userAgent,
+    });
+    return { close: () => close().finally(device.stop), wallet };
+  } catch (error) {
+    device.stop();
+    throw error;
+  }
+}
+
+// For wallets that need no extension
+async function launchBrowser(
   driver: WalletDriver,
   seedPhrase: string,
   { testInfo, video }: LaunchOptions,
+  { channel, ...contextOptions }: BrowserContextOptions & { channel?: string } = {},
 ): Promise<LaunchedWallet> {
-  const browser = await chromium.launch(browserOptions());
+  const browser = await chromium.launch({ ...browserOptions(), channel });
+  const videoDir = testInfo.outputPath("video");
   const context = await browser.newContext({
-    recordVideo: video ? { dir: testInfo.outputPath("video"), size: viewport } : undefined,
+    ...contextOptions,
+    recordVideo: video ? { dir: videoDir, size: viewport } : undefined,
     viewport,
   });
+  const saveVideos = trackVideos(context, videoDir, testInfo);
 
   return {
     async close() {
-      const videos = context.pages().map((page) => page.video());
       await context.close();
       await browser.close();
-      await attachVideos(testInfo, await Promise.all(videos.map((video) => video?.path())));
+      if (video) await saveVideos();
     },
     wallet: { context, driver, extensionId: "", seedPhrase: () => seedPhrase },
   };
@@ -166,26 +214,14 @@ async function launchExtension(
     // Recording starts here so the seed phrase typed during the import never ends up in a video
     const ready = await launchProfile(profile, path, video ? videoDir : undefined);
     context = ready;
-    const opened: { at: number; page: Page }[] = [];
-    ready.on("page", (page) => opened.push({ at: Date.now(), page }));
+    const saveVideos = trackVideos(ready, videoDir, testInfo);
     await getExtensionId(ready);
     await driver.unlock(ready, extensionId);
 
     return {
       async close() {
         await ready.close().finally(() => removeFolder(profile));
-        if (!video) return;
-
-        // Each tab and wallet window is its own video; the timeline lets them be lined up afterwards
-        const timeline = await Promise.all(
-          opened.map(async ({ at, page }) => ({ at, url: page.url(), video: await page.video()?.path() })),
-        );
-        mkdirSync(videoDir, { recursive: true });
-        writeFileSync(join(videoDir, "timeline.json"), JSON.stringify(timeline, null, 2));
-        await attachVideos(
-          testInfo,
-          timeline.map(({ video }) => video),
-        );
+        if (video) await saveVideos();
       },
       wallet: { context: ready, driver, extensionId, seedPhrase: () => seedPhrase },
     };

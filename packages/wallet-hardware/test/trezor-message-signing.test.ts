@@ -7,19 +7,22 @@ const OTHER_PHRASE = "legal winner thank year wave sausage worth useful legal wi
 const MESSAGE = '{"action":"cancel_and_withdraw","payload":{"orderId":"Zażółć"}}';
 
 type Keystore = { getAddress: () => Promise<string>; signMessage?: (message: string) => Promise<string> };
-let trezorAnswer: { address?: Keystore; signer?: Keystore } = {};
+let trezorAnswer: { address?: Keystore; errorCode?: string; signer?: Keystore } = {};
 
 mock.module("@trezor/connect-web", () => ({
   default: {
     dispose: mock(() => Promise.resolve(undefined)),
     init: mock(() => Promise.resolve(undefined)),
-    signMessage: mock(async ({ message }: { message: string }) => ({
-      payload: {
-        address: await trezorAnswer.address?.getAddress(),
-        signature: await trezorAnswer.signer?.signMessage?.(message),
-      },
-      success: true,
-    })),
+    signMessage: mock(async ({ message }: { message: string }) => {
+      if (trezorAnswer.errorCode) return { error: { code: trezorAnswer.errorCode, message: "" }, success: false };
+      return {
+        payload: {
+          address: await trezorAnswer.address?.getAddress(),
+          signature: await trezorAnswer.signer?.signMessage?.(message),
+        },
+        success: true,
+      };
+    }),
   },
 }));
 
@@ -44,6 +47,7 @@ describe("trezor message signing", () => {
     [Chain.Litecoin, [84, 2, 0, 0, 0], UTXOScriptType.P2WPKH],
     [Chain.Dogecoin, [44, 3, 0, 0, 0], UTXOScriptType.P2PKH],
     [Chain.BitcoinCash, [44, 145, 0, 0, 0], UTXOScriptType.P2PKH],
+    [Chain.Zcash, [44, 133, 0, 0, 0], UTXOScriptType.P2PKH],
   ] as const)("returns a %s signature that proves the address", async (chain, path, scriptType) => {
     const { address, keystore, wallet } = await connect(chain, [...path], PHRASE, scriptType);
     trezorAnswer = { address: keystore, signer: keystore };
@@ -68,6 +72,28 @@ describe("trezor message signing", () => {
     await expect(wallet.signMessage?.(MESSAGE) ?? Promise.resolve()).rejects.toThrow(
       "toolbox_utxo_message_signing_failed",
     );
+  });
+
+  it.each([
+    ["Failure_ActionCancelled", "core_transaction_user_rejected"],
+    ["Device_Disconnected", "toolbox_utxo_message_signing_failed"],
+  ])("reports %s as %s", async (errorCode, errorKey) => {
+    const { wallet } = await connect(Chain.Bitcoin, [84, 0, 0, 0, 0], PHRASE, UTXOScriptType.P2WPKH);
+    trezorAnswer = { errorCode };
+
+    await expect(wallet.signMessage?.(MESSAGE) ?? Promise.resolve()).rejects.toThrow(errorKey);
+  });
+
+  it("offers no message signing on a Zcash script address", async () => {
+    const addChain = mock(() => undefined);
+    const connectWallet = trezorWallet.connectTrezor.connectWallet({ addChain: addChain as never });
+    const path = [44, 133, 0, 0, 0] as unknown as DerivationPathArray;
+
+    await connectWallet([Chain.Zcash], path, { address: "t3Vz22vK5z2LcKEdg16Yv4FFneEL1zg9ojd" });
+
+    const wallet = addChain.mock.calls[0]?.[0] as unknown as ConnectedWallet;
+    expect(wallet.signMessage).toBeUndefined();
+    expect(wallet.signing).toEqual({ direct: true, message: false });
   });
 
   it("offers no message signing on a Taproot account", async () => {
