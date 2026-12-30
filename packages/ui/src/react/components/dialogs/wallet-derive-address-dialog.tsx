@@ -192,6 +192,7 @@ const DEVICE_ERROR_MESSAGES = {
 } as const;
 
 const DEVICE_ERROR_BY_KEY: Partial<Record<ErrorKeys, string>> = {
+  core_transaction_user_rejected: DEVICE_ERROR_MESSAGES.denied,
   wallet_connection_rejected_by_user: DEVICE_ERROR_MESSAGES.denied,
   wallet_ledger_app_not_open: DEVICE_ERROR_MESSAGES.appNotOpen,
   wallet_ledger_connection_error: DEVICE_ERROR_MESSAGES.disconnected,

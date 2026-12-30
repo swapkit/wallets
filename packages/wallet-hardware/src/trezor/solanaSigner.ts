@@ -2,6 +2,7 @@ import { ed25519 } from "@noble/curves/ed25519.js";
 import { hex } from "@scure/base";
 import { PublicKey, type Transaction, type VersionedTransaction } from "@solana/web3.js";
 import { Chain, type DerivationPathArray, derivationPathToString, SwapKitError } from "@swapkit/helpers";
+import { createTrezorError } from "./trezorError";
 
 type SolanaTransaction = Transaction | VersionedTransaction;
 
@@ -82,9 +83,9 @@ export function getSolanaSigner({
     const result = await TrezorConnect.solanaGetAddress({ path, showOnTrezor });
 
     if (!result.success) {
-      throw new SwapKitError({
-        errorKey: "wallet_trezor_failed_to_get_address",
-        info: { chain: Chain.Solana, derivationPath, error: result.error.message },
+      throw createTrezorError("wallet_trezor_failed_to_get_address", result.error, {
+        chain: Chain.Solana,
+        derivationPath,
       });
     }
 
@@ -107,10 +108,7 @@ export function getSolanaSigner({
     const result = await TrezorConnect.solanaSignTransaction({ path, serializedTx: hex.encode(message) });
 
     if (!result.success) {
-      throw new SwapKitError({
-        errorKey: "wallet_trezor_failed_to_sign_transaction",
-        info: { chain: Chain.Solana, error: result.error.message },
-      });
+      throw createTrezorError("wallet_trezor_failed_to_sign_transaction", result.error, { chain: Chain.Solana });
     }
 
     const signature = hex.decode(result.payload.signature.replace(/^0x/, ""));

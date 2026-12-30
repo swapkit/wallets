@@ -152,16 +152,21 @@ describe("trezor solana transaction", () => {
   it("fails without adding a signature when the device refuses or returns a malformed one", async () => {
     const signer = getSolanaSigner({ derivationPath: [44, 501, 0, 0] });
 
-    for (const response of [
-      { error: { code: "Failure_ActionCancelled", message: "Cancelled" }, success: false },
-      { payload: { signature: "ab".repeat(63) }, success: true },
-      { payload: { signature: "ab".repeat(64) }, success: true },
-    ]) {
+    const failed = "wallet_trezor_failed_to_sign_transaction";
+
+    for (const [errorKey, response] of [
+      [
+        "core_transaction_user_rejected",
+        { error: { code: "Failure_ActionCancelled", message: "Cancelled" }, success: false },
+      ],
+      [failed, { payload: { signature: "ab".repeat(63) }, success: true }],
+      [failed, { payload: { signature: "ab".repeat(64) }, success: true }],
+    ] as const) {
       const transaction = buildTransaction(deviceKey);
       transaction.sign([feePayer]);
       deviceResponse = response;
 
-      await expect(signer.signTransaction(transaction)).rejects.toThrow("wallet_trezor_failed_to_sign_transaction");
+      await expect(signer.signTransaction(transaction)).rejects.toThrow(errorKey);
       expect(transaction.signatures[1]?.every((byte) => byte === 0)).toBe(true);
     }
 

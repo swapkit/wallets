@@ -1,6 +1,7 @@
 import { Chain, type DerivationPathArray, derivationPathToString, SwapKitError } from "@swapkit/helpers";
 import type { RippleTransaction } from "@swapkit/toolboxes/ripple";
 import { GlobalFlags, hashes, isValidClassicAddress } from "xrpl";
+import { createTrezorError } from "./trezorError";
 
 // Fields Trezor serializes itself; anything else would be dropped from the signed transaction
 const TREZOR_RIPPLE_FIELDS = new Set([
@@ -65,9 +66,9 @@ export function getRippleSigner({ derivationPath }: { derivationPath: Derivation
     const result = await TrezorConnect.rippleGetAddress({ path, showOnTrezor: true });
 
     if (!result.success) {
-      throw new SwapKitError({
-        errorKey: "wallet_trezor_failed_to_get_address",
-        info: { chain: Chain.Ripple, derivationPath, error: result.error.message },
+      throw createTrezorError("wallet_trezor_failed_to_get_address", result.error, {
+        chain: Chain.Ripple,
+        derivationPath,
       });
     }
 
@@ -86,10 +87,7 @@ export function getRippleSigner({ derivationPath }: { derivationPath: Derivation
     const result = await TrezorConnect.rippleSignTransaction({ path, transaction: trezorTransaction });
 
     if (!result.success) {
-      throw new SwapKitError({
-        errorKey: "wallet_trezor_failed_to_sign_transaction",
-        info: { chain: Chain.Ripple, error: result.error.message },
-      });
+      throw createTrezorError("wallet_trezor_failed_to_sign_transaction", result.error, { chain: Chain.Ripple });
     }
 
     const tx_blob = result.payload.serializedTx.toUpperCase();

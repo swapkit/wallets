@@ -5,6 +5,7 @@ import {
   type TronTransaction,
   tronAddressToHex,
 } from "@swapkit/toolboxes/tron";
+import { createTrezorError } from "./trezorError";
 
 type TronFields = Record<string, unknown>;
 
@@ -109,9 +110,9 @@ export function getTronSigner({
       const result = await TrezorConnect.tronGetAddress({ path, showOnTrezor: true });
 
       if (!result.success) {
-        throw new SwapKitError({
-          errorKey: "wallet_trezor_failed_to_get_address",
-          info: { chain: Chain.Tron, derivationPath, error: result.error.message },
+        throw createTrezorError("wallet_trezor_failed_to_get_address", result.error, {
+          chain: Chain.Tron,
+          derivationPath,
         });
       }
 
@@ -136,10 +137,7 @@ export function getTronSigner({
       });
 
       if (!result.success) {
-        throw new SwapKitError({
-          errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain: Chain.Tron, error: result.error.message },
-        });
+        throw createTrezorError("wallet_trezor_failed_to_sign_transaction", result.error, { chain: Chain.Tron });
       }
 
       return { ...transaction, signature: [result.payload.signature.replace(/^0x/, "")] };

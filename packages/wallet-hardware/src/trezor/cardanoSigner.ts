@@ -14,6 +14,7 @@ import type {
 } from "@trezor/connect-web";
 
 import { type CardanoOutputFields, readCardanoBody } from "../helpers/cardano";
+import { createTrezorError } from "./trezorError";
 
 type CardanoAddressParams = { address: string; path: string; stakingPath: string };
 export type TrezorConnectModule = typeof import("@trezor/connect-web");
@@ -137,9 +138,9 @@ export async function getCardanoSigner({
     bundle: [path, stakingPath].map((keyPath) => ({ derivationType, path: keyPath })),
   });
   if (!keysResult.success) {
-    throw new SwapKitError({
-      errorKey: "wallet_trezor_failed_to_get_address",
-      info: { chain: Chain.Cardano, derivationPath, error: keysResult.error.message },
+    throw createTrezorError("wallet_trezor_failed_to_get_address", keysResult.error, {
+      chain: Chain.Cardano,
+      derivationPath,
     });
   }
 
@@ -156,7 +157,9 @@ export async function getCardanoSigner({
     const params = await toTrezorCardanoTransaction(txHex, { address, path, stakingPath }, connect);
     const result = await TrezorConnect.cardanoSignTransaction(params);
 
-    if (!result.success) throw signFailed(result.error.message);
+    if (!result.success) {
+      throw createTrezorError("wallet_trezor_failed_to_sign_transaction", result.error, { chain: Chain.Cardano });
+    }
 
     return addTrezorWitnesses(txHex, result.payload, publicKey.toString("hex"));
   }
