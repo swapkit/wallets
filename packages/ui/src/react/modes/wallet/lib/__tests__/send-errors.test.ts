@@ -31,6 +31,7 @@ describe("getSendFailure", () => {
     expect(getSendFailure(new SwapKitError("wallet_okx_chain_not_supported", { chain: Chain.Ton }))).toEqual(generic);
     expect(getSendFailure(new SwapKitError("wallet_ledger_webhid_not_supported"))).toEqual(generic);
     expect(getSendFailure(new SwapKitError("core_wallet_connection_not_found"))).toEqual(generic);
+    expect(getSendFailure(new SwapKitError("toolbox_evm_gas_estimation_error"))).toEqual(generic);
     expect(getSendFailure(new SwapKitError("core_transaction_invalid_recipient_address"))).toEqual(generic);
     expect(getSendFailure(new SwapKitError("toolbox_utxo_invalid_address", { address: "x" }))).toEqual(generic);
   });
