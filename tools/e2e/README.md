@@ -28,10 +28,12 @@ Tests run one at a time. `test:wallet-mode` can run two with `--fully-parallel -
 | `E2E_SEED_PHRASE` | Test wallet seed |
 | `E2E_KEYSTORE_JSON`, `E2E_KEYSTORE_PASSWORD` | Same wallet as an encrypted keystore |
 | `SWAPKIT_WIDGET_ID`, `SWAPKIT_WIDGET_KEY` | Widget key from the SwapKit dashboard, used for balances, quotes and tracking. The dev API needs its own. `history`, `wallet-mode` and the tests that spend need it |
+| `SWAPKIT_API_KEY` | An API key, used instead of the widget id and key |
 | `SWAPKIT_API_ENV=dev` | Uses the dev API |
 | `E2E_MAX_SPEND_USD` | Most a run may swap in total, 50 by default |
 | `E2E_NEAR_NAME` | A .near name of the test wallet, without `.near`, for `near-name`. If nobody has it, the test registers it for good |
 | `E2E_VIDEO=1` | Records a video of each test, and holds each signing result for two seconds |
+| `E2E_SPECULOS`, `E2E_LEDGER_ZCASH_APP` | Ledger emulator and the app it runs, see "Ledger" |
 | `E2E_RPC_<CHAIN>` | Your own node for a chain, by its SwapKit name: `E2E_RPC_ETH`, `E2E_RPC_AVAX`, `E2E_RPC_SOL`... See "Own nodes" |
 | `E2E_BLOCKBOOK_<CHAIN>` | Your own Blockbook for `BTC`, `BCH`, `LTC`, `DOGE`, `DASH` or `ZEC`, the part before `/api/v2` |
 | `E2E_ADDRESS_<WALLET>_<CHAIN>` | The address a wallet shows on a chain where it does not come from the seed alone, for example `E2E_ADDRESS_OKX_TON`. Note it once and the suite checks that it never changes; without it that check shows as ➖ |
@@ -68,7 +70,7 @@ test.use({ funds: TEST_FUNDS["history/own-swap"], walletName: "keystore" });
 test("the time left of an own swap appears, goes down and disappears", { tag: "@funds" }, async ({ widget }) => { ... });
 ```
 
-- **`walletName`**: `keystore` (default), `keplr`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
+- **`walletName`**: `keystore` (default), `keplr`, `ledger`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
 - **`funds`**: declared in `src/needed-funds.ts` and checked before the test. If something is missing, the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
 
@@ -105,6 +107,27 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 - **`near-name`** spends about 0.01 NEAR per run and leaves another 0.01 in the name, which stays usable. The test wallet already owns `wallet-e2e-2026`. The registration is a real one, so it only runs with a name that nobody has yet: once registered, that test is skipped.
 - **`history/own-swap`** sells 0.3 AVAX through whichever route gives a time estimate right now, for ETH, LTC or DOGE, and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
 - **`sign`** signs in the widget and checks that its Verify screen accepts the signature, and refuses it for another message.
+
+## Ledger
+
+`ledger` runs Ledger's emulator, [Speculos](https://github.com/LedgerHQ/speculos), with the real Zcash app. The widget reaches it through a `navigator.hid` that the test puts in the page, and the test reads the device's screens and presses its buttons. Without the two files below, these tests are skipped.
+
+```bash
+python3 -m venv ~/.swapkit-e2e/speculos && ~/.swapkit-e2e/speculos/bin/pip install speculos   # needs qemu-user-static, Linux only
+git clone https://github.com/LedgerHQ/app-zcash && cd app-zcash     # 3.12.0 or later, last tested at f62d3c7
+cargo ledger build nanosplus
+
+E2E_SPECULOS=~/.swapkit-e2e/speculos/bin/speculos
+E2E_LEDGER_ZCASH_APP=<app-zcash>/target/nanosplus/release/zcash
+```
+
+`cargo ledger` needs Ledger's build tools. They can be installed on the machine, which is how the app was last built, or taken from the Docker image that the app's own README describes, which has not been tried with this suite.
+
+- **The seed** goes to the emulator in its environment, never in its arguments, and each test starts and stops its own emulator.
+- **Nothing is signed blind**: the screens must match the payment or the route before the test approves. The rejecting tests also block every request that could send a transaction.
+- **With `E2E_VIDEO=1`** the device appears next to the widget. The balances, the change and the settings with the API key are covered.
+- **`send` and `swap`** send 0.002 ZEC to the same account and sell 0.005 ZEC for ETH.
+- **Not covered**: USB, the browser's own window to choose a device, its lock and firmware, and other models. That needs a physical Ledger.
 
 ## Extension versions
 

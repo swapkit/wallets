@@ -5,13 +5,14 @@ import { hideNodeUrls } from "./rpc";
 import { hasTestWallet, NO_WALLET } from "./seed";
 import { Widget } from "./ui/widget";
 import { type ConnectedWallet, launchWallet, type WalletName } from "./wallets/launch";
+import type { LedgerDevice } from "./wallets/ledger";
 
 type Options = {
   // What the test wallet must hold before the test starts, e.g. { "AVAX.AVAX": "0.32" }
   funds: Partial<Record<Asset, string>>;
   walletName: WalletName;
 };
-type Fixtures = { funded: undefined; wallet: ConnectedWallet; widget: Widget };
+type Fixtures = { funded: undefined; ledger: LedgerDevice; wallet: ConnectedWallet; widget: Widget };
 
 export const test = base.extend<Options & Fixtures>({
   funded: async ({ funds }, use, testInfo) => {
@@ -20,6 +21,11 @@ export const test = base.extend<Options & Fixtures>({
     await use(undefined);
   },
   funds: [{}, { option: true }],
+
+  ledger: async ({ wallet }, use) => {
+    if (!wallet.ledger) throw new Error('Only a test with walletName: "ledger" has a device');
+    await use(wallet.ledger);
+  },
 
   wallet: async ({ funded: _, video, walletName }, use, testInfo) => {
     const { close, wallet } = await launchWallet(walletName, { testInfo, video: video !== "off" });
