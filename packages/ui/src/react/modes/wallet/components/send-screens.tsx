@@ -8,7 +8,7 @@ import { Button } from "../../../components/ui/button";
 import { formatTokenAmountExact } from "../../../lib/format-token-amount-exact";
 import { truncateMiddle } from "../../../lib/truncate";
 import { FEE_LABELS, SEND_FEE_OPTIONS } from "../lib/send-fee-priority";
-import { formatSendAmount, getSendFeeTokenText } from "../lib/send-fee-text";
+import { formatSendAmount, getSendFeeTokenText, markApproximate } from "../lib/send-fee-text";
 import { StatusMessage } from "./drawer-feedback";
 import { DrawerScreen } from "./drawer-layout";
 import { RadioMark, Row, RowGroup } from "./drawer-rows";
@@ -93,16 +93,17 @@ export type SendSummary = {
   amount: AssetValue;
   fee: AssetValue | null | undefined;
   isEstimate?: boolean;
+  isFeeApproximate: boolean;
   recipient: string;
   walletName: string;
 };
 
 function formatSummaryAmount({ amount, isEstimate }: SendSummary) {
-  return isEstimate ? `≈ ${formatSendAmount(amount)}` : formatSendAmount(amount);
+  return markApproximate(formatSendAmount(amount), !!isEstimate);
 }
 
 export function SigningScreen({ summary }: { summary: SendSummary }) {
-  const { fee, recipient, walletName } = summary;
+  const { fee, isFeeApproximate, recipient, walletName } = summary;
 
   return (
     <DrawerScreen
@@ -124,7 +125,7 @@ export function SigningScreen({ summary }: { summary: SendSummary }) {
           {recipient}
         </CardField>
         <CardLine label="Amount" value={formatSummaryAmount(summary)} />
-        <CardLine label="Network fee" value={getSendFeeTokenText(fee)} />
+        <CardLine label="Network fee" value={getSendFeeTokenText(fee, isFeeApproximate)} />
       </SendCard>
     </DrawerScreen>
   );

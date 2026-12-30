@@ -3,7 +3,7 @@ import { AssetValue, Chain } from "@swapkit/helpers";
 
 import {
   getKnownSendFeeText,
-  getKnownSendFeeUsd,
+  getSendFeeDetail,
   getSendFeeStatusText,
   getSendFeeTokenText,
   getUnestimatedFeeWarning,
@@ -61,11 +61,26 @@ describe("getKnownSendFeeText", () => {
   });
 });
 
-describe("getKnownSendFeeUsd", () => {
-  test("returns the USD value of a known fee only", () => {
-    expect(getKnownSendFeeUsd(eth("0.0001"), "$0.42")).toBe("$0.42");
-    expect(getKnownSendFeeUsd(eth("0.0001"), null)).toBeNull();
-    expect(getKnownSendFeeUsd(null, "$0.42")).toBeNull();
+describe("getSendFeeDetail", () => {
+  const detail = { fee: eth("0.0001"), isApproximate: false, priority: "Fast", usd: "$0.42" };
+
+  test("joins the priority with the USD value of a known fee", () => {
+    expect(getSendFeeDetail(detail)).toBe("Fast · $0.42");
+    expect(getSendFeeDetail({ ...detail, usd: null })).toBe("Fast");
+    expect(getSendFeeDetail({ ...detail, fee: null })).toBe("Fast");
+    expect(getSendFeeDetail({ ...detail, fee: null, priority: undefined })).toBeUndefined();
+  });
+});
+
+describe("a fee the wallet sets", () => {
+  test("is approximate everywhere once known, and keeps the usual text while it is not", () => {
+    const fee = eth("0.0001");
+    expect(getSendFeeStatusText(fee, "$0.42", false, true)).toBe("≈ $0.42");
+    expect(getKnownSendFeeText(fee, null, false, true)).toBe("≈ 0.0001 ETH");
+    expect(getSendFeeTokenText(fee, true)).toBe("≈ 0.0001 ETH");
+    expect(getSendFeeDetail({ fee, isApproximate: true, usd: "$0.42" })).toBe("$0.42 · Your wallet sets the final fee");
+    expect(getSendFeeStatusText(null, null, false, true)).toBe("Calculated when sending");
+    expect(getSendFeeDetail({ fee: null, isApproximate: true, usd: null })).toBeUndefined();
   });
 });
 

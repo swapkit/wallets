@@ -14,10 +14,11 @@ import type { BalanceDetails } from "../../../types";
 import { useAddressValidation, useFeeEstimates } from "../hooks/use-send-estimates";
 import { getAssetDecimals, normalizeAmountInput, parseSendAmount } from "../lib/amount-input";
 import { addSendBreadcrumb, getSendErrorDetail, getSendFailure, reportSendError } from "../lib/send-errors";
-import { FEE_LABELS, getSendFeeOptions, hasFeePriority } from "../lib/send-fee-priority";
+import { FEE_LABELS, getSendFeeOptions, hasFeePriority, walletSetsFee } from "../lib/send-fee-priority";
 import {
   getKnownSendFeeText,
-  getKnownSendFeeUsd,
+  getSendFeeDetail,
+  getSendFeeNote,
   getSendFeeStatusText,
   getSendFeeTokenText,
   getUnestimatedFeeWarning,
@@ -102,7 +103,8 @@ export function SendFlow({
   const { swapKit, refreshBalances } = useSwapKit();
   const { pricesByTokenId } = useTokenPrices();
   const chainName = getChainName(chain);
-  const hasPriority = hasFeePriority(chain);
+  const hasPriority = hasFeePriority(chain, walletType);
+  const isFeeApproximate = walletSetsFee(chain, walletType);
   const assets = balances.map(({ balance }) => balance);
   const gasBalance = assets.find((asset) => asset.isGasAsset) ?? null;
   const gasTicker = gasBalance?.ticker ?? "the network’s coin";
@@ -136,7 +138,7 @@ export function SendFlow({
   const { estimates, isEstimating } = useFeeEstimates({
     amount: amount?.gt(0) ? amount.getValue("string") : "",
     balance: selectedBalance,
-    feeOptions: getSendFeeOptions(chain),
+    feeOptions: getSendFeeOptions(chain, walletType),
     recipient: estimateRecipient,
     sender,
     sweep: isSweep,
@@ -176,6 +178,8 @@ export function SendFlow({
   const priority = hasPriority ? FEE_LABELS[feeOption] : undefined;
   const getFeeLabel = (option: FeeOption) =>
     getSendFeeStatusText(estimates[option], usdOf(estimates[option]), isEstimating);
+
+  const feeTotal = getKnownSendFeeText(fee, usdOf(fee), isEstimating, isFeeApproximate);
 
   const handleAmountChange = (value: string) => {
     const normalized = normalizeAmountInput(value, getAssetDecimals(balance));
@@ -227,17 +231,17 @@ export function SendFlow({
       amount: shownAmount,
       fee,
       isEstimate: !!gasSweep,
+      isFeeApproximate,
       recipient: trimmedRecipient,
       walletName,
     };
-    const feeUsd = getKnownSendFeeUsd(fee, usdOf(fee));
     const details: SendConfirmDetails = {
       amount: shownAmount.getValue("string"),
       amountUSD: usdOf(shownAmount) ?? undefined,
       asset: params.assetValue.toString(),
       destinationTag: fields.destinationTag?.toString(),
-      fee: getSendFeeTokenText(fee),
-      feeDetail: feeUsd ? withFeePriority(priority, feeUsd) : priority,
+      fee: getSendFeeTokenText(fee, isFeeApproximate),
+      feeDetail: getSendFeeDetail({ fee, isApproximate: isFeeApproximate, priority, usd: usdOf(fee) }),
       memo: params.memo,
       memoType: getStellarMemoType(memoType)?.label,
       network: chainName,
@@ -304,8 +308,9 @@ export function SendFlow({
       chainName={chainName}
       destinationTagInput={destinationTagInput}
       destinationTagIssue={fields.destinationTagIssue}
-      feeLabel={withFeePriority(priority, getSendFeeStatusText(fee, usdOf(fee), isEstimating))}
-      feeTotal={getKnownSendFeeText(fee, usdOf(fee), isEstimating)}
+      feeLabel={withFeePriority(priority, getSendFeeStatusText(fee, usdOf(fee), isEstimating, isFeeApproximate))}
+      feeNote={getSendFeeNote(feeTotal, isFeeApproximate)}
+      feeTotal={feeTotal}
       feeWarning={getUnestimatedFeeWarning({ amount, balance: selectedBalance, fee, gasTicker, isEstimating })}
       gasTicker={gasTicker}
       hasAssetChoice={assets.length > (selectedBalance ? 1 : 0)}

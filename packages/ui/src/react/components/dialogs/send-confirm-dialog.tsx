@@ -36,7 +36,9 @@ function getSummaryItems({ recipient, network, fee, feeDetail, memo, memoType, d
         <>
           {fee}
           {feeDetail && (
-            <span className="sk-ui-block sk-ui-font-normal sk-ui-text-muted-foreground sk-ui-text-xs">{feeDetail}</span>
+            <span className="sk-ui-block sk-ui-break-normal sk-ui-font-normal sk-ui-text-muted-foreground sk-ui-text-xs">
+              {feeDetail}
+            </span>
           )}
         </>
       ),
