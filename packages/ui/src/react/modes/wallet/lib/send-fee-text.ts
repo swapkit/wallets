@@ -12,6 +12,13 @@ const WALLET_SETS_FEE_TEXT = "Your wallet sets the final fee";
 // Chains whose estimator returns a real zero: Tron when free bandwidth covers the transfer, Hyperliquid always.
 const FREE_FEE_CHAINS: ReadonlySet<Chain> = new Set([Chain.Tron, Chain.Hype]);
 
+type SendFee = {
+  fee: AssetValue | null | undefined;
+  isApproximate: boolean;
+  isEstimating: boolean;
+  usd: string | null;
+};
+
 export function formatSendAmount(value: AssetValue) {
   return formatTokenAmountWithTicker(value, SEND_AMOUNT_SIGNIFICANT);
 }
@@ -32,54 +39,30 @@ function knownFeeText(fee: AssetValue, usd: string | null) {
   return usd ?? formatSendAmount(fee);
 }
 
-function unknownFeeText(fee: AssetValue | null | undefined) {
+function missingFeeText(fee: SendFee["fee"]) {
+  if (isFreeFee(fee)) return SEND_FEE_FREE_TEXT;
   return fee === undefined ? SEND_FEE_MISSING_TEXT : SEND_FEE_UNKNOWN_TEXT;
 }
 
-function feeText(fee: AssetValue | null | undefined, known: (fee: AssetValue) => string) {
-  if (isKnownFee(fee)) return known(fee);
-  return isFreeFee(fee) ? SEND_FEE_FREE_TEXT : unknownFeeText(fee);
-}
-
-export function getKnownSendFeeText(
-  fee: AssetValue | null | undefined,
-  usd: string | null,
-  isEstimating: boolean,
-  isApproximate = false,
-) {
+export function getKnownSendFeeText({ fee, isApproximate, isEstimating, usd }: SendFee) {
   return !isEstimating && isKnownFee(fee) ? markApproximate(knownFeeText(fee, usd), isApproximate) : null;
 }
 
-export function getSendFeeStatusText(
-  fee: AssetValue | null | undefined,
-  usd: string | null,
-  isEstimating: boolean,
-  isApproximate = false,
-) {
-  if (isEstimating) return SEND_FEE_ESTIMATING_TEXT;
-  return feeText(fee, (known) => markApproximate(knownFeeText(known, usd), isApproximate));
+export function getSendFeeStatusText(sendFee: SendFee) {
+  if (sendFee.isEstimating) return SEND_FEE_ESTIMATING_TEXT;
+  return getKnownSendFeeText(sendFee) ?? missingFeeText(sendFee.fee);
 }
 
-export function getSendFeeTokenText(fee: AssetValue | null | undefined, isApproximate = false) {
-  return feeText(fee, (known) => markApproximate(formatSendAmount(known), isApproximate));
+export function getSendFeeTokenText(fee: SendFee["fee"], isApproximate: boolean) {
+  return isKnownFee(fee) ? markApproximate(formatSendAmount(fee), isApproximate) : missingFeeText(fee);
 }
 
-export function getSendFeeNote(knownFee: string | null, isApproximate: boolean) {
-  return knownFee && isApproximate ? WALLET_SETS_FEE_TEXT : undefined;
+export function getSendFeeNote({ fee, isApproximate, isEstimating }: Omit<SendFee, "usd">) {
+  return !isEstimating && isKnownFee(fee) && isApproximate ? WALLET_SETS_FEE_TEXT : undefined;
 }
 
-export function getSendFeeDetail({
-  fee,
-  isApproximate,
-  priority,
-  usd,
-}: {
-  fee: AssetValue | null | undefined;
-  isApproximate: boolean;
-  priority?: string;
-  usd: string | null;
-}) {
-  const known = isKnownFee(fee) ? [usd, isApproximate && WALLET_SETS_FEE_TEXT] : [];
+export function getSendFeeDetail({ priority, ...sendFee }: SendFee & { priority?: string }) {
+  const known = isKnownFee(sendFee.fee) ? [sendFee.usd, getSendFeeNote(sendFee)] : [];
   return [priority, ...known].filter(Boolean).join(" · ") || undefined;
 }
 

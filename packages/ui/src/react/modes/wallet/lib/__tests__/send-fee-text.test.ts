@@ -16,53 +16,61 @@ const hype = (value: string) => AssetValue.from({ chain: Chain.Hype, value });
 const usdt = (value: string) =>
   AssetValue.from({ asset: "ETH.USDT-0xdAC17F958D2ee523a2206206994597C13D831ec7", decimal: 6, value });
 
+const sendFee = (values: Partial<Parameters<typeof getSendFeeStatusText>[0]>) => ({
+  fee: undefined,
+  isApproximate: false,
+  isEstimating: false,
+  usd: null,
+  ...values,
+});
+
 describe("getSendFeeStatusText", () => {
   test("shows a known fee in USD, falling back to the token amount", () => {
-    expect(getSendFeeStatusText(eth("0.0001"), "$0.42", false)).toBe("$0.42");
-    expect(getSendFeeStatusText(eth("0.0001"), null, false)).toBe("0.0001 ETH");
+    expect(getSendFeeStatusText(sendFee({ fee: eth("0.0001"), usd: "$0.42" }))).toBe("$0.42");
+    expect(getSendFeeStatusText(sendFee({ fee: eth("0.0001") }))).toBe("0.0001 ETH");
   });
 
   test("treats a failed or zero estimate as calculated when sending", () => {
-    expect(getSendFeeStatusText(null, null, false)).toBe("Calculated when sending");
-    expect(getSendFeeStatusText(eth("0"), "$0.00", false)).toBe("Calculated when sending");
+    expect(getSendFeeStatusText(sendFee({ fee: null }))).toBe("Calculated when sending");
+    expect(getSendFeeStatusText(sendFee({ fee: eth("0"), usd: "$0.00" }))).toBe("Calculated when sending");
   });
 
   test("shows a zero Tron or Hyperliquid estimate as free", () => {
-    expect(getSendFeeStatusText(hype("0"), "$0.00", false)).toBe("Free");
-    expect(getSendFeeStatusText(trx("0"), "$0.00", false)).toBe("Free");
-    expect(getSendFeeTokenText(trx("0"))).toBe("Free");
-    expect(getKnownSendFeeText(trx("0"), "$0.00", false)).toBeNull();
+    expect(getSendFeeStatusText(sendFee({ fee: hype("0"), usd: "$0.00" }))).toBe("Free");
+    expect(getSendFeeStatusText(sendFee({ fee: trx("0"), usd: "$0.00" }))).toBe("Free");
+    expect(getSendFeeTokenText(trx("0"), false)).toBe("Free");
+    expect(getKnownSendFeeText(sendFee({ fee: trx("0"), usd: "$0.00" }))).toBeNull();
   });
 
   test("marks a fee that was never estimated", () => {
-    expect(getSendFeeStatusText(undefined, null, false)).toBe("—");
+    expect(getSendFeeStatusText(sendFee({ fee: undefined }))).toBe("—");
   });
 
   test("reports a pending estimate even when an older fee is still known", () => {
-    expect(getSendFeeStatusText(eth("0.0001"), "$0.42", true)).toBe("Estimating…");
-    expect(getSendFeeStatusText(undefined, null, true)).toBe("Estimating…");
+    expect(getSendFeeStatusText(sendFee({ fee: eth("0.0001"), isEstimating: true, usd: "$0.42" }))).toBe("Estimating…");
+    expect(getSendFeeStatusText(sendFee({ fee: undefined, isEstimating: true }))).toBe("Estimating…");
   });
 });
 
 describe("getSendFeeTokenText", () => {
   test("shows the token amount of a known fee and the pending state otherwise", () => {
-    expect(getSendFeeTokenText(eth("0.0001"))).toBe("0.0001 ETH");
-    expect(getSendFeeTokenText(null)).toBe("Calculated when sending");
-    expect(getSendFeeTokenText(undefined)).toBe("—");
+    expect(getSendFeeTokenText(eth("0.0001"), false)).toBe("0.0001 ETH");
+    expect(getSendFeeTokenText(null, false)).toBe("Calculated when sending");
+    expect(getSendFeeTokenText(undefined, false)).toBe("—");
   });
 });
 
 describe("getKnownSendFeeText", () => {
   test("returns a known fee in USD or token amount, and null while unknown or estimating", () => {
-    expect(getKnownSendFeeText(eth("0.0001"), "$0.42", false)).toBe("$0.42");
-    expect(getKnownSendFeeText(eth("0.0001"), null, false)).toBe("0.0001 ETH");
-    expect(getKnownSendFeeText(eth("0.0001"), "$0.42", true)).toBeNull();
-    expect(getKnownSendFeeText(null, null, false)).toBeNull();
+    expect(getKnownSendFeeText(sendFee({ fee: eth("0.0001"), usd: "$0.42" }))).toBe("$0.42");
+    expect(getKnownSendFeeText(sendFee({ fee: eth("0.0001") }))).toBe("0.0001 ETH");
+    expect(getKnownSendFeeText(sendFee({ fee: eth("0.0001"), isEstimating: true, usd: "$0.42" }))).toBeNull();
+    expect(getKnownSendFeeText(sendFee({ fee: null }))).toBeNull();
   });
 });
 
 describe("getSendFeeDetail", () => {
-  const detail = { fee: eth("0.0001"), isApproximate: false, priority: "Fast", usd: "$0.42" };
+  const detail = { ...sendFee({ fee: eth("0.0001"), usd: "$0.42" }), priority: "Fast" };
 
   test("joins the priority with the USD value of a known fee", () => {
     expect(getSendFeeDetail(detail)).toBe("Fast · $0.42");
@@ -75,12 +83,14 @@ describe("getSendFeeDetail", () => {
 describe("a fee the wallet sets", () => {
   test("is approximate everywhere once known, and keeps the usual text while it is not", () => {
     const fee = eth("0.0001");
-    expect(getSendFeeStatusText(fee, "$0.42", false, true)).toBe("≈ $0.42");
-    expect(getKnownSendFeeText(fee, null, false, true)).toBe("≈ 0.0001 ETH");
+    expect(getSendFeeStatusText(sendFee({ fee, isApproximate: true, usd: "$0.42" }))).toBe("≈ $0.42");
+    expect(getKnownSendFeeText(sendFee({ fee, isApproximate: true }))).toBe("≈ 0.0001 ETH");
     expect(getSendFeeTokenText(fee, true)).toBe("≈ 0.0001 ETH");
-    expect(getSendFeeDetail({ fee, isApproximate: true, usd: "$0.42" })).toBe("$0.42 · Your wallet sets the final fee");
-    expect(getSendFeeStatusText(null, null, false, true)).toBe("Calculated when sending");
-    expect(getSendFeeDetail({ fee: null, isApproximate: true, usd: null })).toBeUndefined();
+    expect(getSendFeeDetail(sendFee({ fee, isApproximate: true, usd: "$0.42" }))).toBe(
+      "$0.42 · Your wallet sets the final fee",
+    );
+    expect(getSendFeeStatusText(sendFee({ fee: null, isApproximate: true }))).toBe("Calculated when sending");
+    expect(getSendFeeDetail(sendFee({ fee: null, isApproximate: true }))).toBeUndefined();
   });
 });
 
