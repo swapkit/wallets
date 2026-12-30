@@ -80,7 +80,7 @@ export async function getEVMSigner({ chain, derivationPath, provider }: TrezorEV
         });
       }
 
-      return result.payload.signature;
+      return result.payload.signature.startsWith("0x") ? result.payload.signature : `0x${result.payload.signature}`;
     };
 
     signTypedData = async (
