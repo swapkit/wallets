@@ -19,6 +19,10 @@ export type RealSend = { asset?: string; chain: SendChain; maxFeeUsd?: number; n
 const RESERVED: Partial<Record<Chain, string>> = { [Chain.Quantus]: "0.001", [Chain.Stellar]: "1" };
 // On TON the recipient pays a small fee to receive
 const MAX_RECEIVING_FEE: Partial<Record<Chain, string>> = { [Chain.Ton]: "0.0005" };
+// Their windows only have a link to the raw data
+const HIDES_AMOUNT: Partial<Record<WalletName, Chain[]>> = {
+  bitget: [Chain.Ripple, Chain.Solana, Chain.Sui, Chain.Tron],
+};
 // A Bitcoin block can take over half an hour
 export const SETTLED = { intervals: [10_000, 20_000, 30_000, 60_000], timeout: 45 * 60_000 };
 // Scammers send dust from lookalike addresses seconds after a real send
@@ -67,7 +71,9 @@ export async function sendAndCheck(
   if (!done) return nothingToSettle;
 
   const { fee, windows } = done;
-  if (walletName !== "keystore")
+  if (HIDES_AMOUNT[walletName]?.includes(chain))
+    matrix.untested(row, "wallet shows it", "The wallet asks to sign without showing the amount");
+  else if (walletName !== "keystore")
     await matrix.check(row, "wallet shows it", () => {
       // OKX shows a TON payment as one number, with the fee added
       const addedFee = chain === Chain.Ton ? (fee ?? 0) : 0;
