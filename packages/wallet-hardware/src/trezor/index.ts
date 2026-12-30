@@ -859,10 +859,7 @@ async function getTrezorWallet<T extends Chain>({
         const result = await TrezorConnect.getAddress({ coin, path: pathString, showOnTrezor: false });
 
         if (!result.success) {
-          throw new SwapKitError({
-            errorKey: "wallet_trezor_failed_to_get_address",
-            info: { chain, code: result.error.code, error: result.error.message },
-          });
+          throw createTrezorError("wallet_trezor_failed_to_get_address", result.error, { chain });
         }
 
         return chain === Chain.BitcoinCash ? stripPrefix(result.payload.address) : result.payload.address;
@@ -1255,10 +1252,7 @@ async function getTrezorWallet<T extends Chain>({
         const result = await TrezorConnect.getPublicKey({ coin, path });
 
         if (!result.success) {
-          throw new SwapKitError({
-            errorKey: "wallet_trezor_failed_to_get_public_key",
-            info: { chain, code: result.error.code, error: result.error.message },
-          });
+          throw createTrezorError("wallet_trezor_failed_to_get_public_key", result.error, { chain });
         }
 
         const { payload } = result;
@@ -1439,10 +1433,7 @@ export async function getTrezorExtendedPublicKey(
   const result = await TrezorConnect.getPublicKey({ coin, path, showOnTrezor: true });
 
   if (!result.success) {
-    throw new SwapKitError({
-      errorKey: "wallet_trezor_failed_to_get_public_key",
-      info: { chain, code: result.error.code, error: result.error.message },
-    });
+    throw createTrezorError("wallet_trezor_failed_to_get_public_key", result.error, { chain });
   }
 
   const { payload } = result;
