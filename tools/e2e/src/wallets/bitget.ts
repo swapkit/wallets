@@ -41,6 +41,13 @@ async function prepareConnection(page: Page) {
 
 const connectionPopup = { contains: /connection request/i, labels: ["Connect"], prepare: prepareConnection };
 
+// Switching network comes first when the wallet sits on another EVM chain, adding it if it was never used
+const transactionPopup = {
+  labels: ["Approve", "Add a network", "Confirm"],
+  mouse: true,
+  prepare: unlockIfLocked,
+};
+
 export const bitget: WalletDriver = {
   async approveConnection(context, extensionId) {
     const match = connectionPopup;
@@ -62,12 +69,7 @@ export const bitget: WalletDriver = {
   },
 
   async approveTransaction(context, extensionId) {
-    // Switching network comes first when the wallet sits on another EVM chain, adding it if it was never used
-    const { clicked } = await approveInPopup(context, extensionId, {
-      contains: /switch networks|Signature confirmation/i,
-      labels: ["Approve", "Add a network", "Confirm"],
-      prepare: unlockIfLocked,
-    });
+    const { clicked } = await approveInPopup(context, extensionId, transactionPopup);
     if (clicked !== "Confirm") {
       await approveInPopup(context, extensionId, {
         contains: /Signature confirmation/i,
@@ -110,6 +112,7 @@ export const bitget: WalletDriver = {
     await page.getByText("Open wallet").click();
     await page.waitForEvent("close", { timeout: 10_000 }).catch(() => page.close());
   },
+  transactionPopup,
 
   async unlock(context, extensionId) {
     const page = await context.newPage();
