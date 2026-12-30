@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import "../../__tests__/setup-dom";
 
-import { SwapKitApi, swapKitConfigStore } from "@swapkit/helpers";
+import { Chain, SwapKitApi, swapKitConfigStore, WalletOption } from "@swapkit/helpers";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { toast } from "sonner";
@@ -149,6 +149,28 @@ describe("useSwapQuote output value", () => {
     expect(result.current?.selectedRoute.formattedOutputAssetPriceUSD).toBe("$500.00");
     expect(result.current?.selectedRoute.formattedTotalFeesUSD).toBe("$100.00");
 
+    cleanup();
+  });
+});
+
+describe("useSwapQuote asks only for routes the wallet can sign", () => {
+  test("quotes ZEC again without memo routes when a Ledger connects", async () => {
+    handleQuoteRequest = async () => quoteWithBuyAmount("50", "ETH.ETH");
+    getSwapQuoteSpy.mockClear();
+    const { cleanup, render } = renderProbe();
+    render({ amount: "1", inputAsset: "ZEC.ZEC", outputAsset: "ETH.ETH" });
+    await settle();
+
+    const wallet = { address: "t1", balance: [], chain: Chain.Zcash, walletType: WalletOption.LEDGER };
+    useSwapKitStore.setState({ swapKit: { getAllWallets: () => ({ [Chain.Zcash]: wallet }) } as never });
+    await settle();
+
+    const requests = getSwapQuoteSpy.mock.calls.map(([request]) => request);
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).not.toHaveProperty("txHints");
+    expect(requests[1]).toHaveProperty("txHints", ["simpleTransfer"]);
+
+    useSwapKitStore.setState({ swapKit: {} as never });
     cleanup();
   });
 });

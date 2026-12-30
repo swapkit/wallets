@@ -1,7 +1,7 @@
 import { Chain } from "@swapkit/helpers";
 import { CHAIN_CATALOG, getChainName } from "../../../packages/ui/src/react/lib/chain-catalog";
 import { canSendOnChain } from "../../../packages/ui/src/react/modes/wallet/lib/send-validation";
-import { WIDGET_ID, WIDGET_KEY } from "./api";
+import { HAS_API_CREDENTIALS, NO_API_CREDENTIALS } from "./api";
 import { readBalances } from "./balances";
 import { addressesFromSeed } from "./chains/addresses";
 import { SEND_AMOUNTS, type SendChain, TEST_FUNDS } from "./needed-funds";
@@ -9,7 +9,7 @@ import { loadSeedPhrase } from "./seed";
 
 type Need = { amount: number; test: string };
 
-if (!(WIDGET_ID && WIDGET_KEY)) throw new Error("Set SWAPKIT_WIDGET_ID and SWAPKIT_WIDGET_KEY to read the balances");
+if (!HAS_API_CREDENTIALS) throw new Error(NO_API_CREDENTIALS);
 
 const CHAINS = CHAIN_CATALOG.map(({ chain }) => chain);
 const addresses = addressesFromSeed(CHAINS, await loadSeedPhrase());

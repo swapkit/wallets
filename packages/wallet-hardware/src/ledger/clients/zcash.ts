@@ -14,13 +14,14 @@ import {
   SwapKitError,
 } from "@swapkit/helpers";
 import type { UTXOType } from "@swapkit/toolboxes/utxo";
-import type { ZcashTransaction } from "@swapkit/utxo-signer";
+import type { ZcashInput, ZcashTransaction } from "@swapkit/utxo-signer";
 
 import type { LedgerDMKSession } from "../helpers/dmk";
 import { createLedgerSessionSigner, getLedgerDMKSession } from "../helpers/dmk";
 import { executeLedgerDeviceAction, type LedgerDeviceActionStateHandler } from "../helpers/executeDeviceAction";
 import { runLedgerJsOperation } from "../helpers/ledgerJsDmkBridge";
 import { ZcashLedger as LegacyZcashLedger } from "./utxo";
+import { assertInputMatchesPreviousOutput, PREVIOUS_TRANSACTION_MESSAGE } from "./zcash-transaction";
 
 // @swapkit/utxo-signer exports no NU6.2 activation height.
 const NU6_2_ACTIVATION_HEIGHT = 3_364_600;
@@ -207,14 +208,16 @@ async function activationHeight(consensusBranchId: number) {
 }
 
 async function previousTransaction({
+  input,
   inputIndex,
   utxo,
 }: {
+  input: ZcashInput;
   inputIndex: number;
   utxo: UTXOType;
 }): Promise<LegacyTransaction> {
   const { hash: txid, index: outputIndex, txHex } = utxo;
-  const context = { inputIndex, outputIndex, txid };
+  const context = { inputIndex, message: PREVIOUS_TRANSACTION_MESSAGE, outputIndex, txid };
   if (!txHex) {
     throw invalidParams({
       ...context,
@@ -243,13 +246,15 @@ async function previousTransaction({
   }
 
   const parsed = readPrevious(() => parsePreviousTransaction({ bytes: raw, version }));
-  if (outputIndex < 0 || outputIndex >= parsed.outputs.length) {
+  const previousOutput = parsed.outputs[outputIndex];
+  if (!previousOutput) {
     throw invalidParams({
       ...context,
       outputCount: parsed.outputs.length,
       reason: "Zcash input references an output outside its previous transaction",
     });
   }
+  assertInputMatchesPreviousOutput({ input, inputIndex, previousOutput });
 
   // The DSK streams a v5/v6 previous transaction from its wire bytes and the device computes its ZIP-244 txid.
   // Override bytes must use that layout, so the DSK frames a v4 itself from the parsed fields instead.
@@ -404,7 +409,7 @@ export function ZcashLedger({
     const inputs = await Promise.all(
       inputUtxos.map(
         async (utxo, inputIndex): Promise<LegacyCreateTransactionArg["inputs"][number]> => [
-          await previousTransaction({ inputIndex, utxo }),
+          await previousTransaction({ input: tx.getInput(inputIndex), inputIndex, utxo }),
           utxo.index,
           null,
           tx.getInput(inputIndex).sequence ?? 0xffffffff,
@@ -426,7 +431,8 @@ export function ZcashLedger({
     };
     const signer = await getSigner();
     const signed = await executeLedgerDeviceAction({ action: () => signer.signTransaction(args), onDeviceActionState });
-    return assertRawV5(signed);
+    const spentOutputs = inputs.flatMap(([previous, outputIndex]) => previous.outputs?.[outputIndex] ?? []);
+    return { signedHex: assertRawV5(signed), spentOutputs };
   }
 
   return {

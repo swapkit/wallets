@@ -17,6 +17,7 @@ import { getErrorKey } from "../lib/api-errors";
 import { getErrorMessage } from "../lib/error-message";
 import type { SwapKitWidgetQuoteStatus } from "../lib/host-events";
 import { hasApiAuth, keepPreviousData, useApiConfig, useSwapKitQuery } from "../lib/query-client";
+import { getSignableTxHints } from "../lib/signable-tx-hints";
 import { formatSlippagePercent } from "../lib/slippage";
 import { addSentryBreadcrumb } from "../sentry";
 import { useSwapKit } from "../swapkit-context";
@@ -203,6 +204,7 @@ type SwapQuoteParams = {
   sellAmount: string;
   sellAsset: string;
   slippage: number | null;
+  txHints?: string[];
 };
 
 export function findRouteIndexByBaseProvider(
@@ -220,7 +222,7 @@ async function requestSwapQuote({
   signal: AbortSignal;
 }): Promise<QuoteResponse | null> {
   if (!hasApiAuth()) return null;
-  const { buyAsset, devQuoteParams, enableSweep, sellAmount, sellAsset, slippage } = params;
+  const { buyAsset, devQuoteParams, enableSweep, sellAmount, sellAsset, slippage, txHints } = params;
 
   addSentryBreadcrumb("Fetching swap quote", "api", { buyAsset, sellAmount, sellAsset });
 
@@ -229,6 +231,7 @@ async function requestSwapQuote({
       ...(slippage === null ? {} : { slippage }),
       ...devQuoteParams,
       ...(enableSweep ? { enableSweep } : {}),
+      ...(txHints ? { txHints } : {}),
       buyAsset,
       sellAmount,
       sellAsset,
@@ -282,7 +285,7 @@ export const useSwapQuote = ({
   const [selectedProvider, setSelectedProvider] = useState<string | null>(null);
   const { setTokenPrices, pricesByTokenId } = useTokenPrices();
 
-  const { swapKit } = useSwapKit();
+  const { connectedWallets, swapKit } = useSwapKit();
   const apiConfig = useApiConfig();
   const { quoteParams: devQuoteParams } = useDevRequestParams();
 
@@ -324,6 +327,7 @@ export const useSwapQuote = ({
           sellAmount: amount,
           sellAsset: inputAssetIdentifier,
           slippage,
+          txHints: getSignableTxHints(inputAssetValue.chain, connectedWallets.get(inputAssetValue.chain)?.walletType),
         }
       : null;
   const paramsKey = params ? JSON.stringify(params) : null;

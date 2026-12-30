@@ -1,4 +1,5 @@
 import { Chain } from "@swapkit/helpers";
+import { getErrorKey } from "./api-errors";
 
 // Status word the Ledger Tron app returns when its "Allow data" setting is off (app-tron src/app_errors.h).
 const TRON_DATA_NOT_ALLOWED_STATUS_WORD = "6a8b";
@@ -26,4 +27,14 @@ export function isLedgerTronDataNotAllowedError(error: unknown, chain: Chain | u
   }
 
   return false;
+}
+
+const LEDGER_ERROR_KEYS = new Set(["wallet_ledger_invalid_params", "wallet_ledger_signing_error"]);
+
+/** The text the Ledger connector wrote for the user. */
+export function getLedgerSigningMessage(error: unknown) {
+  const message = (error as { info?: { message?: unknown } } | null)?.info?.message;
+  return LEDGER_ERROR_KEYS.has(getErrorKey(error) ?? "") && typeof message === "string" && message
+    ? message
+    : undefined;
 }

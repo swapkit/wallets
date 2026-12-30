@@ -50,14 +50,28 @@ export class SendForm {
     return fee?.replace("Network fee", "").trim();
   }
 
-  // The keystore wallet proves in the browser, which takes minutes the first time
-  async confirm() {
-    assertMaySpend();
+  // Leaves the payment waiting for the wallet, which may still refuse it
+  async requestSignature() {
     await (await this.settledButton()).click();
     await this.widget.page
       .getByRole("dialog", { name: "Confirm send" })
       .getByRole("button", { name: "Confirm send" })
       .click();
+  }
+
+  // What the widget asks to compare with the screen of the wallet
+  async shownForSigning() {
+    await expect(this.screen.getByRole("heading", { name: /^Confirm in / })).toBeVisible();
+    const text = (await this.screen.textContent()) ?? "";
+    const [, recipient = "", amount = "", fee = ""] =
+      /approve\.To(\w+?)Amount([\d.]+) [A-Z]+Network fee([\d.]+) /.exec(text) ?? [];
+    return { amount, fee, recipient };
+  }
+
+  // The keystore wallet proves in the browser, which takes minutes the first time
+  async confirm() {
+    assertMaySpend();
+    await this.requestSignature();
     const outcome = this.screen.getByText("Payment sent").or(this.screen.getByRole("button", { name: "Try again" }));
     await expect(outcome).toBeVisible({ timeout: 10 * 60_000 });
     if (await this.screen.getByRole("button", { name: "Try again" }).isVisible())

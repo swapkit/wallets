@@ -1,5 +1,5 @@
 import { expect, type Page, type Response, test } from "@playwright/test";
-import { requireApi, WIDGET_ID, WIDGET_KEY } from "../api";
+import { API_CREDENTIALS, requireApi } from "../api";
 import { API_URL, USE_DEV_API, WIDGET_URL } from "../env";
 import { reportSwap } from "../links";
 import { NODE_SETTINGS } from "../rpc";
@@ -57,9 +57,7 @@ export class Widget {
     const formValues = {
       devApiUrl: API_URL,
       enabledWalletOptions: [this.wallet.driver.walletOption],
-      useApiKeyAuth: false,
-      widgetId: WIDGET_ID,
-      widgetKey: WIDGET_KEY,
+      ...API_CREDENTIALS,
       ...settings,
       ...NODE_SETTINGS,
     };
@@ -222,15 +220,25 @@ export class Widget {
     return (await verdict.textContent())?.trim() ?? "";
   }
 
-  async swap(amount: string, beforeConfirm?: () => unknown) {
-    assertMaySpend();
+  // Where the bought asset goes when its chain is not connected
+  async setRecipient(chain: string, address: string) {
+    await this.panel.getByPlaceholder(`${chain} address`).fill(address);
+  }
+
+  // Leaves the Confirm swap dialog open, before anything is asked to the wallet
+  async reviewSwap(amount: string) {
     await this.quote(amount);
     await expect(this.swapButton).toBeEnabled();
-
-    const before = await this.storedTransactions();
     await this.swapButton.click();
     const confirm = this.page.getByRole("dialog").getByRole("button", { name: "Confirm swap" });
     await expect(confirm).toBeVisible({ timeout: 120_000 });
+    return confirm;
+  }
+
+  async swap(amount: string, beforeConfirm?: () => unknown) {
+    assertMaySpend();
+    const before = await this.storedTransactions();
+    const confirm = await this.reviewSwap(amount);
     assertWithinBudget(await readPayUsd(this.page.getByRole("dialog", { name: "Confirm swap" })));
     await beforeConfirm?.();
     await confirm.click();

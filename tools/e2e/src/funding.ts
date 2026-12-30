@@ -8,9 +8,13 @@ import { assertMaySpend } from "./spending";
 // The gas asset of a chain, e.g. "AVAX.AVAX"
 export type Asset = `${Chain}.${string}`;
 
-// Skips the test when the test wallet holds less than `amount` of an asset
 export async function requireFunds(asset: Asset, amount: string) {
   assertMaySpend();
+  await requireBalance(asset, amount);
+}
+
+// Skips the test when the test wallet holds less than `amount` of an asset. For the tests that need it and keep it
+export async function requireBalance(asset: Asset, amount: string) {
   await requireApi();
   const decimals = getChainConfig(asset.split(".")[0] as Chain).baseDecimal;
   const held = await assetBalance(asset);

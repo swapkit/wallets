@@ -4,12 +4,15 @@ import { type BrowserContext, chromium, type Page, type TestInfo } from "@playwr
 import { type ExtensionName, ensureExtension, packagePath } from "../extensions";
 import { hasTestWallet, loadSeedPhrase, NO_WALLET, wrapInKeystore } from "../seed";
 import { createTempFolder, removeFolder } from "../temp-folders";
+import { hidePrivateData } from "../ui/recording";
 import { bitget } from "./bitget";
 import { keplr } from "./keplr";
 import { createKeystoreDriver } from "./keystore";
+import { createLedgerDriver, LedgerDevice } from "./ledger";
 import { metamask } from "./metamask";
 import { okx } from "./okx";
 import { phantom } from "./phantom";
+import { missingEmulator } from "./speculos";
 import { tronlink } from "./tronlink";
 import { trust } from "./trust";
 import type { WalletDriver } from "./types";
@@ -19,11 +22,12 @@ const EXTENSION_DRIVERS = { bitget, keplr, metamask, okx, phantom, tronlink, tru
 >;
 
 type ExtensionWalletName = keyof typeof EXTENSION_DRIVERS;
-export type WalletName = ExtensionWalletName | "keystore";
+export type WalletName = ExtensionWalletName | "keystore" | "ledger";
 export type ConnectedWallet = {
   context: BrowserContext;
   driver: WalletDriver;
   extensionId: string;
+  ledger?: LedgerDevice;
   // A function, so printing the wallet never shows it
   seedPhrase: () => string;
 };
@@ -51,12 +55,13 @@ export async function launchWallet(name: WalletName, { testInfo, video }: Launch
   const seedPhrase = await loadSeedPhrase();
 
   if (name in EXTENSION_DRIVERS) return launchExtension(name as ExtensionWalletName, seedPhrase, { testInfo, video });
+  if (name === "ledger") return launchLedger(seedPhrase, { testInfo, video });
   const driver = createKeystoreDriver(() => wrapInKeystore(seedPhrase));
-  return launchKeystore(driver, seedPhrase, { testInfo, video });
+  return launchPlainBrowser(driver, seedPhrase, { testInfo, video });
 }
 
-// The keystore wallet is part of the widget, so a plain browser is enough
-async function launchKeystore(
+// Enough for the wallets that are not an extension
+async function launchPlainBrowser(
   driver: WalletDriver,
   seedPhrase: string,
   { testInfo, video }: LaunchOptions,
@@ -76,6 +81,22 @@ async function launchKeystore(
     },
     wallet: { context, driver, extensionId: "", seedPhrase: () => seedPhrase },
   };
+}
+
+async function launchLedger(seedPhrase: string, { testInfo, video }: LaunchOptions): Promise<LaunchedWallet> {
+  const missing = missingEmulator();
+  testInfo.skip(!!missing, missing);
+  const ledger = await LedgerDevice.start(seedPhrase);
+  testInfo.annotations.push({ description: `Zcash ${ledger.version}`, type: "ledger app" });
+  try {
+    const { close, wallet } = await launchPlainBrowser(createLedgerDriver(ledger), seedPhrase, { testInfo, video });
+    if (video) await hidePrivateData(wallet.context);
+    await ledger.plugInto(wallet.context);
+    return { close: () => close().finally(() => ledger.stop()), wallet: { ...wallet, ledger } };
+  } catch (error) {
+    await ledger.stop();
+    throw error;
+  }
 }
 
 async function getExtensionId(context: BrowserContext) {

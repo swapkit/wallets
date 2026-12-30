@@ -7,6 +7,7 @@ describe("isUserRejection", () => {
   test("detects wallet and SDK rejections", () => {
     expect(isUserRejection({ code: 4001 })).toBe(true);
     expect(isUserRejection(new SwapKitError("core_transaction_user_rejected"))).toBe(true);
+    expect(isUserRejection(new SwapKitError("wallet_connection_rejected_by_user"))).toBe(true);
     expect(isUserRejection(new Error("wrapped", { cause: new Error("User rejected the request") }))).toBe(true);
     expect(isUserRejection(new Error("Ledger device: Condition of use not satisfied (0x6985)"))).toBe(true);
   });

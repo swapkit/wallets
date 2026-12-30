@@ -1,6 +1,6 @@
 "use client";
 
-import { AssetValue, type Chain, ChainToChainId, isUserRejectedRequest } from "@swapkit/helpers";
+import { AssetValue, type Chain, ChainToChainId } from "@swapkit/helpers";
 import { type QuoteResponseRoute, SwapKitApi } from "@swapkit/helpers/api";
 import { Loader2Icon } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
@@ -33,11 +33,16 @@ import { getAssetChain } from "../../lib/asset-chain";
 import { exceedsBalance, findBalance } from "../../lib/balance";
 import { EVM_CHAINS } from "../../lib/chain-catalog";
 import { getErrorMessage } from "../../lib/error-message";
-import { isLedgerTronDataNotAllowedError, LEDGER_TRON_ALLOW_DATA_MESSAGE } from "../../lib/ledger-tron-errors";
+import {
+  getLedgerSigningMessage,
+  isLedgerTronDataNotAllowedError,
+  LEDGER_TRON_ALLOW_DATA_MESSAGE,
+} from "../../lib/ledger-errors";
 import { getMaxAmountOption } from "../../lib/max-amount";
 import { getGasAsset, getGasShortfall, isInsufficientNetworkFeeError } from "../../lib/network-fee";
 import { assertSenderUnchanged } from "../../lib/sender-change";
 import { getSubmitState } from "../../lib/submit-state";
+import { isUserRejection } from "../../lib/user-rejection";
 import { addSentryBreadcrumb, captureWidgetError, isErrorCaptured, setSentryContext } from "../../sentry";
 import { useTransactionHistoryStore } from "../../stores/transaction-history-store";
 import { useWidgetFormStore } from "../../stores/widget-form-store";
@@ -396,7 +401,7 @@ export function SwapPanel({
         return;
       }
 
-      if (isUserRejectedRequest(error)) {
+      if (isUserRejection(error)) {
         toast.warning("Swap rejected in your wallet.", { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
         return;
       }
@@ -436,7 +441,11 @@ export function SwapPanel({
         });
       }
 
-      toast.error(`Swap process failed: ${getErrorMessage(error)}`, { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
+      const ledgerMessage = getLedgerSigningMessage(error);
+      toast.error(ledgerMessage ?? `Swap process failed: ${getErrorMessage(error)}`, {
+        duration: ledgerMessage ? 10_000 : undefined,
+        toasterId: SWAPKIT_WIDGET_TOASTER_ID,
+      });
     } finally {
       finishOperation();
     }

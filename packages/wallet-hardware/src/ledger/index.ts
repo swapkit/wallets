@@ -38,6 +38,12 @@ import type { Transaction, ZcashTransaction } from "@swapkit/utxo-signer";
 import { createWallet, getWalletSupportedChains, type HardwareExtendedPublicKeyInfo } from "@swapkit/wallet-core";
 import { match, P } from "ts-pattern";
 import {
+  assertSignedZcashTransaction,
+  type LedgerZcashTransaction,
+  PREVIOUS_TRANSACTION_MESSAGE,
+  toLedgerZcashTransaction,
+} from "./clients/zcash-transaction";
+import {
   getLedgerAddress,
   getLedgerClient,
   type LedgerDeviceActionStateHandler,
@@ -84,7 +90,7 @@ interface LedgerAccountXpubParams {
 
 interface SignLedgerTransactionParams {
   inputUtxos?: UTXOType[];
-  transaction: Transaction | ZcashTransaction;
+  transaction: Transaction | LedgerZcashTransaction;
 }
 
 const LEDGER_SUPPORTED_CHAINS_CONFIG = [
@@ -203,7 +209,7 @@ export const ledgerWallet = createWallet({
     [Chain.THORChain]: { direct: true },
     [Chain.Ton]: { direct: true },
     [Chain.Tron]: { direct: true, message: true },
-    // ZEC transparent transfers use DSK, but route-level PCZT signing remains unsupported.
+    [Chain.Zcash]: { direct: true },
   },
   supportedChains: [...LEDGER_SUPPORTED_CHAINS_CONFIG],
   walletType: WalletOption.LEDGER,
@@ -231,7 +237,14 @@ function getLedgerAccountXpub({ chain, path, signer, xpubVersion }: LedgerAccoun
 // byte reversal cannot both name real transactions, so the fallback cannot fetch an unrelated one.
 function resolveZcashInputUtxos(transaction: ZcashTransaction): Promise<UTXOType[]> {
   const zcashApi = getUtxoApi(Chain.Zcash);
-  const getRawTx = createCachedRawTxResolver((txid) => zcashApi.getRawTx(txid));
+  const getRawTx = createCachedRawTxResolver((txid) =>
+    zcashApi.getRawTx(txid).catch((error: unknown) => {
+      throw new SwapKitError(
+        { errorKey: "wallet_ledger_invalid_params", info: { message: PREVIOUS_TRANSACTION_MESSAGE, txid } },
+        error,
+      );
+    }),
+  );
 
   return Promise.all(
     Array.from({ length: transaction.inputsLength }, async (_, inputIndex) => {
@@ -241,12 +254,16 @@ function resolveZcashInputUtxos(transaction: ZcashTransaction): Promise<UTXOType
       const directTxHex = await getRawTx(txid);
       const [hash, txHex] = directTxHex ? [txid, directTxHex] : [reversedTxid, await getRawTx(reversedTxid)];
       if (!txHex) {
-        throw new SwapKitError("wallet_ledger_invalid_params", {
-          inputIndex,
-          outputIndex: input.index,
-          reason: "Unable to resolve previous transaction hex for Ledger signing in either txid byte order",
-          reversedTxid,
-          txid,
+        throw new SwapKitError({
+          errorKey: "wallet_ledger_invalid_params",
+          info: {
+            inputIndex,
+            message: PREVIOUS_TRANSACTION_MESSAGE,
+            outputIndex: input.index,
+            reason: "Unable to resolve previous transaction hex for Ledger signing in either txid byte order",
+            reversedTxid,
+            txid,
+          },
         });
       }
 
@@ -369,15 +386,11 @@ async function getUTXOWalletMethods({
         publicKey: undefined,
         signDeviceMessage: undefined,
         signLedgerTransaction: async ({ inputUtxos, transaction }: SignLedgerTransactionParams) => {
-          if (!("consensusBranchId" in transaction)) {
-            throw new SwapKitError("wallet_ledger_method_not_supported", {
-              method: "signPCZT",
-              wallet: WalletOption.LEDGER,
-            });
-          }
-
-          const resolvedInputUtxos = inputUtxos ?? (await resolveZcashInputUtxos(transaction));
-          return zcashSigner.signTransaction({ inputUtxos: resolvedInputUtxos, tx: transaction });
+          const tx = await toLedgerZcashTransaction({ address, transaction: transaction as LedgerZcashTransaction });
+          const resolvedInputUtxos = inputUtxos ?? (await resolveZcashInputUtxos(tx));
+          const { signedHex, spentOutputs } = await zcashSigner.signTransaction({ inputUtxos: resolvedInputUtxos, tx });
+          await assertSignedZcashTransaction({ address, signedHex, spentOutputs, tx });
+          return signedHex;
         },
         toolboxSigner: undefined,
       };
@@ -387,7 +400,7 @@ async function getUTXOWalletMethods({
   const toolbox = toolboxSigner
     ? await getUtxoToolbox(utxoChain, { scriptType, signer: toolboxSigner })
     : getUtxoToolbox(utxoChain, { scriptType });
-  const signAndBroadcastTransaction = async (transaction: Transaction | ZcashTransaction) =>
+  const signAndBroadcastTransaction = async (transaction: Transaction | LedgerZcashTransaction) =>
     toolbox.broadcastTx(await signLedgerTransaction({ transaction }));
 
   const signMessage =
