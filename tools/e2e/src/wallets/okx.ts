@@ -112,6 +112,10 @@ export const okx: WalletDriver = {
     await page.close().catch(() => {});
   },
 
+  async rejectSignature(context, extensionId) {
+    await approveInPopup(context, extensionId, { labels: ["Reject"], prepare: unlockIfLocked });
+  },
+
   async unlock(context, extensionId) {
     const page = await context.newPage();
     await page.goto(`chrome-extension://${extensionId}/popup.html`);

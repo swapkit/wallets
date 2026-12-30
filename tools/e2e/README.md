@@ -68,7 +68,7 @@ test.use({ funds: TEST_FUNDS["history/own-swap"], walletName: "keystore" });
 test("the time left of an own swap appears, goes down and disappears", { tag: "@funds" }, async ({ widget }) => { ... });
 ```
 
-- **`walletName`**: `keystore` (default), `keplr`, `metamask`, `okx`, `phantom`, `trezor`, `tronlink` or `trust`.
+- **`walletName`**: `keystore` (default), `bitget`, `keplr`, `metamask`, `okx`, `phantom`, `trezor`, `tronlink` or `trust`.
 - **`funds`**: declared in `src/needed-funds.ts` and checked before the test. If something is missing, the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
 

@@ -6,7 +6,7 @@ import { Account, Asset, Keypair, Networks, Operation, TransactionBuilder } from
 import { Chain, SKConfig, UTXOScriptType } from "@swapkit/helpers";
 import { getSolanaToolbox, verifySolanaSignedMessage } from "@swapkit/toolboxes/solana";
 import { getTronToolbox, verifyTronSignedMessage } from "@swapkit/toolboxes/tron";
-import { getUtxoToolbox, verifyBitcoinSignedMessage } from "@swapkit/toolboxes/utxo";
+import { getUtxoToolbox, verifyBIP322SignedMessage, verifyBitcoinSignedMessage } from "@swapkit/toolboxes/utxo";
 import { actions, createTransaction, KeyPair } from "near-api-js";
 
 import { getWalletMethods } from "../helpers";
@@ -326,12 +326,9 @@ describe("OneKey message signing", () => {
   const OTHER_PHRASE = "legal winner thank year wave sausage worth useful legal winner thank yellow";
   const MESSAGE = '{"action":"cancel_and_withdraw","payload":{"orderId":"near-ü"}}';
 
-  async function connectWallets(signerPhrase: string) {
-    const bitcoin = await getUtxoToolbox(Chain.Bitcoin, { phrase: PHRASE, scriptType: UTXOScriptType.P2WPKH });
-    const bitcoinSigner = await getUtxoToolbox(Chain.Bitcoin, {
-      phrase: signerPhrase,
-      scriptType: UTXOScriptType.P2WPKH,
-    });
+  async function connectWallets(signerPhrase: string, scriptType: UTXOScriptType = UTXOScriptType.P2WPKH) {
+    const bitcoin = await getUtxoToolbox(Chain.Bitcoin, { phrase: PHRASE, scriptType });
+    const bitcoinSigner = await getUtxoToolbox(Chain.Bitcoin, { phrase: signerPhrase, scriptType });
     const solanaAddress = await getSolanaToolbox({ phrase: PHRASE }).getAddress();
     const solanaSigner = getSolanaToolbox({ phrase: signerPhrase });
     const tronAddress = await getTronToolbox({ phrase: PHRASE }).getAddress();
@@ -343,7 +340,7 @@ describe("OneKey message signing", () => {
           getNetwork: async () => "livenet",
           requestAccounts: async () => [await bitcoin.getAddress()],
           signMessage: (message: string, type: string) => {
-            expect(type).toBe("ecdsa");
+            expect(type).toBe(scriptType === UTXOScriptType.P2TR ? "bip322-simple" : "ecdsa");
             return bitcoinSigner.signMessage(message);
           },
         },
@@ -389,6 +386,14 @@ describe("OneKey message signing", () => {
     expect(
       verifyTronSignedMessage({ address: tron.address, message: MESSAGE, signature: await tron.signMessage(MESSAGE) }),
     ).toBe(true);
+  });
+
+  test("signs with BIP-322 for a Taproot address", async () => {
+    const [{ address, signing, signMessage }] = await connectWallets(PHRASE, UTXOScriptType.P2TR);
+
+    expect(address).toStartWith("bc1p");
+    expect(signing.message).toBe(true);
+    expect(verifyBIP322SignedMessage({ address, message: MESSAGE, signature: await signMessage(MESSAGE) })).toBe(true);
   });
 
   test("refuses signatures from another account", async () => {

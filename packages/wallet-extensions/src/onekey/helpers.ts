@@ -72,7 +72,7 @@ async function getBitcoinWalletMethods() {
 
   const signMessage = await createBitcoinMessageSigner({
     address,
-    sign: (message: string) => wallet.signMessage(message, "ecdsa"),
+    sign: (message, type) => wallet.signMessage(message, type),
     wallet: WalletOption.ONEKEY,
   });
 
