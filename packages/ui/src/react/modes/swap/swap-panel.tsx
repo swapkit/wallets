@@ -33,8 +33,12 @@ import { getAssetChain } from "../../lib/asset-chain";
 import { exceedsBalance, findBalance } from "../../lib/balance";
 import { EVM_CHAINS } from "../../lib/chain-catalog";
 import { getErrorMessage } from "../../lib/error-message";
-import { getLedgerSigningMessage, isOutdatedLedgerAppError } from "../../lib/ledger-signing-message";
-import { isLedgerTronDataNotAllowedError, LEDGER_TRON_ALLOW_DATA_MESSAGE } from "../../lib/ledger-tron-errors";
+import {
+  getLedgerSigningMessage,
+  isLedgerTronDataNotAllowedError,
+  isOutdatedLedgerAppError,
+  LEDGER_TRON_ALLOW_DATA_MESSAGE,
+} from "../../lib/ledger-errors";
 import { getMaxAmountOption } from "../../lib/max-amount";
 import { getGasAsset, getGasShortfall, isInsufficientNetworkFeeError } from "../../lib/network-fee";
 import { ALL_ROUTES_BLOCKED_MESSAGE, getRouteBlocker } from "../../lib/route-support";

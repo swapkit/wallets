@@ -1,7 +1,7 @@
 import { type Chain, getChainConfig, SwapKitNumber, type WalletOption } from "@swapkit/helpers";
 import { getErrorKey } from "../../../lib/api-errors";
 import { getErrorMessage } from "../../../lib/error-message";
-import { getLedgerSigningMessage, isOutdatedLedgerAppError } from "../../../lib/ledger-signing-message";
+import { getLedgerSigningMessage, isOutdatedLedgerAppError } from "../../../lib/ledger-errors";
 import { SenderChangedError } from "../../../lib/sender-change";
 import { isUserRejection } from "../../../lib/user-rejection";
 import { addSentryBreadcrumb, captureWidgetError } from "../../../sentry";
