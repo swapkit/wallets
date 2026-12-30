@@ -694,10 +694,7 @@ async function getTrezorWallet<T extends Chain>({
         const result = await TrezorConnect.getAddress({ coin, path: derivationPathStr });
 
         if (!result.success) {
-          throw new SwapKitError({
-            errorKey: "wallet_trezor_failed_to_get_address",
-            info: { chain, code: result.error.code, error: result.error.message },
-          });
+          throw createTrezorError("wallet_trezor_failed_to_get_address", result.error, { chain });
         }
 
         return result.payload.address;
