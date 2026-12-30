@@ -1,5 +1,5 @@
 import { base58 } from "@scure/base";
-import { Chain, SwapKitError, type WalletOption } from "@swapkit/helpers";
+import { Chain, MessageSignatureScheme, SwapKitError, type WalletOption } from "@swapkit/helpers";
 
 type SignerParams = { address: string; wallet: WalletOption };
 
@@ -59,23 +59,29 @@ export function createSolanaMessageSigner({
   };
 }
 
-// BIP-137 as base64 of 65 bytes, which proves only legacy and native SegWit single-key addresses.
+type BitcoinMessageType = "ecdsa" | "bip322-simple";
+
+// BIP-137 proves only legacy and native SegWit single-key addresses, and BIP-322 the Taproot ones.
 export async function createBitcoinMessageSigner({
   address,
   sign,
   wallet,
-}: SignerParams & { sign?: (message: string) => unknown }) {
-  const { isSingleKeyBIP137Address, verifyBitcoinSignedMessage } = await import("@swapkit/toolboxes/utxo");
-  if (!(sign && isSingleKeyBIP137Address(address, Chain.Bitcoin))) return undefined;
+}: SignerParams & { sign?: (message: string, type: BitcoinMessageType) => unknown }) {
+  const { getBitcoinMessageSignatureScheme, verifyBIP322SignedMessage, verifyBitcoinSignedMessage } = await import(
+    "@swapkit/toolboxes/utxo"
+  );
+  const scheme = getBitcoinMessageSignatureScheme(address, Chain.Bitcoin);
+  if (!(sign && scheme)) return undefined;
+
+  const isTaproot = scheme === MessageSignatureScheme.BIP322;
+  const verify = (message: string, signature: string) =>
+    isTaproot
+      ? verifyBIP322SignedMessage({ address, message, signature })
+      : verifyBitcoinSignedMessage({ address, chain: Chain.Bitcoin, message, signature });
 
   return async (message: string) => {
-    const signature = await sign(message);
-    if (
-      !(
-        typeof signature === "string" &&
-        verifyBitcoinSignedMessage({ address, chain: Chain.Bitcoin, message, signature })
-      )
-    ) {
+    const signature = await sign(message, isTaproot ? "bip322-simple" : "ecdsa");
+    if (!(typeof signature === "string" && verify(message, signature))) {
       throw invalidSignatureError({ address, chain: Chain.Bitcoin, wallet });
     }
 
