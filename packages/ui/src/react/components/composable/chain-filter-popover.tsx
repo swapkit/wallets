@@ -98,7 +98,7 @@ export function ChainFilterPopover({
           <SearchIcon className="sk-ui-pointer-events-none sk-ui-absolute sk-ui-top-1/2 sk-ui-left-3 sk-ui-size-3.5 sk-ui--translate-y-[55%] sk-ui-text-muted-foreground" />
         </div>
       </div>
-      <div className="sk-ui-max-h-72 sk-ui-overflow-auto sk-ui-px-2 sk-ui-pb-2 sk-ui-flex sk-ui-flex-col sk-ui-gap-0.5">
+      <div className="sk-ui-max-h-72 sk-ui-overflow-auto sk-ui-px-2 sk-ui-pb-2 sk-ui-flex sk-ui-flex-col sk-ui-gap-0.5 [&::-webkit-scrollbar]:sk-ui-hidden [scrollbar-width:none]">
         {visibleChains.length === 0 ? (
           <div className="sk-ui-px-2 sk-ui-py-4 sk-ui-text-center sk-ui-text-muted-foreground sk-ui-text-sm">
             No chains match
@@ -111,7 +111,7 @@ export function ChainFilterPopover({
               <button
                 aria-checked={isSel}
                 className={cn(
-                  "sk-ui-flex sk-ui-items-center sk-ui-gap-2 sk-ui-rounded-md sk-ui-px-2 sk-ui-py-1.5 sk-ui-text-left sk-ui-text-sm sk-ui-transition-colors",
+                  "sk-ui-flex sk-ui-items-center sk-ui-gap-2.5 sk-ui-rounded-md sk-ui-px-2 sk-ui-py-1.5 sk-ui-text-left sk-ui-text-sm sk-ui-transition-colors",
                   "hover:sk-ui-bg-bg-hover",
                   isSel && "sk-ui-bg-bg-active",
                 )}
@@ -119,7 +119,7 @@ export function ChainFilterPopover({
                 onClick={() => toggle(c)}
                 role="checkbox"
                 type="button">
-                <ChainIcon chain={c} className="sk-ui-size-3 sk-ui-shrink-0" />
+                <ChainIcon chain={c} className="sk-ui-size-[18px] sk-ui-shrink-0 sk-ui-rounded-full" />
                 <span className="sk-ui-flex-1 sk-ui-truncate sk-ui-text-foreground">{getChainName(c)}</span>
                 {isSel && <CheckIcon className="sk-ui-size-3.5 sk-ui-shrink-0 sk-ui-text-accent" />}
               </button>

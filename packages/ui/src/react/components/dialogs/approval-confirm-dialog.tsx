@@ -1,9 +1,10 @@
 "use client";
 
-import { AssetValue, getExplorerAddressUrl } from "@swapkit/helpers";
+import { AssetValue } from "@swapkit/helpers";
 import { ExternalLinkIcon, InfoIcon, Loader2Icon } from "lucide-react";
 import { type ReactNode, useMemo, useState } from "react";
 import { useModal } from "../../hooks/use-modal";
+import { getSafeExplorerAddressUrl } from "../../lib/explorer";
 import { truncateMiddle } from "../../lib/truncate";
 import { getTokenLogoUrl } from "../config";
 import { Button } from "../ui/button";
@@ -46,21 +47,11 @@ export const ApprovalConfirmDialog = ({
       const assetValue = AssetValue.from({ asset: tokenAsset });
       const { chain, address: tokenAddress } = assetValue;
 
-      // Explorer helper throws on unsupported chains — fall back to no link rather than break the dialog.
-      const safeExplorerUrl = (address?: string) => {
-        if (!address) return undefined;
-        try {
-          return getExplorerAddressUrl({ address, chain }) || undefined;
-        } catch {
-          return undefined;
-        }
-      };
-
       return {
-        spenderUrl: safeExplorerUrl(spenderAddress),
+        spenderUrl: getSafeExplorerAddressUrl(chain, spenderAddress),
         tokenLogoUrl: getTokenLogoUrl(tokenAsset),
         tokenTicker: assetValue.ticker,
-        tokenUrl: safeExplorerUrl(tokenAddress),
+        tokenUrl: getSafeExplorerAddressUrl(chain, tokenAddress),
         truncatedSpenderAddress: spenderAddress ? truncateMiddle(spenderAddress) : undefined,
         truncatedTokenAddress: tokenAddress ? truncateMiddle(tokenAddress) : undefined,
       };

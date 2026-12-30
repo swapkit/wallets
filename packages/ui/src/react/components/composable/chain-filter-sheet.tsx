@@ -91,7 +91,9 @@ export function ChainFilterSheet({
             />
           </div>
 
-          <div className="sk-ui-flex-1 sk-ui-overflow-y-auto sk-ui-pt-1 sk-ui-pb-6" role="listbox">
+          <div
+            className="sk-ui-flex-1 sk-ui-overflow-y-auto sk-ui-pt-1 sk-ui-pb-6 [&::-webkit-scrollbar]:sk-ui-hidden [scrollbar-width:none]"
+            role="listbox">
             <div>
               <button
                 aria-selected={activeChain === null}

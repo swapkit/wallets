@@ -5,6 +5,7 @@ import type {
   EIP6963ProviderInfo,
   LocalModeConfig,
   SKConfigState,
+  TokenCategory,
   UTXOChain,
   WalletOption,
 } from "@swapkit/helpers";
@@ -54,6 +55,7 @@ export type UseSwapQuoteParams = {
 };
 
 export type UseFilteredSortedAssetsFilters = {
+  category?: TokenCategory;
   searchQuery?: string;
   selectedNetworks?: Chain[];
   includeBalances?: boolean;

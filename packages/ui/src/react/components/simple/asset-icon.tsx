@@ -13,6 +13,15 @@ interface AssetIconProps {
   showSmallIcon?: boolean;
 }
 
+// Notch for the chain badge, drawn in a 36x36 box so it scales with the icon: badge circle r7 at (31,31) plus a 2px gap.
+const BADGE_NOTCH_MASK = `url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><path fill-rule='evenodd' d='M0 0H36V36H0Z M22 31a9 9 0 1 0 18 0a9 9 0 1 0 -18 0Z'/></svg>")`;
+const BADGE_NOTCH_STYLE = {
+  maskImage: BADGE_NOTCH_MASK,
+  maskSize: "100% 100%",
+  WebkitMaskImage: BADGE_NOTCH_MASK,
+  WebkitMaskSize: "100% 100%",
+};
+
 function getTickerHue(ticker: string): number {
   return ticker.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0) % 360;
 }
@@ -34,12 +43,14 @@ export function AssetIcon({ asset, className, logoURI, showSmallIcon = true }: A
     failedBadgeSrc !== badgeSrc &&
     (assetValue?.type !== "Native" || needsGasAssetBadge(assetValue.chain, assetValue.ticker));
 
+  const notchStyle = showChainBadge ? BADGE_NOTCH_STYLE : undefined;
+
   return (
     <div className={cn("sk-ui-relative sk-ui-size-10", className)}>
       {imgError ? (
         <div
           className="sk-ui-size-full sk-ui-rounded-full sk-ui-flex sk-ui-items-center sk-ui-justify-center sk-ui-text-xs sk-ui-font-semibold sk-ui-text-white"
-          style={{ backgroundColor: `hsl(${hue} 50% 35%)` }}>
+          style={{ backgroundColor: `hsl(${hue} 50% 35%)`, ...notchStyle }}>
           {ticker.slice(0, 3)}
         </div>
       ) : (
@@ -49,6 +60,7 @@ export function AssetIcon({ asset, className, logoURI, showSmallIcon = true }: A
           height={40}
           onError={() => setFailedSrc(src)}
           src={src}
+          style={notchStyle}
           width={40}
         />
       )}
@@ -56,7 +68,7 @@ export function AssetIcon({ asset, className, logoURI, showSmallIcon = true }: A
       {showChainBadge && (
         <img
           alt={assetValue?.chain}
-          className="sk-ui--bottom-0.5 sk-ui-absolute sk-ui-right-0 sk-ui-size-[45%] sk-ui-rounded-full sk-ui-border-2 sk-ui-border-secondary sk-ui-bg-secondary"
+          className="sk-ui-absolute sk-ui-right-[-5.56%] sk-ui-bottom-[-5.56%] sk-ui-size-[38.89%] sk-ui-rounded-full"
           height={24}
           onError={() => setFailedBadgeSrc(badgeSrc)}
           src={badgeSrc}
