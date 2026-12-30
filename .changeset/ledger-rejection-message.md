@@ -2,4 +2,4 @@
 "@swapkit/ui": patch
 ---
 
-Rejecting a payment or a swap on a Ledger now shows that it was cancelled and nothing was sent, on every network
+Rejecting a Zcash payment or swap on a Ledger shows that it was cancelled and nothing was sent
