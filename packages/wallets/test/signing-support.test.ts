@@ -44,6 +44,7 @@ const DIRECT_SIGNING_ON_DEVELOP: Partial<Record<WalletOption, Chain[]>> = {
     Chain.Ton,
     Chain.Tron,
     Chain.XLayer,
+    Chain.Zcash,
   ],
   [WalletOption.METAMASK]: [...EVMChains, Chain.Solana],
 };
