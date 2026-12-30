@@ -42,7 +42,7 @@ async function prepareConnection(page: Page) {
 const connectionPopup = { contains: /connection request/i, labels: ["Connect"], prepare: prepareConnection };
 
 // Switching network comes first when the wallet sits on another EVM chain, adding it if it was never used
-const transactionPopup = { labels: ["Approve", "Add a network", "Confirm"], mouse: true, prepare: unlockIfLocked };
+const transactionPopup = { labels: ["Approve", "Add a network", "Agree", "Confirm"], prepare: unlockIfLocked };
 
 export const bitget: WalletDriver = {
   async approveConnection(context, extensionId) {
