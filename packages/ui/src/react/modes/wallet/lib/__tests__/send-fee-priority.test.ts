@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test";
+
+import "@swapkit/wallets/register";
+
 import { Chain, FeeOption, WalletOption } from "@swapkit/helpers";
 
 import { getSendFeeOptions, hasFeePriority, walletSetsFee } from "../send-fee-priority";
