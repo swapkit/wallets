@@ -30,6 +30,7 @@ Tests run one at a time. `test:wallet-mode` can run two with `--fully-parallel -
 | `SWAPKIT_WIDGET_ID`, `SWAPKIT_WIDGET_KEY` | Widget key from the SwapKit dashboard, used for balances, quotes and tracking. The dev API needs its own. `history`, `wallet-mode` and the tests that spend need it |
 | `SWAPKIT_API_ENV=dev` | Uses the dev API |
 | `E2E_MAX_SPEND_USD` | Most a run may swap in total, 50 by default |
+| `E2E_NEAR_NAME` | A .near name of the test wallet, without `.near`, for `near-name`. If nobody has it, the test registers it for good |
 | `E2E_VIDEO=1` | Records a video of each test, and holds each signing result for two seconds |
 | `E2E_RPC_<CHAIN>` | Your own node for a chain, by its SwapKit name: `E2E_RPC_ETH`, `E2E_RPC_AVAX`, `E2E_RPC_SOL`... See "Own nodes" |
 | `E2E_BLOCKBOOK_<CHAIN>` | Your own Blockbook for `BTC`, `BCH`, `LTC`, `DOGE`, `DASH` or `ZEC`, the part before `/api/v2` |
@@ -49,7 +50,7 @@ Public nodes block an address that asks too much, and the widget then shows no f
 
 | Path | What it holds |
 | --- | --- |
-| `tests/<feature>/` | The tests: `history`, `sign` and `wallet-mode` |
+| `tests/<feature>/` | The tests, one folder per feature |
 | `src/fixtures.ts` | Prepares each test: its funds, its wallet and the widget |
 | `src/ui/` | Drives the widget |
 | `src/wallets/` | Launches and drives each wallet |
@@ -101,6 +102,7 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 
 ## Notes per test
 
+- **`near-name`** spends about 0.01 NEAR per run and leaves another 0.01 in the name, which stays usable. The test wallet already owns `wallet-e2e-2026`. The registration is a real one, so it only runs with a name that nobody has yet: once registered, that test is skipped.
 - **`history/own-swap`** sells 0.3 AVAX through whichever route gives a time estimate right now, for ETH, LTC or DOGE, and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
 - **`sign`** signs in the widget and checks that its Verify screen accepts the signature, and refuses it for another message.
 
