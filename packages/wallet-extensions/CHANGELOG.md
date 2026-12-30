@@ -1,5 +1,15 @@
 # @swapkit-dev/wallet-extensions
 
+## 5.2.0
+
+### Minor Changes
+
+- [#330](https://github.com/swapkit/wallets/pull/330) [`b28432b`](https://github.com/swapkit/wallets/commit/b28432bf3e3c50d0520f152190b4f492f2841a28) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - MetaMask signs text messages on Solana, so its users can also place and cancel NEAR limit orders from there. Each signature is checked against the connected address before it is returned
+
+- [#342](https://github.com/swapkit/wallets/pull/342) [`c820350`](https://github.com/swapkit/wallets/commit/c8203506477f8d6f40dbe744bc7844774afb7c4a) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - OKX, Bitget and OneKey can now sign messages from Bitcoin Taproot addresses (`bc1p…`), using BIP-322. Because of that, their users can also place limit orders that sell BTC from those addresses, where the provider supports it. Other Bitcoin addresses keep signing as before. Declining a Bitcoin message in Bitget is now reported as a rejection instead of a failure.
+
+- [#331](https://github.com/swapkit/wallets/pull/331) [`fb06589`](https://github.com/swapkit/wallets/commit/fb06589358867790213410bda10f51cd8a9764d2) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Trust Wallet can now sign messages on Solana and Tron, so its users can also place and cancel limit orders from those networks. Bitcoin is left out because Trust Wallet does not support it there.
+
 ## 5.1.0
 
 ### Minor Changes

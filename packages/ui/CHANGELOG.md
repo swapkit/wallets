@@ -1,5 +1,18 @@
 # @swapkit/ui
 
+## 0.34.0
+
+### Minor Changes
+
+- [#278](https://github.com/swapkit/wallets/pull/278) [`06b5201`](https://github.com/swapkit/wallets/commit/06b5201a90b1da6824e03cfbf2bfccea70714324) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - You can now register a .near name from the wallet's More menu on NEAR. Keystore users can also switch their NEAR account to a .near name they own, and back to their original account.
+- [#325](https://github.com/swapkit/wallets/pull/325) [`81bad6f`](https://github.com/swapkit/wallets/commit/81bad6f58c0cc9433edd4e07455c71d8a3d0c7bd) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - The transaction history now shows the estimated time left for swaps in progress, like the tracker does
+- [#313](https://github.com/swapkit/wallets/pull/313) [`be03c03`](https://github.com/swapkit/wallets/commit/be03c03b16bbd846cb01c1b69bbb4f113639b308) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - A token coming from a widget link or a host prop only shows as selected once the API confirms it exists; until then that side stays empty. A malformed token no longer breaks the widget, and a failed lookup no longer hides a real token.
+- [#330](https://github.com/swapkit/wallets/pull/330) [`b28432b`](https://github.com/swapkit/wallets/commit/b28432bf3e3c50d0520f152190b4f492f2841a28) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - MetaMask signs text messages on Solana, so its users can also place and cancel NEAR limit orders from there. Each signature is checked against the connected address before it is returned (via @swapkit/wallets@7.2.0)
+- [#334](https://github.com/swapkit/wallets/pull/334) [`159bc83`](https://github.com/swapkit/wallets/commit/159bc837d80bfe435749c56a8c38bd8072d67788) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Tron signing requests over WalletConnect now follow the WalletConnect standard. The app only broadcasts the transaction it asked the wallet to sign. (via @swapkit/wallets@7.2.0)
+- [#342](https://github.com/swapkit/wallets/pull/342) [`c820350`](https://github.com/swapkit/wallets/commit/c8203506477f8d6f40dbe744bc7844774afb7c4a) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - OKX, Bitget and OneKey can now sign messages from Bitcoin Taproot addresses (`bc1p…`), using BIP-322. Because of that, their users can also place limit orders that sell BTC from those addresses, where the provider supports it. Other Bitcoin addresses keep signing as before. Declining a Bitcoin message in Bitget is now reported as a rejection instead of a failure. (via @swapkit/wallets@7.2.0)
+- [#331](https://github.com/swapkit/wallets/pull/331) [`fb06589`](https://github.com/swapkit/wallets/commit/fb06589358867790213410bda10f51cd8a9764d2) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Trust Wallet can now sign messages on Solana and Tron, so its users can also place and cancel limit orders from those networks. Bitcoin is left out because Trust Wallet does not support it there. (via @swapkit/wallets@7.2.0)
+- [#346](https://github.com/swapkit/wallets/pull/346) [`748cb8e`](https://github.com/swapkit/wallets/commit/748cb8e6a68ece6c6736f0a0ee960c73156147fb) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Messages signed with Trezor on Ethereum and other EVM chains now start with `0x`, like those of other wallets, so tools that check signatures accept them. (via @swapkit/wallets@7.2.0)
+
 ## 0.33.0
 
 ### Minor Changes
