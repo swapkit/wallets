@@ -98,6 +98,10 @@ describe("findReplacedRoute", () => {
     ["the user picked another route", { routes: [thorchain, near], selectedRouteId: "b", shownRouteId: "a" }],
     ["a new quote arrived", { routes: [blocked, near], selectedRouteId: "b", shownRouteId: "old" }],
     ["no route is left to switch to", { routes: [blocked], selectedRouteId: "a", shownRouteId: "a" }],
+    [
+      "the route that takes its place is blocked too",
+      { routes: [{ ...near, blockReason }, blocked], selectedRouteId: "b", shownRouteId: "a" },
+    ],
   ])("stays quiet when %s", (_label, params) => {
     expect(findReplacedRoute(params)).toBeUndefined();
   });

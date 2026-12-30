@@ -85,7 +85,7 @@ export function findRouteIndexByBaseProvider(
   );
 }
 
-/** The route shown before, when the same quote now has it blocked and another route took its place. */
+/** The route shown before, when the same quote now has it blocked and a usable one took its place. */
 export function findReplacedRoute<T extends RouteOption>({
   routes,
   selectedRouteId,
@@ -96,5 +96,7 @@ export function findReplacedRoute<T extends RouteOption>({
   shownRouteId: string | undefined;
 }) {
   if (!shownRouteId || !selectedRouteId || shownRouteId === selectedRouteId) return undefined;
-  return routes?.find(({ blockReason, route }) => !!blockReason && route?.routeId === shownRouteId);
+  const findBlocked = (routeId: string) =>
+    routes?.find(({ blockReason, route }) => !!blockReason && route?.routeId === routeId);
+  return findBlocked(selectedRouteId) ? undefined : findBlocked(shownRouteId);
 }
