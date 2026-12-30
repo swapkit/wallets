@@ -1,5 +1,11 @@
 # @swapkit-dev/wallet-hardware
 
+## 7.1.1
+
+### Patch Changes
+
+- [#346](https://github.com/swapkit/wallets/pull/346) [`748cb8e`](https://github.com/swapkit/wallets/commit/748cb8e6a68ece6c6736f0a0ee960c73156147fb) Thanks [@hippocampusSK](https://github.com/hippocampusSK)! - Messages signed with Trezor on Ethereum and other EVM chains now start with `0x`, like those of other wallets, so tools that check signatures accept them.
+
 ## 7.1.0
 
 ### Minor Changes
