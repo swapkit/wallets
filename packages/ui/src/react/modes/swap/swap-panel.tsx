@@ -20,6 +20,7 @@ import { SwapSuccessToast } from "../../components/simple/swap-success-toast";
 import { Button } from "../../components/ui/button";
 import { SWAPKIT_WIDGET_TOASTER_ID, toast } from "../../components/ui/sonner";
 import { useAssetPair } from "../../hooks/use-asset-pair";
+import { useBlockedRouteNotice } from "../../hooks/use-blocked-route-notice";
 import { useDestinationAddress } from "../../hooks/use-destination-address";
 import { useDevRequestParams } from "../../hooks/use-dev-request-params";
 import { useQuoteHostEvent } from "../../hooks/use-host-events-bridge";
@@ -33,9 +34,11 @@ import { getAssetChain } from "../../lib/asset-chain";
 import { exceedsBalance, findBalance } from "../../lib/balance";
 import { EVM_CHAINS } from "../../lib/chain-catalog";
 import { getErrorMessage } from "../../lib/error-message";
+import { getLedgerSigningMessage } from "../../lib/ledger-signing-message";
 import { isLedgerTronDataNotAllowedError, LEDGER_TRON_ALLOW_DATA_MESSAGE } from "../../lib/ledger-tron-errors";
 import { getMaxAmountOption } from "../../lib/max-amount";
 import { getGasAsset, getGasShortfall, isInsufficientNetworkFeeError } from "../../lib/network-fee";
+import { ALL_ROUTES_BLOCKED_MESSAGE, getRouteBlocker } from "../../lib/route-support";
 import { assertSenderUnchanged } from "../../lib/sender-change";
 import { getSubmitState } from "../../lib/submit-state";
 import { addSentryBreadcrumb, captureWidgetError, isErrorCaptured, setSentryContext } from "../../sentry";
@@ -120,6 +123,8 @@ export function SwapPanel({
 
   const { fetchSwapQuote, isFetchingQuote, quoteStatus, selectedRoute, setSelectedRouteIndex, routes, reset } =
     useSwapQuote({ amount, enableSweep: isSweep, inputAsset, outputAsset, slippage: slippagePercent });
+
+  useBlockedRouteNotice({ routes, selectedRoute });
 
   useQuoteHostEvent({ inputAsset, outputAsset, quoteStatus, route: selectedRoute?.route });
 
@@ -436,7 +441,9 @@ export function SwapPanel({
         });
       }
 
-      toast.error(`Swap process failed: ${getErrorMessage(error)}`, { toasterId: SWAPKIT_WIDGET_TOASTER_ID });
+      toast.error(getLedgerSigningMessage(error) ?? `Swap process failed: ${getErrorMessage(error)}`, {
+        toasterId: SWAPKIT_WIDGET_TOASTER_ID,
+      });
     } finally {
       finishOperation();
     }
@@ -444,6 +451,7 @@ export function SwapPanel({
 
   const submitState = getSubmitState({
     amount,
+    blocker: getRouteBlocker(selectedRoute),
     gasShortfallTicker,
     hasCustomDestinationAddress: !!customDestinationAddress,
     hasDestinationAddress: !!effectiveDestinationAddress,
@@ -590,6 +598,12 @@ export function SwapPanel({
         variant="primary">
         {submitButtonContent}
       </Button>
+
+      {submitState.kind === "blocked" && (
+        <p className="sk-ui-mt-2 sk-ui-text-center sk-ui-text-muted-foreground sk-ui-text-sm">
+          {ALL_ROUTES_BLOCKED_MESSAGE}
+        </p>
+      )}
 
       {selectedRoute?.route && (
         <SwapQuotePreview

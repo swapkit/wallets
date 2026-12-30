@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
 import "../../__tests__/setup-dom";
 
-import { SwapKitApi, swapKitConfigStore } from "@swapkit/helpers";
+import { Chain, SwapKitApi, swapKitConfigStore, WalletOption } from "@swapkit/helpers";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { toast } from "sonner";
@@ -149,6 +149,34 @@ describe("useSwapQuote output value", () => {
     expect(result.current?.selectedRoute.formattedOutputAssetPriceUSD).toBe("$500.00");
     expect(result.current?.selectedRoute.formattedTotalFeesUSD).toBe("$100.00");
 
+    cleanup();
+  });
+});
+
+describe("useSwapQuote when a Ledger that can't sign the route connects", () => {
+  test("switches to a route it can sign without asking for a new quote", async () => {
+    const [thorchain] = quoteWithBuyAmount("50", "ETH.ETH").routes;
+    const near = { ...thorchain, expectedBuyAmount: "49", providers: ["NEAR"], routeId: "route-2" };
+    let requests = 0;
+    handleQuoteRequest = () => {
+      requests += 1;
+      return Promise.resolve({ routes: [thorchain, near].map((route) => ({ ...route, sellAsset: "ZEC.ZEC" })) });
+    };
+    const { cleanup, render, result } = renderProbe();
+    render({ amount: "1", inputAsset: "ZEC.ZEC", outputAsset: "ETH.ETH" });
+    await settle();
+    expect(result.current?.selectedRoute).toMatchObject({ blockReason: undefined, providerName: "THORCHAIN" });
+    result.current?.setSelectedRouteIndex(0);
+
+    const wallet = { address: "t1", balance: [], chain: Chain.Zcash, walletType: WalletOption.LEDGER };
+    useSwapKitStore.setState({ swapKit: { getAllWallets: () => ({ [Chain.Zcash]: wallet }) } as never });
+    await settle(100);
+
+    expect(result.current?.selectedRoute).toMatchObject({ expectedBuyAmount: 49, providerName: "NEAR" });
+    expect(result.current?.routes?.map(({ blockReason }) => blockReason)).toEqual(["memoNotSupported", undefined]);
+    expect(requests).toBe(1);
+
+    useSwapKitStore.setState({ swapKit: {} as never });
     cleanup();
   });
 });
