@@ -438,7 +438,8 @@ export function ZcashLedger({
     }).catch(async (error) => {
       throw await explainOutdatedZcashApp({ error, session });
     });
-    return assertRawV5(signed);
+    const spentOutputs = inputs.flatMap(([previous, outputIndex]) => previous.outputs?.[outputIndex] ?? []);
+    return { signedHex: assertRawV5(signed), spentOutputs };
   }
 
   return {

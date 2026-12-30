@@ -2,16 +2,20 @@ import { afterAll, beforeEach, describe, expect, it, mock } from "bun:test";
 import { DeviceActionStatus, type DeviceManagementKit } from "@ledgerhq/device-management-kit";
 import type { LegacyCreateTransactionArg } from "@ledgerhq/device-signer-kit-zcash";
 import * as realZcashSignerKit from "@ledgerhq/device-signer-kit-zcash";
+import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { hex } from "@scure/base";
 import { AssetValue, Chain, type GenericTransferParams } from "@swapkit/helpers";
 import type { UTXOBuildTxParams } from "@swapkit/toolboxes/utxo";
 import * as realUtxoToolbox from "@swapkit/toolboxes/utxo";
 import {
   createPCZT,
+  NETWORKS,
   type PCZT,
   type PCZTInput,
   type PCZTOpts,
   type PCZTOutput,
+  p2pkh,
+  Script,
   ZcashConsensusBranchId,
   ZcashPSBT,
   ZcashTransaction,
@@ -19,15 +23,16 @@ import {
 } from "@swapkit/utxo-signer";
 import { of, throwError } from "rxjs";
 
-// The t1 address of the public key hash 0101…01
-const ADDRESS = "t1HxutHFt2Sejz7fs92wFVAbsFM7NDjsBG6";
-const ACCOUNT_SCRIPT = hex.decode(`76a914${"01".repeat(20)}88ac`);
+const ACCOUNT_KEY = new Uint8Array(32).fill(1);
+const ACCOUNT = p2pkh(secp256k1.getPublicKey(ACCOUNT_KEY), NETWORKS.zcash);
+const ADDRESS = ACCOUNT.address as string;
+const ACCOUNT_SCRIPT = hex.decode("76a91479b000887626b294a914501a4cd226b58b23598388ac");
 const DEPOSIT_SCRIPT = hex.decode(`a914${"02".repeat(20)}87`);
 const MEMO = "=:ETH.ETH:0x742d35Cc6634C0532925a3b844Bc454e4438f44e";
 const V5_NU8 = {
   consensusBranchId: ZcashConsensusBranchId.NU8,
-  expiryHeight: 3_740_000,
-  lockTime: 12,
+  expiryHeight: 0,
+  lockTime: 0,
   version: 5,
   versionGroupId: ZcashVersionGroupId.NU5,
 };
@@ -95,7 +100,7 @@ mock.module("@swapkit/toolboxes/utxo", () => ({
 import { ledgerWallet } from "../src/ledger/index";
 
 function previousTransaction(amount: bigint, script = ACCOUNT_SCRIPT) {
-  const tx = new ZcashTransaction({ ...V5_NU8, expiryHeight: 0, lockTime: 0 });
+  const tx = new ZcashTransaction(V5_NU8);
   tx.addInput({ index: 0, scriptSig: Uint8Array.of(0x51), txid: new Uint8Array(32).fill(9), value: 0n });
   tx.addOutput({ amount, script });
   rawTxs.set(tx.id, tx.toHex());
@@ -103,14 +108,14 @@ function previousTransaction(amount: bigint, script = ACCOUNT_SCRIPT) {
 }
 
 type RouteOverrides = {
-  extraOutput?: PCZTOutput;
+  extraOutputs?: PCZTOutput[];
   firstInput?: Partial<PCZTInput>;
   global?: PCZTOpts;
   previousScript?: Uint8Array;
 };
 
 // Two inputs of the account, the deposit first and the change back to the receive address
-function routePCZT({ extraOutput, firstInput, global, previousScript }: RouteOverrides = {}) {
+function routePCZT({ extraOutputs = [], firstInput, global, previousScript }: RouteOverrides = {}) {
   const pczt = createPCZT({ ...V5_NU8, ...global });
   const spend = (value: bigint, sequence: number) => ({
     index: 0,
@@ -123,7 +128,7 @@ function routePCZT({ extraOutput, firstInput, global, previousScript }: RouteOve
   pczt.addInput(spend(50_000n, 0xffffffff));
   pczt.addOutput({ scriptPubkey: DEPOSIT_SCRIPT, value: 60_000n });
   pczt.addOutput({ scriptPubkey: ACCOUNT_SCRIPT, value: 15_000n });
-  if (extraOutput) pczt.addOutput(extraOutput);
+  for (const output of extraOutputs) pczt.addOutput(output);
   return pczt;
 }
 
@@ -136,6 +141,26 @@ function routeTransaction({ firstOutputAmount = 60_000n, ...header }: PCZTOpts &
   }
   tx.addOutput({ amount: firstOutputAmount, script: DEPOSIT_SCRIPT });
   tx.addOutput({ amount: 15_000n, script: ACCOUNT_SCRIPT });
+  return tx;
+}
+
+function sign(tx: ZcashTransaction, key = ACCOUNT_KEY) {
+  tx.signAllInputs(key, secp256k1.getPublicKey(key));
+  return tx;
+}
+
+// Signs, then replaces the signature script of the second input
+function signWithSecondScript(change: (signature: Uint8Array, publicKey: Uint8Array) => Uint8Array) {
+  const signed = sign(routeTransaction());
+  const tx = new ZcashTransaction(V5_NU8);
+  for (const inputIndex of [0, 1]) {
+    const input = signed.getInput(inputIndex);
+    const [signature, publicKey] = Script.decode(input.scriptSig ?? new Uint8Array()) as Uint8Array[];
+    const scriptSig =
+      inputIndex === 1 && signature && publicKey ? change(signature, publicKey) : (input.scriptSig ?? new Uint8Array());
+    tx.addInput({ ...input, scriptSig, value: input.value ?? 0n });
+    tx.addOutput(signed.getOutput(inputIndex));
+  }
   return tx;
 }
 
@@ -164,7 +189,7 @@ describe("Ledger Zcash transactions", () => {
     broadcastTxs.length = 0;
     rawTxRequests.length = 0;
     rawTxs.clear();
-    answerFromDevice = () => routeTransaction().toHex();
+    answerFromDevice = () => sign(routeTransaction()).toHex();
     deviceError = undefined;
     zcashAppVersion = "3.12.0";
   });
@@ -188,12 +213,12 @@ describe("Ledger Zcash transactions", () => {
       associatedKeysets: ["44'/133'/0'/0/0", "44'/133'/0'/0/0"],
       blockHeight: 3_685_000,
       changePath: undefined,
-      expiryHeight: hex.decode("60113900"),
-      lockTime: 12,
+      expiryHeight: hex.decode("00000000"),
+      lockTime: 0,
       outputScriptHex: [
         "02",
         `60ea00000000000017a914${"02".repeat(20)}87`,
-        `983a0000000000001976a914${"01".repeat(20)}88ac`,
+        "983a0000000000001976a91479b000887626b294a914501a4cd226b58b23598388ac",
       ].join(""),
     });
     expect(
@@ -202,22 +227,51 @@ describe("Ledger Zcash transactions", () => {
       [hex.decode("409c000000000000"), 0, 0xfffffffe],
       [hex.decode("50c3000000000000"), 0, 0xffffffff],
     ]);
-    expect(broadcastTxs).toEqual([routeTransaction().toHex()]);
+    expect(broadcastTxs).toEqual([sign(routeTransaction()).toHex()]);
   });
 
   it.each([
     ["an output amount", { firstOutputAmount: 60_001n }],
     ["the lock time", { lockTime: 13 }],
-    ["the expiry height", { expiryHeight: 0 }],
+    ["the expiry height", { expiryHeight: 3_740_000 }],
     ["the branch", { consensusBranchId: ZcashConsensusBranchId.NU7 }],
   ])("doesn't broadcast a signed transaction that changed %s", async (_label, change) => {
     const wallet = await connect();
-    answerFromDevice = () => routeTransaction(change).toHex();
+    answerFromDevice = () => sign(routeTransaction(change)).toHex();
 
     await expect(wallet.signAndBroadcastTransaction(routePCZT())).rejects.toMatchObject({
       errorKey: "wallet_ledger_signing_error",
     });
     expect(signCalls).toHaveLength(1);
+    expect(broadcastTxs).toHaveLength(0);
+  });
+
+  it("doesn't broadcast a transaction signed by another account", async () => {
+    const wallet = await connect();
+    answerFromDevice = () => sign(routeTransaction(), new Uint8Array(32).fill(2)).toHex();
+
+    await expect(wallet.signAndBroadcastTransaction(routePCZT())).rejects.toMatchObject({
+      errorKey: "wallet_ledger_signing_error",
+      info: { message: expect.stringContaining("doesn't hold the Zcash account you connected") },
+    });
+    expect(broadcastTxs).toHaveLength(0);
+  });
+
+  it.each([
+    ["missing", () => new Uint8Array()],
+    ["tampered", (signature: Uint8Array, key: Uint8Array) => Script.encode([signature.with(20, 0), key])],
+    [
+      "not for the whole transaction",
+      (signature: Uint8Array, key: Uint8Array) => Script.encode([signature.with(-1, 2), key]),
+    ],
+  ])("doesn't broadcast when a signature is %s", async (_label, change) => {
+    const wallet = await connect();
+    answerFromDevice = () => signWithSecondScript(change).toHex();
+
+    await expect(wallet.signAndBroadcastTransaction(routePCZT())).rejects.toMatchObject({
+      errorKey: "wallet_ledger_signing_error",
+      info: { inputIndex: 1 },
+    });
     expect(broadcastTxs).toHaveLength(0);
   });
 
@@ -229,7 +283,7 @@ describe("Ledger Zcash transactions", () => {
     };
     const memoOutput = { scriptPubkey: realUtxoToolboxSnapshot.compileMemo(MEMO), value: 0n };
 
-    await expect(wallet.signAndBroadcastTransaction(routePCZT({ extraOutput: memoOutput }))).rejects.toMatchObject(
+    await expect(wallet.signAndBroadcastTransaction(routePCZT({ extraOutputs: [memoOutput] }))).rejects.toMatchObject(
       refusal,
     );
     await expect(
@@ -243,9 +297,12 @@ describe("Ledger Zcash transactions", () => {
   });
 
   const refusedRoutes: [string, RouteOverrides][] = [
-    ["an output of 0 ZEC", { extraOutput: { scriptPubkey: ACCOUNT_SCRIPT, value: 0n } }],
-    ["an output that is not an address", { extraOutput: { scriptPubkey: Uint8Array.of(0x51), value: 1n } }],
+    ["an output of 0 ZEC", { extraOutputs: [{ scriptPubkey: ACCOUNT_SCRIPT, value: 0n }] }],
+    ["an output that is not an address", { extraOutputs: [{ scriptPubkey: Uint8Array.of(0x51), value: 1n }] }],
     ["version 4", { global: { version: 4, versionGroupId: ZcashVersionGroupId.SAPLING } }],
+    ["an expiry height", { global: { expiryHeight: 3_740_000 } }],
+    ["a lock time", { global: { lockTime: 12 } }],
+    ["9 outputs", { extraOutputs: Array.from({ length: 7 }, () => ({ scriptPubkey: DEPOSIT_SCRIPT, value: 1_000n })) }],
     ["another coin", { global: { coinType: 1 } }],
     ["an input of another account", { firstInput: { scriptPubkey: DEPOSIT_SCRIPT } }],
     ["an input value that is not the real one", { firstInput: { value: 40_001n } }],

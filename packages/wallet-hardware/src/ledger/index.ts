@@ -388,8 +388,8 @@ async function getUTXOWalletMethods({
         signLedgerTransaction: async ({ inputUtxos, transaction }: SignLedgerTransactionParams) => {
           const tx = await toLedgerZcashTransaction({ address, transaction: transaction as LedgerZcashTransaction });
           const resolvedInputUtxos = inputUtxos ?? (await resolveZcashInputUtxos(tx));
-          const signedHex = await zcashSigner.signTransaction({ inputUtxos: resolvedInputUtxos, tx });
-          await assertSignedZcashTransaction({ signedHex, tx });
+          const { signedHex, spentOutputs } = await zcashSigner.signTransaction({ inputUtxos: resolvedInputUtxos, tx });
+          await assertSignedZcashTransaction({ address, signedHex, spentOutputs, tx });
           return signedHex;
         },
         toolboxSigner: undefined,

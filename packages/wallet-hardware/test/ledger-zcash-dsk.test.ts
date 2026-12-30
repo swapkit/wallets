@@ -312,7 +312,7 @@ describe("Ledger Zcash Device Signer Kit client", () => {
       onDeviceActionState: ({ status }) => states.push(status),
     });
 
-    const raw = await client.signTransaction({ inputUtxos: [inputUtxo(previousRaw)], tx });
+    const { signedHex: raw } = await client.signTransaction({ inputUtxos: [inputUtxo(previousRaw)], tx });
 
     expect(raw).toBe(signedRaw);
     expect(signCalls).toHaveLength(1);
@@ -423,7 +423,7 @@ describe("Ledger Zcash Device Signer Kit client", () => {
     emulatedApp = emulatedZcashApp([Uint8Array.from([...new Uint8Array(32).fill(7), ...uint32LE(0)])]);
     const client = ZcashLedger({ dmkSession });
 
-    const raw = await client.signTransaction({
+    const { signedHex: raw } = await client.signTransaction({
       inputUtxos: [inputUtxo(hex.encode(previousRaw))],
       tx: targetTransaction(),
     });
@@ -454,7 +454,7 @@ describe("Ledger Zcash Device Signer Kit client", () => {
     emulatedApp = emulatedZcashApp([outpoint]);
     const client = ZcashLedger({ dmkSession });
 
-    const raw = await client.signTransaction({ inputUtxos, tx });
+    const { signedHex: raw } = await client.signTransaction({ inputUtxos, tx });
 
     const legacyPrevious = (signCalls[0] as LegacyCreateTransactionArg).inputs[0]?.[0];
     expect(legacyPrevious?.serializedPreviousTransactionOverride).toBeUndefined();
@@ -472,7 +472,7 @@ describe("Ledger Zcash Device Signer Kit client", () => {
     emulatedApp = emulatedZcashApp([outpoint]);
     const client = ZcashLedger({ dmkSession });
 
-    const raw = await client.signTransaction({ inputUtxos, tx });
+    const { signedHex: raw } = await client.signTransaction({ inputUtxos, tx });
 
     expect(emulatedApp.trustedInputStreams).toEqual([ledgerV4TrustedInputStream(previous, ZcashConsensusBranchId.NU7)]);
     expect(hex.decode(raw).slice(8, 12)).toEqual(uint32LE(ZcashConsensusBranchId.NU7));
