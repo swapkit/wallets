@@ -13,7 +13,17 @@ import { WalletMode } from "../../src/ui/wallet-mode";
 import type { WalletName } from "../../src/wallets/launch";
 import { phantomServerAnswers } from "../../src/wallets/phantom";
 
-const WALLETS: WalletName[] = ["keystore", "okx", "metamask", "phantom", "trust", "keplr", "tronlink"];
+const WALLETS: WalletName[] = [
+  "keystore",
+  "bitget",
+  "coinbase",
+  "okx",
+  "metamask",
+  "phantom",
+  "trust",
+  "keplr",
+  "tronlink",
+];
 // The widget offers them, but the wallet cannot connect them. MetaMask needs the widget to add its networks: API-4968
 const NOT_IN_WALLET: Partial<Record<WalletName, Chain[]>> = {
   metamask: [Chain.Avalanche, Chain.Berachain, Chain.Gnosis, Chain.Hyperevm, Chain.Robinhood, Chain.XLayer],

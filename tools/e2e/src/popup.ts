@@ -93,6 +93,11 @@ function clickTopmostButtonIn(frame: Frame, labels: string[]) {
     .catch((error: Error) => (/SES_NO_EVAL|LavaMoat/.test(error.message) ? clickVisibleButton(frame, labels) : null));
 }
 
+export async function isPopupOpen(context: BrowserContext, extensionId: string, contains: RegExp) {
+  for (const page of extensionPages(context, extensionId)) if (contains.test(await readText(page))) return true;
+  return false;
+}
+
 export function escapeRegExp(text: string) {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
