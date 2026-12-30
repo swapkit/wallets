@@ -31,11 +31,12 @@ async function clickVisibleButton(frame: Frame, labels: string[]) {
       .or(frame.getByText(label, { exact: true }))
       .filter({ visible: true })
       .last();
-    if (!(await button.isEnabled().catch(() => false))) continue;
+    if (!(await button.isEnabled({ timeout: 500 }).catch(() => false))) continue;
     if (
       await button.click({ timeout: 2000 }).then(
         () => true,
-        () => false,
+        // Many windows close as soon as they are pressed
+        () => frame.page().isClosed(),
       )
     )
       return label;
@@ -90,6 +91,11 @@ function clickTopmostButtonIn(frame: Frame, labels: string[]) {
       return null;
     }, labels)
     .catch((error: Error) => (/SES_NO_EVAL|LavaMoat/.test(error.message) ? clickVisibleButton(frame, labels) : null));
+}
+
+export async function isPopupOpen(context: BrowserContext, extensionId: string, contains: RegExp) {
+  for (const page of extensionPages(context, extensionId)) if (contains.test(await readText(page))) return true;
+  return false;
 }
 
 export function escapeRegExp(text: string) {

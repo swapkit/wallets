@@ -5,6 +5,7 @@ import { type ExtensionName, ensureExtension, packagePath } from "../extensions"
 import { hasTestWallet, loadSeedPhrase, NO_WALLET, wrapInKeystore } from "../seed";
 import { createTempFolder, removeFolder } from "../temp-folders";
 import { hidePrivateData } from "../ui/recording";
+import { bitget } from "./bitget";
 import { keplr } from "./keplr";
 import { createKeystoreDriver } from "./keystore";
 import { createLedgerDriver, LedgerDevice } from "./ledger";
@@ -16,7 +17,7 @@ import { tronlink } from "./tronlink";
 import { trust } from "./trust";
 import type { WalletDriver } from "./types";
 
-const EXTENSION_DRIVERS = { keplr, metamask, okx, phantom, tronlink, trust } satisfies Partial<
+const EXTENSION_DRIVERS = { bitget, keplr, metamask, okx, phantom, tronlink, trust } satisfies Partial<
   Record<ExtensionName, WalletDriver>
 >;
 

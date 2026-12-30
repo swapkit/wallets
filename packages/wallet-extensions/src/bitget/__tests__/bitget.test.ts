@@ -5,7 +5,7 @@ import { base58, base64 } from "@scure/base";
 import { Connection, Keypair, SystemProgram, Transaction } from "@solana/web3.js";
 import { Chain, SwapKitError, UTXOScriptType } from "@swapkit/helpers";
 import { getSolanaToolbox, verifySolanaSignedMessage } from "@swapkit/toolboxes/solana";
-import { getUtxoToolbox, verifyBitcoinSignedMessage } from "@swapkit/toolboxes/utxo";
+import { getUtxoToolbox, verifyBIP322SignedMessage, verifyBitcoinSignedMessage } from "@swapkit/toolboxes/utxo";
 import { encode } from "ripple-binary-codec";
 
 import { getWalletMethods } from "../helpers";
@@ -271,12 +271,9 @@ describe("Bitget message signing", () => {
   const OTHER_PHRASE = "legal winner thank year wave sausage worth useful legal winner thank yellow";
   const MESSAGE = '{"action":"cancel_and_withdraw","payload":{"orderId":"near-ü"}}';
 
-  async function connectWallets(signerPhrase: string) {
-    const bitcoin = await getUtxoToolbox(Chain.Bitcoin, { phrase: PHRASE, scriptType: UTXOScriptType.P2WPKH });
-    const bitcoinSigner = await getUtxoToolbox(Chain.Bitcoin, {
-      phrase: signerPhrase,
-      scriptType: UTXOScriptType.P2WPKH,
-    });
+  async function connectWallets(signerPhrase: string, scriptType: UTXOScriptType = UTXOScriptType.P2WPKH) {
+    const bitcoin = await getUtxoToolbox(Chain.Bitcoin, { phrase: PHRASE, scriptType });
+    const bitcoinSigner = await getUtxoToolbox(Chain.Bitcoin, { phrase: signerPhrase, scriptType });
     const solana = getSolanaToolbox({ phrase: PHRASE });
     const solanaSigner = getSolanaToolbox({ phrase: signerPhrase });
     const solanaAddress = await solana.getAddress();
@@ -295,7 +292,7 @@ describe("Bitget message signing", () => {
         unisat: {
           requestAccounts: async () => [await bitcoin.getAddress()],
           signMessage: (message: string, type: string) => {
-            expect(type).toBe("ecdsa");
+            expect(type).toBe(scriptType === UTXOScriptType.P2TR ? "bip322-simple" : "ecdsa");
             return bitcoinSigner.signMessage(message);
           },
         },
@@ -320,6 +317,22 @@ describe("Bitget message signing", () => {
     expect(
       verifySolanaSignedMessage({ address: solana.address, message: MESSAGE, signature: await sign(solana) }),
     ).toBe(true);
+  });
+
+  test("signs with BIP-322 for a Taproot address", async () => {
+    const [{ address, signing, signMessage }] = await connectWallets(PHRASE, UTXOScriptType.P2TR);
+
+    expect(address).toStartWith("bc1p");
+    expect(signing.message).toBe(true);
+    expect(verifyBIP322SignedMessage({ address, message: MESSAGE, signature: await signMessage(MESSAGE) })).toBe(true);
+  });
+
+  test("reports a declined Bitcoin request as a user rejection", async () => {
+    const [bitcoin] = await connectWallets(PHRASE);
+    globalThis.window.bitkeep.unisat.signMessage = () =>
+      Promise.reject({ code: -32603, message: "user reject this request" });
+
+    await expect(bitcoin.signMessage(MESSAGE)).rejects.toThrow("core_transaction_user_rejected");
   });
 
   test("refuses signatures from another account", async () => {

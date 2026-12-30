@@ -173,7 +173,7 @@ export async function getWalletMethods(chain: Chain): Promise<WalletMethodsWithA
 
         const signMessage = await createBitcoinMessageSigner({
           address,
-          sign: wallet.signMessage && ((message: string) => wallet.signMessage?.(message, "ecdsa")),
+          sign: wallet.signMessage && ((message, type) => wallet.signMessage?.(message, type)),
           wallet: WalletOption.OKX,
         });
 
