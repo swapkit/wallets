@@ -1,7 +1,14 @@
-import { describe, expect, test } from "bun:test";
-import { Chain, MessageSignatureScheme, SwapKitError } from "@swapkit/helpers";
+import { afterEach, describe, expect, test } from "bun:test";
+import { Chain, MessageSignatureScheme, SwapKitError, WalletOption } from "@swapkit/helpers";
 
-import { canSignMessages, getMessageScheme, getSignMessageErrorText, verifySignedMessage } from "../message-signing";
+import {
+  canSignMessages,
+  getMessageScheme,
+  getSignMessageErrorText,
+  getUncheckedText,
+  signWithWallet,
+  verifySignedMessage,
+} from "../message-signing";
 
 const signMessage = async () => "signature";
 
@@ -17,6 +24,12 @@ describe("canSignMessages", () => {
     expect(canSignMessages({ chain: Chain.Tron, signing: { message: true } })).toBe(false);
     expect(canSignMessages(undefined)).toBe(false);
   });
+
+  test("offers TON, Cardano and NEAR signing on the keystore only", () => {
+    expect(canSignMessages({ chain: Chain.Ton, signMessage, walletType: WalletOption.KEYSTORE })).toBe(true);
+    expect(canSignMessages({ chain: Chain.Ton, signMessage, walletType: WalletOption.OKX })).toBe(false);
+    expect(canSignMessages({ chain: Chain.Near, signMessage, walletType: WalletOption.KEYSTORE })).toBe(false);
+  });
 });
 
 describe("getMessageScheme", () => {
@@ -30,6 +43,13 @@ describe("getMessageScheme", () => {
     expect(await getMessageScheme(Chain.Tron, "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t")).toBe(
       MessageSignatureScheme.TIP191,
     );
+    expect(await getMessageScheme(Chain.Zcash, "t1UYsZVJkLPeMjxEtACvSxfWuNmddpWfxzs")).toBe(
+      MessageSignatureScheme.BIP137,
+    );
+    expect(await getMessageScheme(Chain.Sui, "0x2")).toBe(MessageSignatureScheme.SuiPersonalMessage);
+    expect(await getMessageScheme(Chain.Ton, "EQ")).toBe("tonConnect");
+    expect(await getMessageScheme(Chain.Cardano, "addr1")).toBe("cip8");
+    expect(await getMessageScheme(Chain.Near, "alice.near")).toBe("nep413");
     expect(await getMessageScheme(Chain.Ethereum, "0x0000000000000000000000000000000000000000")).toBe("eip191");
     expect(await getMessageScheme(Chain.Cosmos, "cosmos1")).toBeUndefined();
   });
@@ -42,6 +62,53 @@ describe("verifySignedMessage", () => {
       scheme: MessageSignatureScheme.BIP137,
       valid: false,
     });
+  });
+
+  test("accepts a Sui wallet signature for its own address and message only", async () => {
+    const params = {
+      address: "0xb8282cb919d560e139cdee068087fd7a6255aa9beb03c0721b3d96c34ea46bc3",
+      chain: Chain.Sui,
+      message: "Holaa",
+      signature:
+        "AMp+IjDv9ECLd9XVN80BtpfMFlaNy4bgwFO0UQE2ePjfGjfb+jqy8ubZ1oOlJvItBp53mVQXhf063lp5MJCpSQHYY6wOldT1Jpc6aHc06E32yNIi4fijgJm/hoXnjwZOPQ==",
+    };
+    const scheme = MessageSignatureScheme.SuiPersonalMessage;
+
+    expect(await verifySignedMessage(params)).toEqual({ scheme, valid: true });
+    expect(await verifySignedMessage({ ...params, message: "Hola" })).toEqual({ scheme, valid: false });
+  });
+});
+
+describe("TON wallets that were never used", () => {
+  const originalFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  test("verify with the state init shown after signing, and stay unchecked without it when no node answers", async () => {
+    const { getTONToolbox } = await import("@swapkit/toolboxes/ton");
+    const phrase = "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about";
+    const { signMessage } = getTONToolbox({ phrase });
+    const wallet = {
+      chain: Chain.Ton,
+      signMessage: (message: string) => signMessage?.(message, { domain: "app.example" }) ?? Promise.reject(),
+      walletType: WalletOption.KEYSTORE,
+    };
+
+    const signed = await signWithWallet(wallet, "hello");
+    const params = { ...signed, address: await getTONToolbox({ phrase }).getAddress(), chain: Chain.Ton };
+
+    expect(await verifySignedMessage({ ...params, message: "hello" })).toEqual({ scheme: "tonConnect", valid: true });
+    expect(await verifySignedMessage({ ...params, message: "bye" })).toEqual({ scheme: "tonConnect", valid: false });
+
+    globalThis.fetch = (() => Promise.reject(new TypeError("Failed to fetch"))) as unknown as typeof fetch;
+    const { walletStateInit: _, ...fields } = params.fields ?? {};
+    expect(await verifySignedMessage({ ...params, fields, message: "hello" })).toEqual({
+      scheme: "tonConnect",
+      valid: undefined,
+    });
+    expect(getUncheckedText(Chain.Ton, fields)).toContain("wallet state init");
+    expect(getUncheckedText(Chain.Ton, params.fields)).not.toContain("wallet state init");
   });
 });
 
@@ -60,6 +127,9 @@ describe("getSignMessageErrorText", () => {
     expect(getSignMessageErrorText(transport)).toStartWith("Your Ledger couldn’t sign the message.");
     expect(getSignMessageErrorText(new Error("User rejected the request"))).toBe(
       "You rejected the signature in your wallet.",
+    );
+    expect(getSignMessageErrorText(new SwapKitError("helpers_chain_rpc_connection_failed"))).toStartWith(
+      "Your wallet signed the message, but",
     );
     expect(getSignMessageErrorText(new Error("boom"))).toBe("Your wallet couldn’t sign the message. Try again.");
   });
