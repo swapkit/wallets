@@ -497,4 +497,12 @@ describe("OKX message signing", () => {
     const other = await bitcoinWallet({ scriptType, signerPhrase: OTHER_PHRASE });
     await expect(other.signMessage(MESSAGE)).rejects.toThrow("core_wallet_sign_message_not_supported");
   });
+
+  test("does not offer message signing for an address that starts with 3", async () => {
+    const bitcoin = await bitcoinWallet({ scriptType: UTXOScriptType.P2SH_P2WPKH });
+
+    expect(bitcoin.address).toStartWith("3");
+    expect(bitcoin.signing.message).toBe(false);
+    expect(bitcoin.signMessage).toBeUndefined();
+  });
 });

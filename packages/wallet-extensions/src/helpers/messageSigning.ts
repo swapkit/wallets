@@ -67,21 +67,19 @@ export async function createBitcoinMessageSigner({
   sign,
   wallet,
 }: SignerParams & { sign?: (message: string, type: BitcoinMessageType) => unknown }) {
-  const { getBitcoinMessageSignatureScheme, verifyBIP322SignedMessage, verifyBitcoinSignedMessage } = await import(
-    "@swapkit/toolboxes/utxo"
-  );
+  const { getBitcoinMessageSignatureScheme } = await import("@swapkit/toolboxes/utxo");
   const scheme = getBitcoinMessageSignatureScheme(address, Chain.Bitcoin);
   if (!(sign && scheme)) return undefined;
 
-  const isTaproot = scheme === MessageSignatureScheme.BIP322;
-  const verify = (message: string, signature: string) =>
-    isTaproot
-      ? verifyBIP322SignedMessage({ address, message, signature })
-      : verifyBitcoinSignedMessage({ address, chain: Chain.Bitcoin, message, signature });
-
   return async (message: string) => {
-    const signature = await sign(message, isTaproot ? "bip322-simple" : "ecdsa");
-    if (!(typeof signature === "string" && verify(message, signature))) {
+    const signature = await sign(message, scheme === MessageSignatureScheme.BIP322 ? "bip322-simple" : "ecdsa");
+    const { verifyMessageSignature } = await import("@swapkit/toolboxes");
+    if (
+      !(
+        typeof signature === "string" &&
+        (await verifyMessageSignature({ address, chain: Chain.Bitcoin, message, scheme, signature }))
+      )
+    ) {
       throw invalidSignatureError({ address, chain: Chain.Bitcoin, wallet });
     }
 
