@@ -1,6 +1,7 @@
 import { type Chain, getChainConfig, SwapKitNumber, type WalletOption } from "@swapkit/helpers";
 import { getErrorKey } from "../../../lib/api-errors";
 import { getErrorMessage } from "../../../lib/error-message";
+import { getLedgerSigningMessage } from "../../../lib/ledger-signing-message";
 import { SenderChangedError } from "../../../lib/sender-change";
 import { isUserRejection } from "../../../lib/user-rejection";
 import { addSentryBreadcrumb, captureWidgetError } from "../../../sentry";
@@ -60,6 +61,8 @@ export function getSendFailure(error: unknown) {
   if (isInsufficientBalanceError(error)) {
     return notSent("There isn’t enough balance to cover the amount and the network fee.");
   }
+  const ledgerMessage = getLedgerSigningMessage(error);
+  if (ledgerMessage) return notSent(ledgerMessage);
   if (errorKey === "helpers_invalid_memo_type") {
     return notSent("The memo isn’t valid for the memo type you chose. Check both and try again.");
   }
