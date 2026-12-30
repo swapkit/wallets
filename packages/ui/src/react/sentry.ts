@@ -13,6 +13,7 @@ import {
 import { SKConfig } from "@swapkit/helpers";
 
 import { isInvalidApiKey } from "./lib/api-errors";
+import { describeError, getErrorCauses } from "./lib/error-causes";
 import { isExpectedWalletError } from "./lib/expected-wallet-errors";
 import { isDevHost, isTelemetryEnvironment } from "./lib/node-env";
 import { sanitizeEvent } from "./sanitize";
@@ -182,7 +183,12 @@ export function captureWidgetError(
     }
   }
 
-  eventScope.captureException(error instanceof Error ? error : new Error(String(error)));
+  const causes = getErrorCauses(error);
+  if (causes.length) eventScope.setExtra("causes", causes);
+
+  eventScope.captureException(
+    error instanceof Error ? error : new Error(describeError(error) ?? causes[0] ?? String(error)),
+  );
 }
 
 export function setSentryContext(ctx: {
