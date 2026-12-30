@@ -8,7 +8,8 @@ import { showModal } from "../../../hooks/use-modal";
 import { useTokenPrices } from "../../../hooks/use-token-prices";
 import { getBalanceUsd } from "../../../lib/balance";
 import { getChainName } from "../../../lib/chain-catalog";
-import { useSwapKit } from "../../../swapkit-context";
+import { assertSenderUnchanged, SenderChangedError } from "../../../lib/sender-change";
+import { useSwapKit, useSwapKitStore } from "../../../swapkit-context";
 import type { BalanceDetails } from "../../../types";
 import { useAddressValidation, useFeeEstimates } from "../hooks/use-send-estimates";
 import { getAssetDecimals, normalizeAmountInput, parseSendAmount } from "../lib/amount-input";
@@ -74,6 +75,11 @@ function useSelectedAsset(assets: AssetValue[], initialAsset?: string) {
 
   const selectedBalance = assets.find((asset) => asset.toString() === assetId) ?? null;
   return { assetId, selectedBalance, setAssetId, shownAsset: selectedBalance ?? getUnavailableAsset(assetId) };
+}
+
+// The form belongs to the account it was opened with, so a changed account needs a new one.
+function getRetry(error: unknown, backToForm: () => void, onExit: () => void) {
+  return error instanceof SenderChangedError ? onExit : backToForm;
 }
 
 export function SendFlow({
@@ -185,14 +191,21 @@ export function SendFlow({
     setSendError(null);
     addSendBreadcrumb("sign", telemetry);
     try {
+      assertSenderUnchanged({
+        activeClient: useSwapKitStore.getState().swapKit,
+        chain,
+        reviewedSender: sender,
+        swapKit,
+      });
       const hash = await swapKit.transfer(params);
       setTxHash(String(hash));
       setStep("sent");
       addSendBreadcrumb("sent", telemetry);
-      void refreshBalances();
     } catch (error) {
       setSendError(error);
       setStep(reportSendError(error, telemetry));
+    } finally {
+      void refreshBalances();
     }
   };
 
@@ -273,7 +286,7 @@ export function SendFlow({
         failure={getSendFailure(sendError)}
         kind={step}
         onExit={onExit}
-        onRetry={backToForm}
+        onRetry={getRetry(sendError, backToForm, onExit)}
         walletName={submitted?.walletName ?? walletName}
       />
     );
