@@ -17,6 +17,7 @@ bun run funds:check           # what to top up in the test wallet, only reads
 bun run test                  # everything that spends nothing
 bun run test:all              # everything, spending real funds
 bun run test:wallet-mode      # every wallet on every chain, see "Wallet mode"
+bun run test:hardware         # Ledger and Trezor in their simulators, see "Hardware wallets"
 ```
 
 Add part of a path to run less: `bun run test sign`, `bun run test:all history/own-swap`. `HEADED=1` shows the browser and `bun run report` opens the last report.
@@ -30,6 +31,8 @@ Tests run one at a time. `test:wallet-mode` can run two with `--fully-parallel -
 | `SWAPKIT_WIDGET_ID`, `SWAPKIT_WIDGET_KEY` | Widget key from the SwapKit dashboard, used for balances, quotes and tracking. The dev API needs its own. `history`, `wallet-mode` and the tests that spend need it |
 | `SWAPKIT_API_ENV=dev` | Uses the dev API |
 | `E2E_MAX_SPEND_USD` | Most a run may swap in total, 50 by default |
+| `E2E_MAX_FEES_USD` | Most a run may pay in fees for its real sends, 10 by default. A single send also stops above 2 USD, or above a fee of 1 USD |
+| `E2E_CHAINS` | Only these chains in `wallet-mode/send`, by their SwapKit name: `BASE,SOL` |
 | `E2E_NEAR_NAME` | A .near name of the test wallet, without `.near`, for `near-name`. If nobody has it, the test registers it for good |
 | `E2E_VIDEO=1` | Records a video of each test, and holds each signing result for two seconds |
 | `E2E_RPC_<CHAIN>` | Your own node for a chain, by its SwapKit name: `E2E_RPC_ETH`, `E2E_RPC_AVAX`, `E2E_RPC_SOL`... See "Own nodes" |
@@ -54,6 +57,7 @@ Public nodes block an address that asks too much, and the widget then shows no f
 | `src/fixtures.ts` | Prepares each test: its funds, its wallet and the widget |
 | `src/ui/` | Drives the widget |
 | `src/wallets/` | Launches and drives each wallet |
+| `src/hardware/` | Runs and drives the simulators of Ledger and Trezor |
 | `src/chains/` | What each chain needs apart: addresses, fees and links |
 | `src/balances.ts` | Reads the balances through the SDK |
 | `src/rpc.ts` | Gives your own nodes to the widget and to the suite |
@@ -68,7 +72,7 @@ test.use({ funds: TEST_FUNDS["history/own-swap"], walletName: "keystore" });
 test("the time left of an own swap appears, goes down and disappears", { tag: "@funds" }, async ({ widget }) => { ... });
 ```
 
-- **`walletName`**: `keystore` (default), `keplr`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
+- **`walletName`**: `keystore` (default), `bitget`, `coinbase`, `keplr`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
 - **`funds`**: declared in `src/needed-funds.ts` and checked before the test. If something is missing, the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
 
@@ -86,17 +90,19 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 | Test | What it checks |
 | --- | --- |
 | `chains` | On every chain the widget offers for the wallet: it connects, the address belongs to the seed, the balance is the one the API gives, Receive shows that address, and Send is blocked for a wrong address or more than the balance. Where there are funds, a send also reaches the review with a fee that matches its network. Then refresh, reconnect after a reload and disconnect |
-| `send` | Real sends with Trust, Keplr and TronLink. Run apart with `bun run test:wallet-mode:send` |
+| `send` | Real sends with the keystore, OKX, Bitget, Coinbase, Trust, MetaMask, Keplr and TronLink, a few tokens, and Max with the keystore. Checks that the wallet's window shows the same amount, that the exact amount arrives at the right account, and that the fee paid is between a quarter of the one shown and 25% more. It notes when the wallet's window does not show the recipient. Run apart with `bun run test:wallet-mode:send` |
 | `address-path` | The keystore wallet moves to the next account on one chain per family and gets the address of that path |
 
-- **`send` spends real funds**: each wallet sends a few cents to itself, so a run only costs the fees. Tron does not allow that, so there it goes to the second account of the same seed.
+- **`send` spends real funds**: a whole run costs about 3 USD in fees, most of it for USDT on Tron. The first one costs more, because it opens accounts on Tron, XRP, Stellar and Hyperliquid. `E2E_CHAINS` and `-g` run a part.
+- **It sends to the second account of the same seed**, so the arrival can be checked. Starknet sends to itself, and the TON accounts of the keystore and OKX send to each other when `E2E_ADDRESS_OKX_TON` is set. That address is trusted as written, so run `chains` first: it checks it against OKX. Max returns what it finds in the second account of Avalanche, Dogecoin and Solana.
+- **After a failed send, look at the network first**: it may have gone out.
 - **Phantom needs its own server.** Where that is blocked it cannot reach Ethereum and refuses Solana as unsafe, so both are left untested.
 - **It bundles the widget first**, about 90 seconds. The dev server cannot be used: it drops Cardano, NEAR and TON from the keystore wallet.
 - **One wallet**: `bun run test:wallet-mode -g "metamask works"`.
 - **What is known not to work shows as ➖ and is not checked**:
   - MetaMask on the networks it does not have by default, such as Avalanche or Gnosis, until the widget can add them (API-4968).
   - TON with Trust, which does not support it.
-  - The Avalanche and BNB fees with OKX and Trust: the widget reads them from the network the wallet has active.
+  - The Avalanche and BNB fees with OKX, Trust, Bitget and Coinbase, and the Base one with the last two: the widget reads them from the network the wallet has active.
   - The Bitcoin fee with OKX, which the widget does not show.
 - **Every wallet gets the test wallet**, so keep only small amounts in it. Each extension is imported once and every test starts from a copy of that browser profile. They are temporary folders with a random password: the copy is deleted when its test ends and the original at the end of the run at the latest. What a killed run leaves behind is deleted by the next one.
 
@@ -105,6 +111,15 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 - **`near-name`** spends about 0.01 NEAR per run and leaves another 0.01 in the name, which stays usable. The test wallet already owns `wallet-e2e-2026`. The registration is a real one, so it only runs with a name that nobody has yet: once registered, that test is skipped.
 - **`history/own-swap`** sells 0.3 AVAX through whichever route gives a time estimate right now, for ETH, LTC or DOGE, and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
 - **`sign`** signs in the widget and checks that its Verify screen accepts the signature, and refuses it for another message.
+
+## Hardware wallets
+
+`test:hardware` connects the widget to a Ledger and a Trezor on Ethereum and Bitcoin, signs a message, and prepares a payment that is rejected on the device after reading its amount and recipient. It sends nothing.
+
+- **Setup**: Docker on Linux, and `bun run ledger:apps` once, which builds the Ledger apps from their source into `~/.swapkit-e2e/ledger-apps` (`E2E_LEDGER_APPS_DIR` changes it).
+- **What is real**: the apps of Ledger, the firmware of Trezor, Trezor Suite and all our code. **What is not**: the USB connection of the Ledger, so check a real device by hand before a release that changes it.
+- **Bitcoin payments** need a node, see "Own nodes".
+- Trezor Suite warns that the device may be counterfeit, because it is a simulator.
 
 ## Extension versions
 

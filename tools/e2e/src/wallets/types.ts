@@ -19,6 +19,7 @@ export type WalletDriver = {
   approveTransaction(context: BrowserContext, extensionId: string): Promise<void>;
   approveSignature(context: BrowserContext, extensionId: string, message: string): Promise<void>;
   rejectSignature?(context: BrowserContext, extensionId: string, message: string): Promise<void>;
+  rejectTransaction?(context: BrowserContext): Promise<void>;
 };
 
 // Different on every run, so a leftover browser profile cannot be opened

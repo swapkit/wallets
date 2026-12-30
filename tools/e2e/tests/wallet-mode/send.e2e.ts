@@ -1,114 +1,154 @@
 import { Chain } from "@swapkit/helpers";
-import { getChainName } from "../../../../packages/ui/src/react/lib/chain-catalog";
+import { formatUnits } from "ethers";
+import { CHAIN_CATALOG, getChainName } from "../../../../packages/ui/src/react/lib/chain-catalog";
 import { requireApi } from "../../src/api";
-import { addressAtPath } from "../../src/chains/addresses";
-import { waitForSuccessfulTransaction } from "../../src/chains/evm";
+import { readHolding } from "../../src/balances";
+import { secondAccount } from "../../src/chains/recipients";
 import { BUNDLED_WIDGET } from "../../src/env";
 import { expect, test } from "../../src/fixtures";
-import { reportTransaction } from "../../src/links";
 import { Matrix } from "../../src/matrix";
-import { SEND_AMOUNTS, type SendChain } from "../../src/needed-funds";
-import { approveInPopup } from "../../src/popup";
-import { BalanceLog } from "../../src/ui/balance-log";
+import { SEND_AMOUNTS, type SendChain, TOKEN_SENDS } from "../../src/needed-funds";
+import { checkFee, type RealSend, SETTLED, sendAndCheck, submit } from "../../src/real-send";
 import { SendForm } from "../../src/ui/send";
 import { WalletMode } from "../../src/ui/wallet-mode";
 import type { WalletName } from "../../src/wallets/launch";
 
-const WALLETS: { chains: SendChain[]; walletName: WalletName }[] = [
-  { chains: [Chain.BinanceSmartChain, Chain.Solana], walletName: "trust" },
-  { chains: [Chain.Cosmos, Chain.THORChain], walletName: "keplr" },
-  { chains: [Chain.Tron], walletName: "tronlink" },
+const mainCoins = (...chains: SendChain[]): RealSend[] =>
+  chains.map((chain) => ({ chain, sent: SEND_AMOUNTS[chain].sent }));
+
+const WALLETS: { sends: RealSend[]; walletName: WalletName }[] = [
+  // First, because it is what funds the TON account of OKX
+  {
+    sends: [
+      ...mainCoins(...(Object.keys(SEND_AMOUNTS) as SendChain[]).filter((chain) => chain !== Chain.Starknet)),
+      ...TOKEN_SENDS,
+    ],
+    walletName: "keystore",
+  },
+  {
+    sends: [
+      ...mainCoins(Chain.Base, Chain.Solana, Chain.Tron, Chain.Sui, Chain.Starknet),
+      // What the keystore sent it above is all it has
+      { chain: Chain.Ton, needed: "0.15", sent: "0.1" },
+      { chain: Chain.Bitcoin, needed: "0.00006", sent: "0.00004" },
+    ],
+    walletName: "okx",
+  },
+  {
+    sends: [
+      ...mainCoins(Chain.Base, Chain.Solana, Chain.Tron, Chain.Sui),
+      // The keystore already opened the account it sends to
+      { chain: Chain.Ripple, needed: "1.5", sent: "0.1" },
+      { chain: Chain.Ton, needed: "0.15", sent: "0.1" },
+    ],
+    walletName: "bitget",
+  },
+  { sends: mainCoins(Chain.Ethereum, Chain.Base), walletName: "coinbase" },
+  { sends: mainCoins(Chain.BinanceSmartChain, Chain.Solana, Chain.Bitcoin), walletName: "trust" },
+  { sends: mainCoins(Chain.Ethereum, Chain.Solana), walletName: "metamask" },
+  { sends: mainCoins(Chain.Cosmos, Chain.THORChain), walletName: "keplr" },
+  { sends: mainCoins(Chain.Tron), walletName: "tronlink" },
 ];
+// Their sends above leave something in the second account
+const MAX_CHAINS = [Chain.Avalanche, Chain.Dogecoin, Chain.Solana] as const;
+
+const chosen = process.env.E2E_CHAINS?.split(",");
+const isChosen = (chain: Chain) => !chosen || chosen.includes(chain);
 
 test.beforeEach(async () => {
   test.info().skip(!BUNDLED_WIDGET, "Run it with `bun run test:wallet-mode:send`, which bundles the widget first");
   await requireApi();
 });
-test.use({ trace: "off", video: "off" });
+test.use({ trace: "off" });
 
-for (const { chains, walletName } of WALLETS) {
+for (const { sends, walletName } of WALLETS) {
   test.describe(walletName, () => {
     test.use({ walletName });
 
     test(`${walletName} sends on every chain it supports`, { tag: "@funds" }, async ({ widget }) => {
-      test.setTimeout(30 * 60_000);
+      test.setTimeout(3 * 60 * 60_000);
+      const wanted = sends.filter(({ chain }) => isChosen(chain));
+      test.info().skip(wanted.length === 0, "None of E2E_CHAINS");
       const matrix = new Matrix(walletName, "real sends");
       const mode = new WalletMode(widget);
-      const balances = new BalanceLog(widget.page);
-      await widget.openWalletMode(chains);
+      // OKX takes a while to have its TON account, and connecting every chain gives it that time
+      const chains = walletName === "okx" ? CHAIN_CATALOG : wanted;
+      await widget.openWalletMode([...new Set(chains.map(({ chain }) => chain))]);
+      if (walletName === "okx") await widget.page.waitForTimeout(60_000);
       await mode.connectAllChains();
 
-      for (const chain of chains) {
-        const name = getChainName(chain);
-        const { needed, sent } = SEND_AMOUNTS[chain];
-        let address = "";
-        let before = 0;
-        const read = await matrix.check(name, "balance", async () => {
-          await mode.openChain(name);
-          address = await mode.shownAddress();
-          before = await balances.fresh(chain, address);
-        });
-        if (!read) continue;
-        if (before < needed) {
-          matrix.untested(name, "sends", `Missing funds: ${address} holds ${before} and needs ${needed}`);
-          continue;
-        }
-
-        await matrix.check(name, "sends", async () => {
-          const link = await sendFrom(mode, name, sent, recipientOn(chain, address, widget.wallet.seedPhrase()));
-          // Trust pays the fee itself on BNB Chain, and then the balance stays the same
-          if (chain === Chain.BinanceSmartChain) {
-            const { from, status } = await waitForSuccessfulTransaction(chain, link.split("/").at(-1) ?? "");
-            expect({ from, status }).toEqual({ from: address, status: 1 });
-          } else
-            await expect
-              .poll(() => balances.fresh(chain, address), { intervals: [5_000], timeout: 5 * 60_000 })
-              .toBeLessThan(before);
-          return link;
-        });
+      // Two sends of a chain at once would mix their balances
+      const settling = new Map<Chain, Promise<unknown>>();
+      for (const send of wanted) {
+        await settling.get(send.chain);
+        const { settled } = await sendAndCheck(send, { matrix, mode, walletName });
+        settling.set(send.chain, settled);
       }
+      await Promise.all(settling.values());
 
       await matrix.report();
       expect(matrix.failures).toEqual([]);
-      const sentAny = chains.some((chain) => matrix.passed(getChainName(chain), "sends"));
-      test.info().skip(!sentAny, "Nothing could be sent, see its table");
+      test
+        .info()
+        .skip(
+          !matrix.rows.some(({ feature, status }) => feature === "sends" && status === "pass"),
+          "Nothing could be sent, see its table",
+        );
     });
   });
 }
 
-// To itself, so a run only costs the fee. Tron refuses that, so there it goes to the second account of the same seed
-function recipientOn(chain: SendChain, address: string, phrase: string) {
-  if (chain !== Chain.Tron) return address;
-  const second = addressAtPath(chain, "m/44'/195'/0'/0/1", phrase);
-  if (!second) throw new Error("The second Tron account could not be derived");
-  return second;
-}
+test("keystore empties its second account with Max", { tag: "@funds" }, async ({ widget }) => {
+  test.setTimeout(2 * 60 * 60_000);
+  const chains = MAX_CHAINS.filter(isChosen);
+  test.info().skip(chains.length === 0, "None of E2E_CHAINS");
+  const matrix = new Matrix("keystore", "Max");
+  const mode = new WalletMode(widget);
+  await widget.openWalletMode([...chains], { addressPath: true });
+  await mode.connectAllChains();
 
-async function sendFrom(mode: WalletMode, chainName: string, amount: string, recipient: string) {
-  await mode.openChain(chainName);
-  await mode.drawer.getByRole("button", { exact: true, name: "Send" }).click();
-  const send = new SendForm(mode.widget);
-  await send.fill({ amount, recipient });
+  for (const chain of chains) {
+    const name = getChainName(chain);
+    const asset = `${chain}.${chain}`;
+    await matrix.check(name, "sends all", async () => {
+      await mode.openChain(name);
+      const first = await mode.shownAddress();
+      const { address: second } = await mode.switchToNextAccount();
+      expect(second).toBe(secondAccount(chain, widget.wallet.seedPhrase()));
+      const [held, before] = await Promise.all([readHolding(asset, second), readHolding(asset, first)]);
+      const total = Number(formatUnits(held.base, held.decimal));
+      await expect.poll(() => mode.shownBalance()).toBeCloseTo(total, 4);
 
-  await Promise.race([send.confirm(), approveEveryWindow(mode)]);
+      const send = new SendForm(widget);
+      await mode.drawer.getByRole("button", { exact: true, name: "Send" }).click();
+      await send.fillMax(first);
+      const { amount, fee, link } = await submit(mode, send, { chain, recipient: first, sender: second });
 
-  const link = (await send.screen.getByRole("link").getAttribute("href")) ?? "";
-  reportTransaction(link);
-  return link;
-}
-
-// Presses through the wallet's windows, and says which one is left open if the send does not end in time
-async function approveEveryWindow({ widget: { page, wallet } }: WalletMode) {
-  const { context, driver, extensionId } = wallet;
-  if (!driver.transactionPopup) return new Promise<never>(() => {});
-  // Trust can take minutes to process its own approval
-  const deadline = Date.now() + 6 * 60_000;
-  let lastSeen = "";
-  while (Date.now() < deadline) {
-    if (await page.getByText("Payment sent").isVisible()) return;
-    await approveInPopup(context, extensionId, { ...driver.transactionPopup, timeoutMs: 3000 }).catch(
-      (error: Error) => (lastSeen = error.message),
-    );
+      const arrived = async () => (await readHolding(asset, first)).base - before.base;
+      await expect.poll(arrived, SETTLED).toBeGreaterThan(0n);
+      const received = await arrived();
+      expect(Number(formatUnits(received, held.decimal)), "received against the review").toBeCloseTo(Number(amount), 6);
+      let left = held.base;
+      // What stays is at most the part of the fee that the network gave back
+      await expect
+        .poll(async () => {
+          left = (await readHolding(asset, second)).base;
+          return Number(formatUnits(left, held.decimal));
+        }, SETTLED)
+        .toBeLessThan(fee ?? 0);
+      await checkFee({
+        chain,
+        matrix,
+        paid: () => Promise.resolve(held.base - received - left),
+        row: name,
+        shown: fee,
+        unit: held.decimal,
+        walletName: "keystore",
+      });
+      return link;
+    });
   }
-  throw new Error(`The send was not approved in time. ${lastSeen}`);
-}
+
+  await matrix.report();
+  expect(matrix.failures).toEqual([]);
+});

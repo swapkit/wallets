@@ -89,7 +89,7 @@ test.describe("real", () => {
       if (await send.screen.isVisible()) await send.screen.getByRole("button", { name: "Close" }).click();
       expect(await send.open("NEAR")).toBe(from);
       await send.fill({ amount, recipient: to });
-      await send.confirm();
+      await send.confirm({ amount, recipient: to });
       await names.reportSent();
     };
 

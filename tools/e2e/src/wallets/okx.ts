@@ -32,6 +32,7 @@ async function unlockIfLocked(page: Page) {
 }
 
 const connectionPopup = { labels: ["Connect", "Approve", "Confirm"], prepare: unlockIfLocked };
+const transactionPopup = { labels: ["Confirm", "Approve", "Sign", "Register"], mouse: true, prepare: unlockIfLocked };
 
 export const okx: WalletDriver = {
   async approveConnection(context, extensionId) {
@@ -42,8 +43,8 @@ export const okx: WalletDriver = {
     await approveInPopup(context, extensionId, { labels: ["Confirm", "Sign", "Approve"], prepare: unlockIfLocked });
   },
 
-  approveTransaction() {
-    return Promise.reject(new Error("OKX transactions are not automated yet"));
+  async approveTransaction(context, extensionId) {
+    await approveInPopup(context, extensionId, transactionPopup);
   },
 
   connectionPopup,
@@ -111,6 +112,7 @@ export const okx: WalletDriver = {
     await new Promise((resolve) => setTimeout(resolve, 10_000));
     await page.close().catch(() => {});
   },
+  transactionPopup,
 
   async unlock(context, extensionId) {
     const page = await context.newPage();
