@@ -2,7 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { createSocket } from "node:dgram";
 import { createTempFolder, removeFolder } from "../temp-folders";
 import { startBridgeAdapter } from "./bridge-adapter";
-import { LOADER, toolPath, unpackBridge } from "./tools";
+import { assertToolsArePinned, LOADER, toolPath, unpackBridge } from "./tools";
 
 const DEVICE_PORT = 21324;
 const DEBUG_PORT = 21325;
@@ -80,6 +80,7 @@ async function loadSeed(device: Link, debug: Link) {
 }
 
 export async function startTrezor(): Promise<TrezorEmulator> {
+  assertToolsArePinned();
   const folder = createTempFolder("trezor");
   const processes: ChildProcess[] = [];
   const device = openLink(DEVICE_PORT);

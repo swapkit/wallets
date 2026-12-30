@@ -42,8 +42,11 @@ function assertPinned(name: keyof typeof TOOLS, bytes: Uint8Array) {
   if (sha256(bytes) !== expected) throw new Error(`${file} does not match the pinned sha256`);
 }
 
-export function unpackBridge(folder: string) {
+export function assertToolsArePinned() {
   for (const name of ["bridge", "emulator"] as const) assertPinned(name, readFileSync(toolPath(name)));
+}
+
+export function unpackBridge(folder: string) {
   const { status } = spawnSync("dpkg-deb", ["-x", toolPath("bridge"), folder]);
   if (status !== 0) throw new Error("Could not unpack Trezor Bridge, which needs dpkg-deb");
   return join(folder, "usr/bin/trezord");
