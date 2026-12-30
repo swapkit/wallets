@@ -153,28 +153,22 @@ describe("useSwapQuote output value", () => {
   });
 });
 
-describe("useSwapQuote when a Ledger that can't sign the route connects", () => {
-  test("switches to a route it can sign without asking for a new quote", async () => {
-    const [thorchain] = quoteWithBuyAmount("50", "ETH.ETH").routes;
-    const near = { ...thorchain, expectedBuyAmount: "49", providers: ["NEAR"], routeId: "route-2" };
-    let requests = 0;
-    handleQuoteRequest = () => {
-      requests += 1;
-      return Promise.resolve({ routes: [thorchain, near].map((route) => ({ ...route, sellAsset: "ZEC.ZEC" })) });
-    };
-    const { cleanup, render, result } = renderProbe();
+describe("useSwapQuote asks only for routes the wallet can sign", () => {
+  test("quotes ZEC again without memo routes when a Ledger connects", async () => {
+    handleQuoteRequest = async () => quoteWithBuyAmount("50", "ETH.ETH");
+    getSwapQuoteSpy.mockClear();
+    const { cleanup, render } = renderProbe();
     render({ amount: "1", inputAsset: "ZEC.ZEC", outputAsset: "ETH.ETH" });
     await settle();
-    expect(result.current?.selectedRoute).toMatchObject({ blockReason: undefined, providerName: "THORCHAIN" });
-    result.current?.setSelectedRouteIndex(0);
 
     const wallet = { address: "t1", balance: [], chain: Chain.Zcash, walletType: WalletOption.LEDGER };
     useSwapKitStore.setState({ swapKit: { getAllWallets: () => ({ [Chain.Zcash]: wallet }) } as never });
-    await settle(100);
+    await settle();
 
-    expect(result.current?.selectedRoute).toMatchObject({ expectedBuyAmount: 49, providerName: "NEAR" });
-    expect(result.current?.routes?.map(({ blockReason }) => blockReason)).toEqual(["memoNotSupported", undefined]);
-    expect(requests).toBe(1);
+    const requests = getSwapQuoteSpy.mock.calls.map(([request]) => request);
+    expect(requests).toHaveLength(2);
+    expect(requests[0]).not.toHaveProperty("txHints");
+    expect(requests[1]).toHaveProperty("txHints", ["simpleTransfer"]);
 
     useSwapKitStore.setState({ swapKit: {} as never });
     cleanup();

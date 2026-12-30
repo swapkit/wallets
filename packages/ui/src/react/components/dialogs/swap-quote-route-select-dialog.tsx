@@ -2,7 +2,6 @@ import { TimerIcon } from "lucide-react";
 import { cn, formatTokenAmount } from "../../../lib/utils";
 import { useModal } from "../../hooks/use-modal";
 import type { UseSwapQuoteReturn } from "../../hooks/use-swap-quote";
-import { ROUTE_BLOCK_LABEL } from "../../lib/route-support";
 import { pathLabel, RoutePriorityRibbon, StackedProviderLogos } from "../composable/route-provider-parts";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 
@@ -25,18 +24,15 @@ export const SwapQuoteRouteSelectDialog = ({
         <div className="sk-ui-flex sk-ui-flex-col sk-ui-gap-4">
           {routes?.map((route) => {
             const providers = route?.route?.providers ?? [];
-            const isBlocked = !!route?.blockReason;
             const isSelected = route?.routeIndex === selectedRoute?.routeIndex;
             return (
               <div className="sk-ui-relative" key={`swap-quote-route-${route?.routeIndex}`}>
-                {!isBlocked && <RoutePriorityRibbon surfaceVar="--sk-ui-background" tags={route?.tags} />}
+                <RoutePriorityRibbon surfaceVar="--sk-ui-background" tags={route?.tags} />
                 <button
                   className={cn(
                     "sk-ui-relative sk-ui-flex sk-ui-w-full sk-ui-cursor-pointer sk-ui-items-center sk-ui-gap-3 sk-ui-rounded-lg sk-ui-border sk-ui-border-border sk-ui-bg-background sk-ui-p-3 sk-ui-text-left sk-ui-transition-colors hover:sk-ui-bg-bg-hover focus-visible:sk-ui-outline-none focus-visible:sk-ui-ring-2 focus-visible:sk-ui-ring-ring",
                     isSelected && "sk-ui-border-accent sk-ui-bg-bg-active",
-                    isBlocked && "sk-ui-pointer-events-none sk-ui-opacity-50",
                   )}
-                  disabled={isBlocked}
                   onClick={() => modal.resolve({ confirmed: true, data: route?.routeIndex })}
                   type="button">
                   <StackedProviderLogos providers={providers} ringColor="sk-ui-ring-background" size={32} />
@@ -46,14 +42,8 @@ export const SwapQuoteRouteSelectDialog = ({
                       {pathLabel(providers)}
                     </span>
                     <span className="sk-ui-inline-flex sk-ui-items-center sk-ui-gap-1 sk-ui-text-muted-foreground sk-ui-text-xs">
-                      {isBlocked ? (
-                        ROUTE_BLOCK_LABEL
-                      ) : (
-                        <>
-                          <TimerIcon className="sk-ui-size-3.5" />
-                          {route?.formattedEstimatedTime}
-                        </>
-                      )}
+                      <TimerIcon className="sk-ui-size-3.5" />
+                      {route?.formattedEstimatedTime}
                     </span>
                   </div>
 

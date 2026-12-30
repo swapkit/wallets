@@ -2,6 +2,7 @@
 
 import {
   AssetValue,
+  PriorityLabel,
   type QuoteRequest,
   type QuoteResponse,
   type QuoteResponseRoute,
@@ -13,16 +14,10 @@ import { formatCurrency } from "../../lib/utils";
 import { getProviderLogoUrl } from "../components/config";
 import { SWAPKIT_WIDGET_TOASTER_ID } from "../components/ui/sonner";
 import { getErrorKey } from "../lib/api-errors";
-import { getAssetChain } from "../lib/asset-chain";
 import { getErrorMessage } from "../lib/error-message";
 import type { SwapKitWidgetQuoteStatus } from "../lib/host-events";
 import { hasApiAuth, keepPreviousData, useApiConfig, useSwapKitQuery } from "../lib/query-client";
-import {
-  baseProviderName,
-  findRouteIndexByBaseProvider,
-  getRouteBlock,
-  mergeRoutesByProvider,
-} from "../lib/route-support";
+import { getSignableTxHints } from "../lib/signable-tx-hints";
 import { formatSlippagePercent } from "../lib/slippage";
 import { addSentryBreadcrumb } from "../sentry";
 import { useSwapKit } from "../swapkit-context";
@@ -35,6 +30,8 @@ const SWAP_QUOTE_QUERY_KEY = "swapQuote";
 const NO_ROUTES_MESSAGE = "No routes available for this swap";
 
 export type UseSwapQuoteReturn = ReturnType<typeof useSwapQuote>;
+
+type ParsedQuoteRoute = ReturnType<typeof parseQuoteResponseRoute>;
 
 /**
  * Format provider name for display
@@ -58,6 +55,47 @@ export function formatProviderName(provider: string): string {
   };
 
   return nameMap[baseName] || baseName.charAt(0) + baseName.slice(1).toLowerCase();
+}
+
+function baseProviderName(providerName: string | null | undefined) {
+  return (providerName || "").replace(/_STREAMING$/, "");
+}
+
+/**
+ * Merge streaming and non-streaming routes from the same provider
+ * Picks the best one based on RECOMMENDED tag or highest expectedBuyAmount
+ */
+function mergeRoutesByProvider(routes: ParsedQuoteRoute[]): ParsedQuoteRoute[] {
+  const grouped = new Map<string, ParsedQuoteRoute[]>();
+
+  for (const route of routes) {
+    const baseProvider = baseProviderName(route.providerName);
+    const existing = grouped.get(baseProvider) || [];
+    existing.push(route);
+    grouped.set(baseProvider, existing);
+  }
+
+  const merged: ParsedQuoteRoute[] = [];
+
+  for (const [, variants] of grouped) {
+    if (variants.length === 1 && variants[0]) {
+      merged.push(variants[0]);
+    } else if (variants.length > 1) {
+      // Multiple variants - pick best
+      // 1. Prefer RECOMMENDED tag
+      const recommended = variants.find((r) => r.tags?.includes(PriorityLabel.RECOMMENDED));
+      if (recommended) {
+        merged.push(recommended);
+        continue;
+      }
+
+      // 2. Fallback to highest expectedBuyAmount
+      const best = variants.reduce((a, b) => ((a.expectedBuyAmount ?? 0) > (b.expectedBuyAmount ?? 0) ? a : b));
+      merged.push(best);
+    }
+  }
+
+  return merged;
 }
 
 // Parse a single quote response route - extracted for type inference
@@ -166,7 +204,15 @@ type SwapQuoteParams = {
   sellAmount: string;
   sellAsset: string;
   slippage: number | null;
+  txHints?: string[];
 };
+
+export function findRouteIndexByBaseProvider(
+  routes: { providerName: string | null }[] | undefined,
+  provider: string | null,
+) {
+  return Math.max(0, routes?.findIndex((route) => baseProviderName(route.providerName) === provider) ?? 0);
+}
 
 async function requestSwapQuote({
   params,
@@ -176,7 +222,7 @@ async function requestSwapQuote({
   signal: AbortSignal;
 }): Promise<QuoteResponse | null> {
   if (!hasApiAuth()) return null;
-  const { buyAsset, devQuoteParams, enableSweep, sellAmount, sellAsset, slippage } = params;
+  const { buyAsset, devQuoteParams, enableSweep, sellAmount, sellAsset, slippage, txHints } = params;
 
   addSentryBreadcrumb("Fetching swap quote", "api", { buyAsset, sellAmount, sellAsset });
 
@@ -185,6 +231,7 @@ async function requestSwapQuote({
       ...(slippage === null ? {} : { slippage }),
       ...devQuoteParams,
       ...(enableSweep ? { enableSweep } : {}),
+      ...(txHints ? { txHints } : {}),
       buyAsset,
       sellAmount,
       sellAsset,
@@ -280,6 +327,7 @@ export const useSwapQuote = ({
           sellAmount: amount,
           sellAsset: inputAssetIdentifier,
           slippage,
+          txHints: getSignableTxHints(inputAssetValue.chain, connectedWallets.get(inputAssetValue.chain)?.walletType),
         }
       : null;
   const paramsKey = params ? JSON.stringify(params) : null;
@@ -334,18 +382,15 @@ export const useSwapQuote = ({
 
     const parsedRoutes = quoteResponse?.routes?.flatMap((route, index) => {
       try {
-        const parsedRoute = parseQuoteResponseRoute(
-          route,
-          index,
-          outputAssetValue,
-          inputAssetPriceUSD || undefined,
-          assetValueToUSD,
-          pricesByTokenId,
-        );
-        const sellChain = getAssetChain(route.sellAsset);
-        const walletType = sellChain && connectedWallets.get(sellChain)?.walletType;
         return [
-          { ...parsedRoute, blockReason: getRouteBlock({ provider: parsedRoute.providerName, sellChain, walletType }) },
+          parseQuoteResponseRoute(
+            route,
+            index,
+            outputAssetValue,
+            inputAssetPriceUSD || undefined,
+            assetValueToUSD,
+            pricesByTokenId,
+          ),
         ];
       } catch (error) {
         console.warn("[SwapKit] Skipping unparseable route:", route?.providers, error);
@@ -360,18 +405,16 @@ export const useSwapQuote = ({
 
     // Re-index routes after merging
     return mergedRoutes.map((route, index) => ({ ...route, routeIndex: index }));
-  }, [quoteResponse?.routes, outputAssetValue, inputAssetPriceUSD, pricesByTokenId, connectedWallets]);
-
-  const selectedRouteIndex = findRouteIndexByBaseProvider(swapQuoteRoutes, selectedProvider);
-  const selectedRoute = swapQuoteRoutes?.[selectedRouteIndex]?.route;
+  }, [quoteResponse?.routes, outputAssetValue, inputAssetPriceUSD, pricesByTokenId]);
 
   const fetchSwapQuote = useCallback(async () => {
     if (!canRequest) return;
-    if (!selectedProvider) {
-      setSelectedProvider(baseProviderName(swapQuoteRoutes?.[selectedRouteIndex]?.providerName) || null);
-    }
+    if (!selectedProvider) setSelectedProvider(baseProviderName(swapQuoteRoutes?.[0]?.providerName) || null);
     await refetch();
-  }, [canRequest, refetch, selectedProvider, selectedRouteIndex, swapQuoteRoutes]);
+  }, [canRequest, refetch, selectedProvider, swapQuoteRoutes]);
+
+  const selectedRouteIndex = findRouteIndexByBaseProvider(swapQuoteRoutes, selectedProvider);
+  const selectedRoute = swapQuoteRoutes?.[selectedRouteIndex]?.route;
 
   const quoteStatus = getQuoteStatus({
     canRequest,

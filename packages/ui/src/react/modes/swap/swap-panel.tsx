@@ -40,7 +40,6 @@ import {
 } from "../../lib/ledger-errors";
 import { getMaxAmountOption } from "../../lib/max-amount";
 import { getGasAsset, getGasShortfall, isInsufficientNetworkFeeError } from "../../lib/network-fee";
-import { ALL_ROUTES_BLOCKED_MESSAGE, getRouteBlocker } from "../../lib/route-support";
 import { assertSenderUnchanged } from "../../lib/sender-change";
 import { getSubmitState } from "../../lib/submit-state";
 import { isUserRejection } from "../../lib/user-rejection";
@@ -56,7 +55,6 @@ import {
   isStellarAccountNotFundedError,
   isStellarApprovalTx,
 } from "./approval";
-import { useBlockedRouteNotice } from "./use-blocked-route-notice";
 
 const DEFAULT_INPUT_ASSET = "BTC.BTC";
 const DEFAULT_OUTPUT_ASSET = "ETH.USDT-0XDAC17F958D2EE523A2206206994597C13D831EC7";
@@ -127,8 +125,6 @@ export function SwapPanel({
 
   const { fetchSwapQuote, isFetchingQuote, quoteStatus, selectedRoute, setSelectedRouteIndex, routes, reset } =
     useSwapQuote({ amount, enableSweep: isSweep, inputAsset, outputAsset, slippage: slippagePercent });
-
-  useBlockedRouteNotice({ routes, selectedRoute });
 
   useQuoteHostEvent({ inputAsset, outputAsset, quoteStatus, route: selectedRoute?.route });
 
@@ -457,7 +453,6 @@ export function SwapPanel({
 
   const submitState = getSubmitState({
     amount,
-    blocker: getRouteBlocker(selectedRoute),
     gasShortfallTicker,
     hasCustomDestinationAddress: !!customDestinationAddress,
     hasDestinationAddress: !!effectiveDestinationAddress,
@@ -604,12 +599,6 @@ export function SwapPanel({
         variant="primary">
         {submitButtonContent}
       </Button>
-
-      {submitState.kind === "blocked" && (
-        <p className="sk-ui-mt-2 sk-ui-text-center sk-ui-text-muted-foreground sk-ui-text-sm">
-          {ALL_ROUTES_BLOCKED_MESSAGE}
-        </p>
-      )}
 
       {selectedRoute?.route && (
         <SwapQuotePreview
