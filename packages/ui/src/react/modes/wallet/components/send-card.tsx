@@ -17,7 +17,17 @@ export function SendCard({ children, className }: { children: ReactNode; classNa
   );
 }
 
-export function CardLine({ label, value, onClick }: { label: string; value: ReactNode; onClick?: () => void }) {
+export function CardLine({
+  label,
+  note,
+  value,
+  onClick,
+}: {
+  label: string;
+  note?: string;
+  value: ReactNode;
+  onClick?: () => void;
+}) {
   return (
     <InteractiveRow
       buttonClassName="sk-ui--mx-2 sk-ui--my-1 sk-ui-w-[calc(100%+16px)] sk-ui-rounded-lg sk-ui-border-0 sk-ui-bg-transparent sk-ui-px-2 sk-ui-py-1 sk-ui-text-left"
@@ -27,6 +37,7 @@ export function CardLine({ label, value, onClick }: { label: string; value: Reac
       <span className="sk-ui-flex sk-ui-min-w-0 sk-ui-items-start sk-ui-gap-1">
         <span className="sk-ui-flex sk-ui-min-w-0 sk-ui-flex-col sk-ui-items-end sk-ui-text-right">
           <span className="sk-ui-max-w-full sk-ui-break-words">{value}</span>
+          {note && <span className="sk-ui-text-muted-foreground sk-ui-text-xs sk-ui-leading-4">{note}</span>}
         </span>
         {onClick && <RowChevron className="sk-ui-mt-0.5" />}
       </span>

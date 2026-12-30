@@ -503,6 +503,7 @@ export function SendFormScreen({
   destinationTagInput,
   destinationTagIssue,
   feeLabel,
+  feeNote,
   feeTotal,
   feeWarning,
   gasTicker,
@@ -540,6 +541,7 @@ export function SendFormScreen({
   destinationTagInput: string;
   destinationTagIssue: RippleDestinationTagIssue | null;
   feeLabel: string;
+  feeNote?: string;
   feeTotal: string | null;
   feeWarning: string | null;
   gasTicker: string;
@@ -636,7 +638,7 @@ export function SendFormScreen({
       </div>
 
       <SendCard>
-        <CardLine label="Network fee" onClick={onOpenFee} value={feeLabel} />
+        <CardLine label="Network fee" note={feeNote} onClick={onOpenFee} value={feeLabel} />
         {summaryLine && <CardLine label={summaryLine.label} value={summaryLine.value} />}
       </SendCard>
     </DrawerScreen>

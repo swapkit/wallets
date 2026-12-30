@@ -12,6 +12,8 @@ type SendContext = { chain: Chain; walletType: WalletOption | null };
 const PRE_SEND_ERROR_KEYS = new Set([
   "core_transaction_invalid_recipient_address",
   "core_wallet_connection_not_found",
+  "toolbox_evm_error_estimating_gas_limit",
+  "toolbox_evm_gas_estimation_error",
   "wallet_missing_params",
 ]);
 
