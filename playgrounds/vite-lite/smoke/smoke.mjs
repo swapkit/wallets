@@ -70,6 +70,9 @@ async function check(browser, { name, path, ready }) {
   page.on("requestfailed", (req) => {
     if (req.resourceType() === "script") problems.push(`script failed: ${req.url()} (${req.failure()?.errorText})`);
   });
+  page.on("request", (req) => {
+    if (req.url().includes("/vendor-polkadot-")) problems.push(`Polkadot loaded before it is needed: ${req.url()}`);
+  });
   page.on("response", (res) => {
     if (res.request().resourceType() === "script" && res.status() >= 400)
       problems.push(`script HTTP ${res.status()}: ${res.url()}`);

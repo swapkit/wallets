@@ -158,6 +158,14 @@ widget.addEventListener("sk:tx-status", (event) => {
 
 The event detail types (`SwapKitWidgetEventMap`) are exported from `@swapkit/ui/react`, and importing them types `addEventListener` on HTML elements.
 
+## Chain libraries and Content Security Policy
+
+`chains` decides which chains users are offered. Every chain's library ships with the widget. Most are downloaded only when their chain is used, for example when a wallet connects it; a few shared ones load when the widget opens.
+
+Aleo is the largest, about 13 MB, and needs WebAssembly. If your page sends a Content Security Policy, add `'wasm-unsafe-eval'` to `script-src` to offer it. With the hosted widget, also allow `data:` in `connect-src` if your policy limits it. Otherwise a keystore wallet connects the other chains and skips Aleo.
+
+To leave Aleo out, use `chains-exclude="ALEO"`, or `chains={{ exclude: [Chain.Aleo] }}` in React.
+
 ## Slippage tolerance
 
 The widget ships with a slippage tolerance control below the swap inputs: the
