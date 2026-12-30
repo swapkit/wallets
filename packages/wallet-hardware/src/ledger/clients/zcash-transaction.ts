@@ -87,10 +87,9 @@ function assertSignableOutputs(tx: ZcashTransaction) {
   for (let outputIndex = 0; outputIndex < tx.outputsLength; outputIndex++) {
     const { amount, script } = tx.getOutput(outputIndex);
     if (script[0] === OP_RETURN) {
-      throw zcashSigningError(
-        "Your Ledger can't sign Zcash transactions with a memo. Remove the memo, or use another route or wallet.",
-        { outputIndex },
-      );
+      throw zcashSigningError("Your Ledger can't sign Zcash transactions with a memo. Use another route or wallet.", {
+        outputIndex,
+      });
     }
     if (amount === 0n) {
       throw zcashSigningError(

@@ -21,7 +21,6 @@ import { createLedgerSessionSigner, getLedgerDMKSession } from "../helpers/dmk";
 import { executeLedgerDeviceAction, type LedgerDeviceActionStateHandler } from "../helpers/executeDeviceAction";
 import { runLedgerJsOperation } from "../helpers/ledgerJsDmkBridge";
 import { ZcashLedger as LegacyZcashLedger } from "./utxo";
-import { explainOutdatedZcashApp } from "./zcash-app-version";
 import { assertInputMatchesPreviousOutput, PREVIOUS_TRANSACTION_MESSAGE } from "./zcash-transaction";
 
 // @swapkit/utxo-signer exports no NU6.2 activation height.
@@ -431,13 +430,7 @@ export function ZcashLedger({
       outputScriptHex: hex.encode(await serializeOutputs(tx)),
     };
     const signer = await getSigner();
-    const session = dmkSession ?? (await getLedgerDMKSession());
-    const signed = await executeLedgerDeviceAction({
-      action: () => signer.signTransaction(args),
-      onDeviceActionState,
-    }).catch(async (error) => {
-      throw await explainOutdatedZcashApp({ error, session });
-    });
+    const signed = await executeLedgerDeviceAction({ action: () => signer.signTransaction(args), onDeviceActionState });
     const spentOutputs = inputs.flatMap(([previous, outputIndex]) => previous.outputs?.[outputIndex] ?? []);
     return { signedHex: assertRawV5(signed), spentOutputs };
   }

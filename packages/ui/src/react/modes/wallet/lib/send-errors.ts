@@ -1,7 +1,7 @@
 import { type Chain, getChainConfig, SwapKitNumber, type WalletOption } from "@swapkit/helpers";
 import { getErrorKey } from "../../../lib/api-errors";
 import { getErrorMessage } from "../../../lib/error-message";
-import { getLedgerSigningMessage, isOutdatedLedgerAppError } from "../../../lib/ledger-errors";
+import { getLedgerSigningMessage } from "../../../lib/ledger-errors";
 import { SenderChangedError } from "../../../lib/sender-change";
 import { isUserRejection } from "../../../lib/user-rejection";
 import { addSentryBreadcrumb, captureWidgetError } from "../../../sentry";
@@ -140,8 +140,6 @@ export function reportSendError(error: unknown, context: SendContext) {
 
   const errorKey = getErrorKey(error) ?? "unknown";
   addSendBreadcrumb("failed", context);
-  if (isOutdatedLedgerAppError(error)) return "failed" as const;
-
   captureWidgetError(new Error(`Send failed: ${errorKey}`), {
     category: "transaction",
     tags: { ...getSendTags(context), errorKey, stage: "send_sign" },

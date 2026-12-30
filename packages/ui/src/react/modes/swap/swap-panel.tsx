@@ -36,7 +36,6 @@ import { getErrorMessage } from "../../lib/error-message";
 import {
   getLedgerSigningMessage,
   isLedgerTronDataNotAllowedError,
-  isOutdatedLedgerAppError,
   LEDGER_TRON_ALLOW_DATA_MESSAGE,
 } from "../../lib/ledger-errors";
 import { getMaxAmountOption } from "../../lib/max-amount";
@@ -416,14 +415,6 @@ export function SwapPanel({
         return;
       }
 
-      const ledgerMessage = getLedgerSigningMessage(error);
-      const errorToastOptions = { duration: ledgerMessage ? 10_000 : undefined, toasterId: SWAPKIT_WIDGET_TOASTER_ID };
-
-      if (isOutdatedLedgerAppError(error)) {
-        toast.error(ledgerMessage, errorToastOptions);
-        return;
-      }
-
       if (isInsufficientNetworkFeeError(error)) {
         const gasTicker = getGasAsset(route.sellAsset).ticker;
         toast.error(
@@ -454,7 +445,11 @@ export function SwapPanel({
         });
       }
 
-      toast.error(ledgerMessage ?? `Swap process failed: ${getErrorMessage(error)}`, errorToastOptions);
+      const ledgerMessage = getLedgerSigningMessage(error);
+      toast.error(ledgerMessage ?? `Swap process failed: ${getErrorMessage(error)}`, {
+        duration: ledgerMessage ? 10_000 : undefined,
+        toasterId: SWAPKIT_WIDGET_TOASTER_ID,
+      });
     } finally {
       finishOperation();
     }

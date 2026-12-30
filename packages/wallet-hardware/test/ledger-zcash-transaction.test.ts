@@ -21,7 +21,7 @@ import {
   ZcashTransaction,
   ZcashVersionGroupId,
 } from "@swapkit/utxo-signer";
-import { of, throwError } from "rxjs";
+import { of } from "rxjs";
 
 const ACCOUNT_KEY = new Uint8Array(32).fill(1);
 const ACCOUNT = p2pkh(secp256k1.getPublicKey(ACCOUNT_KEY), NETWORKS.zcash);
@@ -47,8 +47,6 @@ const broadcastTxs: string[] = [];
 const rawTxs = new Map<string, string>();
 const rawTxRequests: string[] = [];
 let answerFromDevice: () => string = () => "";
-let deviceError: unknown;
-let zcashAppVersion = "3.12.0";
 
 const realZcashSignerKitSnapshot = { ...realZcashSignerKit };
 const realUtxoToolboxSnapshot = { ...realUtxoToolbox };
@@ -62,9 +60,7 @@ mock.module("@ledgerhq/device-signer-kit-zcash", () => ({
           signCalls.push(args);
           return {
             cancel: () => {},
-            observable: deviceError
-              ? throwError(() => deviceError)
-              : of({ output: `0x${answerFromDevice()}`, status: DeviceActionStatus.Completed }),
+            observable: of({ output: `0x${answerFromDevice()}`, status: DeviceActionStatus.Completed }),
           };
         },
       };
@@ -166,9 +162,7 @@ function signWithSecondScript(change: (signature: Uint8Array, publicKey: Uint8Ar
 
 async function connect() {
   const addChain = mock((_wallet: LedgerZcashTestWallet) => {});
-  const dmk = {
-    getDeviceSessionState: () => of({ currentApp: { name: "Zcash", version: zcashAppVersion } }),
-  } as unknown as DeviceManagementKit;
+  const dmk = { id: "zcash-dmk" } as unknown as DeviceManagementKit;
   await ledgerWallet.connectLedger.connectWallet({ addChain: addChain as never })([Chain.Zcash], undefined, {
     address: ADDRESS,
     dmkSession: { dmk, sessionId: "zcash-session" },
@@ -190,8 +184,6 @@ describe("Ledger Zcash transactions", () => {
     rawTxRequests.length = 0;
     rawTxs.clear();
     answerFromDevice = () => sign(routeTransaction()).toHex();
-    deviceError = undefined;
-    zcashAppVersion = "3.12.0";
   });
 
   afterAll(() => {
@@ -334,18 +326,5 @@ describe("Ledger Zcash transactions", () => {
     });
     expect(rawTxRequests).toContain(reversedTxid);
     expectNothingSigned();
-  });
-
-  it.each([
-    ["3.9.4", "6a80", "wallet_ledger_signing_error"],
-    ["3.9.4", "6985", "wallet_connection_rejected_by_user"],
-    ["3.12.0", "6a80", "wallet_ledger_transport_error"],
-  ])("reports an app %s that answers %s as %s", async (version, errorCode, errorKey) => {
-    const wallet = await connect();
-    zcashAppVersion = version;
-    deviceError = { _tag: "ZcashAppCommandError", errorCode };
-
-    await expect(wallet.signAndBroadcastTransaction(routePCZT())).rejects.toMatchObject({ errorKey });
-    expect(broadcastTxs).toHaveLength(0);
   });
 });
