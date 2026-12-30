@@ -1,23 +1,21 @@
 import { describe, expect, test } from "bun:test";
 import { SwapKitError } from "@swapkit/helpers";
-import { getSendFailure } from "../../modes/wallet/lib/send-errors";
-import { getLedgerSigningMessage } from "../ledger-signing-message";
+import { getLedgerSigningMessage, isOutdatedLedgerAppError } from "../ledger-signing-message";
 
-const message = "Your Ledger can't sign Zcash transactions with a memo.";
-const refusal = new SwapKitError({ errorKey: "wallet_ledger_signing_error", info: { message } });
+const ledgerError = (errorKey: "wallet_ledger_signing_error" | "wallet_ledger_transport_error", info: object) =>
+  new SwapKitError({ errorKey, info });
 
-describe("getLedgerSigningMessage", () => {
-  test("finds the connector's text, also after the SDK wraps the error", () => {
-    expect(getLedgerSigningMessage(refusal)).toBe(message);
-    expect(getLedgerSigningMessage(new SwapKitError("core_swap_invalid_params", refusal))).toBe(message);
+describe("Ledger signing errors", () => {
+  test("shows the connector's text, not the technical one of other device errors", () => {
+    expect(getLedgerSigningMessage(ledgerError("wallet_ledger_signing_error", { message: "No memo" }))).toBe("No memo");
+    expect(getLedgerSigningMessage(ledgerError("wallet_ledger_transport_error", { message: "6a80" }))).toBeUndefined();
   });
 
-  test("ignores the technical text of other device errors", () => {
-    const error = new SwapKitError({ errorKey: "wallet_ledger_transport_error", info: { message: "UnknownError" } });
-    expect(getLedgerSigningMessage(error)).toBeUndefined();
-  });
-
-  test("a send the connector refused is reported as not sent", () => {
-    expect(getSendFailure(refusal)).toMatchObject({ text: message, title: "Payment not sent" });
+  test("tells an outdated app from the errors that must be reported", () => {
+    const outdated = { appVersion: "3.9.4", message: "Update it" };
+    expect(isOutdatedLedgerAppError(ledgerError("wallet_ledger_signing_error", outdated))).toBe(true);
+    expect(isOutdatedLedgerAppError(ledgerError("wallet_ledger_signing_error", { message: "Not requested" }))).toBe(
+      false,
+    );
   });
 });

@@ -20,7 +20,6 @@ import { SwapSuccessToast } from "../../components/simple/swap-success-toast";
 import { Button } from "../../components/ui/button";
 import { SWAPKIT_WIDGET_TOASTER_ID, toast } from "../../components/ui/sonner";
 import { useAssetPair } from "../../hooks/use-asset-pair";
-import { useBlockedRouteNotice } from "../../hooks/use-blocked-route-notice";
 import { useDestinationAddress } from "../../hooks/use-destination-address";
 import { useDevRequestParams } from "../../hooks/use-dev-request-params";
 import { useQuoteHostEvent } from "../../hooks/use-host-events-bridge";
@@ -34,7 +33,7 @@ import { getAssetChain } from "../../lib/asset-chain";
 import { exceedsBalance, findBalance } from "../../lib/balance";
 import { EVM_CHAINS } from "../../lib/chain-catalog";
 import { getErrorMessage } from "../../lib/error-message";
-import { getLedgerSigningMessage } from "../../lib/ledger-signing-message";
+import { getLedgerSigningMessage, isOutdatedLedgerAppError } from "../../lib/ledger-signing-message";
 import { isLedgerTronDataNotAllowedError, LEDGER_TRON_ALLOW_DATA_MESSAGE } from "../../lib/ledger-tron-errors";
 import { getMaxAmountOption } from "../../lib/max-amount";
 import { getGasAsset, getGasShortfall, isInsufficientNetworkFeeError } from "../../lib/network-fee";
@@ -53,6 +52,7 @@ import {
   isStellarAccountNotFundedError,
   isStellarApprovalTx,
 } from "./approval";
+import { useBlockedRouteNotice } from "./use-blocked-route-notice";
 
 const DEFAULT_INPUT_ASSET = "BTC.BTC";
 const DEFAULT_OUTPUT_ASSET = "ETH.USDT-0XDAC17F958D2EE523A2206206994597C13D831EC7";
@@ -411,6 +411,14 @@ export function SwapPanel({
         return;
       }
 
+      const ledgerMessage = getLedgerSigningMessage(error);
+      const errorToastOptions = { duration: ledgerMessage ? 10_000 : undefined, toasterId: SWAPKIT_WIDGET_TOASTER_ID };
+
+      if (isOutdatedLedgerAppError(error)) {
+        toast.error(ledgerMessage, errorToastOptions);
+        return;
+      }
+
       if (isInsufficientNetworkFeeError(error)) {
         const gasTicker = getGasAsset(route.sellAsset).ticker;
         toast.error(
@@ -441,9 +449,7 @@ export function SwapPanel({
         });
       }
 
-      toast.error(getLedgerSigningMessage(error) ?? `Swap process failed: ${getErrorMessage(error)}`, {
-        toasterId: SWAPKIT_WIDGET_TOASTER_ID,
-      });
+      toast.error(ledgerMessage ?? `Swap process failed: ${getErrorMessage(error)}`, errorToastOptions);
     } finally {
       finishOperation();
     }

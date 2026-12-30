@@ -1,21 +1,19 @@
-const LEDGER_ERROR_KEYS: ReadonlySet<unknown> = new Set([
-  "wallet_ledger_invalid_params",
-  "wallet_ledger_signing_error",
-]);
+import { getErrorKey } from "./api-errors";
 
-type LedgerErrorLike = { cause?: unknown; errorKey?: unknown; info?: { message?: unknown } };
+const LEDGER_ERROR_KEYS = new Set(["wallet_ledger_invalid_params", "wallet_ledger_signing_error"]);
 
-/** The text the Ledger connector wrote for the user, also when the SDK wrapped the error. */
+function getInfo(error: unknown) {
+  return (error as { info?: { appVersion?: unknown; message?: unknown } } | null)?.info;
+}
+
+/** The text the Ledger connector wrote for the user. */
 export function getLedgerSigningMessage(error: unknown) {
-  const seen = new Set<unknown>();
-  let current = error;
+  const message = getInfo(error)?.message;
+  return LEDGER_ERROR_KEYS.has(getErrorKey(error) ?? "") && typeof message === "string" && message
+    ? message
+    : undefined;
+}
 
-  while (current && typeof current === "object" && !seen.has(current)) {
-    seen.add(current);
-    const { cause, errorKey, info }: LedgerErrorLike = current;
-    if (LEDGER_ERROR_KEYS.has(errorKey) && typeof info?.message === "string" && info.message) return info.message;
-    current = cause;
-  }
-
-  return undefined;
+export function isOutdatedLedgerAppError(error: unknown) {
+  return getErrorKey(error) === "wallet_ledger_signing_error" && typeof getInfo(error)?.appVersion === "string";
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
-import { SWAPKIT_WIDGET_TOASTER_ID, toast } from "../components/ui/sonner";
-import { findReplacedRoute } from "../lib/route-support";
-import { formatProviderName, type UseSwapQuoteReturn } from "./use-swap-quote";
+import { SWAPKIT_WIDGET_TOASTER_ID, toast } from "../../components/ui/sonner";
+import { formatProviderName, type UseSwapQuoteReturn } from "../../hooks/use-swap-quote";
+import { findReplacedRoute } from "../../lib/route-support";
 
 export function useBlockedRouteNotice({ routes, selectedRoute }: Pick<UseSwapQuoteReturn, "routes" | "selectedRoute">) {
   const shownRouteId = useRef<string | undefined>(undefined);

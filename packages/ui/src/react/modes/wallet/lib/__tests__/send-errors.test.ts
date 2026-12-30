@@ -35,6 +35,13 @@ describe("getSendFailure", () => {
     expect(getSendFailure(new SwapKitError("toolbox_utxo_invalid_address", { address: "x" }))).toEqual(generic);
   });
 
+  test("explains why the Ledger connector refused to sign", () => {
+    const message = "Your Ledger can't sign Zcash transactions with a memo.";
+    expect(getSendFailure(new SwapKitError({ errorKey: "wallet_ledger_signing_error", info: { message } }))).toEqual(
+      notSent(message),
+    );
+  });
+
   test("explains a memo the Stellar toolbox rejected", () => {
     expect(
       getSendFailure(new SwapKitError("helpers_invalid_memo_type", { chain: Chain.Stellar, memoType: "id" })),
