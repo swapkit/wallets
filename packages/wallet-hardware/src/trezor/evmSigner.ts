@@ -7,6 +7,7 @@ import {
   WalletOption,
 } from "@swapkit/helpers";
 import type { JsonRpcProvider, Provider, TransactionRequest, TypedDataDomain, TypedDataField } from "ethers";
+import { createTrezorError } from "./trezorError";
 
 type TrezorEVMSignerParams = {
   chain: Chain;
@@ -42,14 +43,9 @@ export async function getEVMSigner({ chain, derivationPath, provider }: TrezorEV
         });
 
         if (!result.success) {
-          throw new SwapKitError({
-            errorKey: "wallet_trezor_failed_to_get_address",
-            info: {
-              chain: this.chain,
-              code: result.error.code,
-              derivationPath: this.derivationPath,
-              error: result.error.message,
-            },
+          throw createTrezorError("wallet_trezor_failed_to_get_address", result.error, {
+            chain: this.chain,
+            derivationPath: this.derivationPath,
           });
         }
 
@@ -68,15 +64,10 @@ export async function getEVMSigner({ chain, derivationPath, provider }: TrezorEV
       });
 
       if (!result.success) {
-        throw new SwapKitError({
-          errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: {
-            chain: this.chain,
-            code: result.error.code,
-            derivationPath: this.derivationPath,
-            error: result.error.message,
-            message,
-          },
+        throw createTrezorError("wallet_trezor_failed_to_sign_transaction", result.error, {
+          chain: this.chain,
+          derivationPath: this.derivationPath,
+          message,
         });
       }
 
@@ -111,10 +102,7 @@ export async function getEVMSigner({ chain, derivationPath, provider }: TrezorEV
       });
 
       if (!result.success) {
-        throw new SwapKitError({
-          errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain: this.chain, error: result.error.message },
-        });
+        throw createTrezorError("wallet_trezor_failed_to_sign_transaction", result.error, { chain: this.chain });
       }
 
       return result.payload.signature.startsWith("0x") ? result.payload.signature : `0x${result.payload.signature}`;
@@ -175,14 +163,9 @@ export async function getEVMSigner({ chain, derivationPath, provider }: TrezorEV
       });
 
       if (!result.success) {
-        throw new SwapKitError({
-          errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: {
-            chain: this.chain,
-            code: result.error.code,
-            derivationPath: this.derivationPath,
-            error: result.error.message,
-          },
+        throw createTrezorError("wallet_trezor_failed_to_sign_transaction", result.error, {
+          chain: this.chain,
+          derivationPath: this.derivationPath,
         });
       }
 

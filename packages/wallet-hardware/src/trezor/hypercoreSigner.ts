@@ -1,5 +1,6 @@
 import { Chain, type DerivationPathArray, derivationPathToString, SwapKitError } from "@swapkit/helpers";
 import type { TypedDataDomain, TypedDataField } from "ethers";
+import { createTrezorError } from "./trezorError";
 
 type TypedDataTypes = Record<string, TypedDataField[]>;
 type TypedDataValue = Record<string, unknown>;
@@ -52,9 +53,9 @@ export function getHyperCoreSigner({
       const result = await TrezorConnect.ethereumGetAddress({ path, showOnTrezor: true });
 
       if (!result.success) {
-        throw new SwapKitError({
-          errorKey: "wallet_trezor_failed_to_get_address",
-          info: { chain: Chain.Hype, derivationPath, error: result.error.message },
+        throw createTrezorError("wallet_trezor_failed_to_get_address", result.error, {
+          chain: Chain.Hype,
+          derivationPath,
         });
       }
 
@@ -76,10 +77,7 @@ export function getHyperCoreSigner({
       });
 
       if (!result.success) {
-        throw new SwapKitError({
-          errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain: Chain.Hype, error: result.error.message },
-        });
+        throw createTrezorError("wallet_trezor_failed_to_sign_transaction", result.error, { chain: Chain.Hype });
       }
 
       // Hyperliquid takes the account from the signature, so a stale known address would act from another account

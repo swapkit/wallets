@@ -1,5 +1,6 @@
 import { Chain, type DerivationPathArray, derivationPathToString, SwapKitError } from "@swapkit/helpers";
 import type { StellarSigner, StellarTransaction } from "@swapkit/toolboxes/stellar";
+import { createTrezorError } from "./trezorError";
 
 type StellarClassicTransaction = Exclude<StellarTransaction, { innerTransaction: unknown }>;
 type StellarOperation = StellarClassicTransaction["operations"][number];
@@ -144,9 +145,9 @@ export function getStellarSigner({ derivationPath }: { derivationPath: Derivatio
     const result = await TrezorConnect.stellarGetAddress({ path, showOnTrezor: true });
 
     if (!result.success) {
-      throw new SwapKitError({
-        errorKey: "wallet_trezor_failed_to_get_address",
-        info: { chain: Chain.Stellar, derivationPath, error: result.error.message },
+      throw createTrezorError("wallet_trezor_failed_to_get_address", result.error, {
+        chain: Chain.Stellar,
+        derivationPath,
       });
     }
 
@@ -164,10 +165,7 @@ export function getStellarSigner({ derivationPath }: { derivationPath: Derivatio
     const result = await TrezorConnect.stellarSignTransaction({ path, ...params });
 
     if (!result.success) {
-      throw new SwapKitError({
-        errorKey: "wallet_trezor_failed_to_sign_transaction",
-        info: { chain: Chain.Stellar, error: result.error.message },
-      });
+      throw createTrezorError("wallet_trezor_failed_to_sign_transaction", result.error, { chain: Chain.Stellar });
     }
 
     try {

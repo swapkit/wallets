@@ -32,6 +32,7 @@ import { createWallet, getWalletSupportedChains, type HardwareExtendedPublicKeyI
 import type { CoinSymbol } from "@trezor/connect-web";
 
 import { applyMissingSpendingMetadata } from "../helpers/psbt";
+import { createTrezorError } from "./trezorError";
 
 type TrezorBip32Derivation = [Uint8Array, { fingerprint: number; path: number[] }];
 type TrezorTapBip32Derivation = [Uint8Array, { der: { fingerprint: number; path: number[] }; hashes: Uint8Array[] }];
@@ -714,16 +715,11 @@ async function getTrezorWallet<T extends Chain>({
         >[0]);
 
         if (!result.success) {
-          throw new SwapKitError({
-            errorKey: "wallet_trezor_failed_to_sign_transaction",
-            info: {
-              chain,
-              code: result.error.code,
-              derivationPath,
-              error: result.error.message,
-              request: describeZcashSignRequest(signRequest),
-              signingPath,
-            },
+          throw createTrezorError("wallet_trezor_failed_to_sign_transaction", result.error, {
+            chain,
+            derivationPath,
+            request: describeZcashSignRequest(signRequest),
+            signingPath,
           });
         }
 
@@ -888,10 +884,7 @@ async function getTrezorWallet<T extends Chain>({
             });
 
             if (!result.success) {
-              throw new SwapKitError({
-                errorKey: "toolbox_utxo_message_signing_failed",
-                info: { chain, code: result.error.code, error: result.error.message },
-              });
+              throw createTrezorError("toolbox_utxo_message_signing_failed", result.error, { chain });
             }
 
             const { payload } = result;
@@ -941,10 +934,7 @@ async function getTrezorWallet<T extends Chain>({
           return result.payload.serializedTx;
         }
 
-        throw new SwapKitError({
-          errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain, code: result.error.code, error: result.error.message },
-        });
+        throw createTrezorError("wallet_trezor_failed_to_sign_transaction", result.error, { chain });
       };
 
       const signPsbtTransaction = async (tx: Transaction): Promise<Transaction> => {
@@ -1048,10 +1038,7 @@ async function getTrezorWallet<T extends Chain>({
         });
 
         if (!result.success) {
-          throw new SwapKitError({
-            errorKey: "wallet_trezor_failed_to_sign_transaction",
-            info: { chain, code: result.error.code, error: result.error.message },
-          });
+          throw createTrezorError("wallet_trezor_failed_to_sign_transaction", result.error, { chain });
         }
 
         result.payload.signatures.forEach((signatureHex, inputIndex) => {
@@ -1123,10 +1110,7 @@ async function getTrezorWallet<T extends Chain>({
           return result.payload.serializedTx;
         }
 
-        throw new SwapKitError({
-          errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain, code: result.error.code, error: result.error.message },
-        });
+        throw createTrezorError("wallet_trezor_failed_to_sign_transaction", result.error, { chain });
       };
 
       const signTransactionWithMultipleInputs = async (
@@ -1169,10 +1153,7 @@ async function getTrezorWallet<T extends Chain>({
           return result.payload.serializedTx;
         }
 
-        throw new SwapKitError({
-          errorKey: "wallet_trezor_failed_to_sign_transaction",
-          info: { chain, code: result.error.code, error: result.error.message },
-        });
+        throw createTrezorError("wallet_trezor_failed_to_sign_transaction", result.error, { chain });
       };
 
       const transferFromMultipleAddresses = async ({
