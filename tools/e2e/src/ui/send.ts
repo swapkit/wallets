@@ -2,6 +2,8 @@ import { expect } from "@playwright/test";
 import { assertMaySpend, assertWithinSendLimits } from "../spending";
 import type { Widget } from "./widget";
 
+type Confirmation = { amount?: string; maxFeeUsd?: number; recipient: string };
+
 // The wallet-mode Send screen; only confirm() broadcasts
 export class SendForm {
   constructor(readonly widget: Widget) {}
@@ -81,9 +83,7 @@ export class SendForm {
     return feeText;
   }
 
-  // The keystore wallet proves in the browser, which takes minutes the first time
-  async confirm({ amount, maxFeeUsd, recipient }: { amount?: string; maxFeeUsd?: number; recipient: string }) {
-    assertMaySpend();
+  private async confirmReview({ amount, maxFeeUsd, recipient }: Confirmation) {
     await (await this.settledButton()).click();
     const reviewed = await this.readReview();
     expect(reviewed.recipient, "recipient in the review").toBe(recipient);
@@ -92,6 +92,21 @@ export class SendForm {
     const amountUsd = reviewed.amountUsd ?? (amount ? 0 : Number.NaN);
     assertWithinSendLimits({ amountUsd, feeUsd: reviewed.feeUsd ?? 1, maxFeeUsd });
     await this.review.getByRole("button", { name: "Confirm send" }).click();
+    return reviewed;
+  }
+
+  // Asks the wallet to sign and lets `reject` refuse it there, so nothing is sent. Returns what the widget says
+  async confirmAndReject(confirmation: Confirmation, reject: () => Promise<void>) {
+    await this.confirmReview(confirmation);
+    await reject();
+    await expect(this.screen.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 60_000 });
+    return (await this.screen.textContent()) ?? "";
+  }
+
+  // The keystore wallet proves in the browser, which takes minutes the first time
+  async confirm(confirmation: Confirmation) {
+    assertMaySpend();
+    const reviewed = await this.confirmReview(confirmation);
     const outcome = this.screen.getByText("Payment sent").or(this.screen.getByRole("button", { name: "Try again" }));
     await expect(outcome).toBeVisible({ timeout: 10 * 60_000 });
     if (await this.screen.getByRole("button", { name: "Try again" }).isVisible())

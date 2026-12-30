@@ -2,6 +2,10 @@ import { cpSync, existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { type BrowserContext, chromium, type Page, type TestInfo } from "@playwright/test";
 import { type ExtensionName, ensureExtension, packagePath } from "../extensions";
+import { ledgerDriver, trezorDriver } from "../hardware/drivers";
+import { plugInLedger } from "../hardware/fake-hid";
+import { missingForLedger, startLedger } from "../hardware/ledger";
+import { missingForTrezor, startTrezor } from "../hardware/trezor";
 import { hasTestWallet, loadSeedPhrase, NO_WALLET, wrapInKeystore } from "../seed";
 import { createTempFolder, removeFolder } from "../temp-folders";
 import { bitget } from "./bitget";
@@ -20,9 +24,14 @@ const EXTENSION_DRIVERS = { bitget, coinbase, keplr, metamask, okx, phantom, tro
 >;
 
 type ExtensionWalletName = keyof typeof EXTENSION_DRIVERS;
-export type WalletName = ExtensionWalletName | "keystore";
+// A Ledger has one app open at a time
+const LEDGER_APPS = { "ledger-bitcoin": "bitcoin", "ledger-ethereum": "ethereum" } as const;
+type HardwareWalletName = keyof typeof LEDGER_APPS | "trezor";
+export type WalletName = ExtensionWalletName | HardwareWalletName | "keystore";
 export type ConnectedWallet = {
   context: BrowserContext;
+  // What a hardware wallet has shown on its screen, page by page
+  devicePages?: string[];
   driver: WalletDriver;
   extensionId: string;
   // A function, so printing the wallet never shows it
@@ -52,19 +61,50 @@ export async function launchWallet(name: WalletName, { testInfo, video }: Launch
   const seedPhrase = await loadSeedPhrase();
 
   if (name in EXTENSION_DRIVERS) return launchExtension(name as ExtensionWalletName, seedPhrase, { testInfo, video });
+  if (name !== "keystore") return launchHardware(name as HardwareWalletName, seedPhrase, { testInfo, video });
   const driver = createKeystoreDriver(() => wrapInKeystore(seedPhrase));
-  return launchKeystore(driver, seedPhrase, { testInfo, video });
+  return launchBrowser(driver, seedPhrase, { testInfo, video });
 }
 
-// The keystore wallet is part of the widget, so a plain browser is enough
-async function launchKeystore(
+// The real apps of each device, running in its maker's simulator
+async function launchHardware(name: HardwareWalletName, seedPhrase: string, options: LaunchOptions) {
+  const isTrezor = name === "trezor";
+  const missing = isTrezor ? missingForTrezor() : missingForLedger(LEDGER_APPS[name]);
+  options.testInfo.skip(!!missing, missing);
+
+  const pages: string[] = [];
+  const ledger = isTrezor ? undefined : await startLedger(LEDGER_APPS[name], seedPhrase);
+  const device = ledger?.device ?? (await startTrezor(seedPhrase));
+  try {
+    const driver = isTrezor ? trezorDriver(device, pages) : ledgerDriver(device, pages);
+    const { close, wallet } = await launchBrowser(driver, seedPhrase, options, isTrezor);
+    if (ledger) await plugInLedger(wallet.context, ledger.exchange);
+    return { close: () => close().finally(device.stop), wallet: { ...wallet, devicePages: pages } };
+  } catch (error) {
+    device.stop();
+    throw error;
+  }
+}
+
+// Trezor Suite runs on its own site and reaches the simulator through localhost
+const TREZOR_BROWSER = { args: ["--disable-features=LocalNetworkAccessChecks"], channel: "chromium" };
+
+// It also turns away a browser that says it is headless
+const headedUserAgent = (version: string) =>
+  `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${version.split(".")[0]}.0.0.0 Safari/537.36`;
+
+// Wallets that are not an extension only need a plain browser
+async function launchBrowser(
   driver: WalletDriver,
   seedPhrase: string,
   { testInfo, video }: LaunchOptions,
+  isTrezor = false,
 ): Promise<LaunchedWallet> {
-  const browser = await chromium.launch(browserOptions());
+  const browser = await chromium.launch({ ...browserOptions(), ...(isTrezor && TREZOR_BROWSER) });
   const context = await browser.newContext({
     recordVideo: video ? { dir: testInfo.outputPath("video"), size: viewport } : undefined,
+    // Trezor Suite turns away a browser that says it is headless
+    userAgent: isTrezor ? headedUserAgent(browser.version()) : undefined,
     viewport,
   });
 

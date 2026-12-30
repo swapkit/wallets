@@ -17,6 +17,7 @@ bun run funds:check           # what to top up in the test wallet, only reads
 bun run test                  # everything that spends nothing
 bun run test:all              # everything, spending real funds
 bun run test:wallet-mode      # every wallet on every chain, see "Wallet mode"
+bun run test:hardware         # Ledger and Trezor in their simulators, see "Hardware wallets"
 ```
 
 Add part of a path to run less: `bun run test sign`, `bun run test:all history/own-swap`. `HEADED=1` shows the browser and `bun run report` opens the last report.
@@ -56,6 +57,7 @@ Public nodes block an address that asks too much, and the widget then shows no f
 | `src/fixtures.ts` | Prepares each test: its funds, its wallet and the widget |
 | `src/ui/` | Drives the widget |
 | `src/wallets/` | Launches and drives each wallet |
+| `src/hardware/` | Runs and drives the simulators of Ledger and Trezor |
 | `src/chains/` | What each chain needs apart: addresses, fees and links |
 | `src/balances.ts` | Reads the balances through the SDK |
 | `src/rpc.ts` | Gives your own nodes to the widget and to the suite |
@@ -109,6 +111,15 @@ Finds out which wallets have problems and on which chains. Nothing is signed or 
 - **`near-name`** spends about 0.01 NEAR per run and leaves another 0.01 in the name, which stays usable. The test wallet already owns `wallet-e2e-2026`. The registration is a real one, so it only runs with a name that nobody has yet: once registered, that test is skipped.
 - **`history/own-swap`** sells 0.3 AVAX through whichever route gives a time estimate right now, for ETH, LTC or DOGE, and samples its row every second. The samples and the tracker answers are in `timeline.json`, in the report.
 - **`sign`** signs in the widget and checks that its Verify screen accepts the signature, and refuses it for another message.
+
+## Hardware wallets
+
+`test:hardware` connects the widget to a Ledger and a Trezor on Ethereum and Bitcoin, signs a message, and prepares a payment that is rejected on the device after reading its amount and recipient. It sends nothing.
+
+- **Setup**: Docker on Linux, and `bun run ledger:apps` once, which builds the Ledger apps from their source into `~/.swapkit-e2e/ledger-apps` (`E2E_LEDGER_APPS_DIR` changes it).
+- **What is real**: the apps of Ledger, the firmware of Trezor, Trezor Suite and all our code. **What is not**: the USB connection of the Ledger, so check a real device by hand before a release that changes it.
+- **Bitcoin payments** need a node, see "Own nodes".
+- Trezor Suite warns that the device may be counterfeit, because it is a simulator.
 
 ## Extension versions
 
