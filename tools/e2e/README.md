@@ -68,7 +68,7 @@ test.use({ funds: TEST_FUNDS["history/own-swap"], walletName: "keystore" });
 test("the time left of an own swap appears, goes down and disappears", { tag: "@funds" }, async ({ widget }) => { ... });
 ```
 
-- **`walletName`**: `keystore` (default), `keplr`, `metamask`, `okx`, `phantom`, `tronlink` or `trust`.
+- **`walletName`**: `keystore` (default), `keplr`, `metamask`, `okx`, `phantom`, `trezor`, `tronlink` or `trust`.
 - **`funds`**: declared in `src/needed-funds.ts` and checked before the test. If something is missing, the test is skipped.
 - **`@funds`**: every test that broadcasts needs this tag. Without it, or outside `test:all`, the suite refuses to spend.
 
@@ -115,6 +115,17 @@ To review updates, for example once a week:
 1. `bun run extensions:check` lists the versions the store has.
 2. `bun run extensions:download <name>` saves the new package next to the current one without running it. It checks the publisher's signature and prints the permission changes and the values to pin.
 3. Change the pin and run the tests. Undo the pin if they fail.
+
+## Trezor
+
+`walletName: "trezor"` runs Trezor's official emulator and Bridge, and goes through Trezor's real website. `bun run trezor:download` gets both, pinned by sha256, into `~/.swapkit-e2e/trezor`.
+
+- **It never uses the test wallet**, but a public seed that anyone knows. Never send funds to it.
+- **Linux x64 only**, with `dpkg-deb`, `libsdl2-2.0-0` and `libsdl2-image-2.0-0`. Elsewhere its tests are skipped.
+- **Close Trezor Suite and Bridge first**: they use the same ports.
+- **Its website expects a newer Bridge** than the one that can be downloaded, so `src/trezor/bridge-adapter.ts` changes the port and the envelope of each message, never its content.
+- **If Trezor changes its website**, `src/wallets/trezor.ts` is what drives it.
+- **It is not a real device**: the USB connection and the physical buttons still need a person.
 
 ## Adding coverage
 

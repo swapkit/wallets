@@ -16,6 +16,7 @@
     "test:all": "E2E_SPEND=1 playwright test",
     "test:wallet-mode": "E2E_BUNDLED=1 playwright test wallet-mode",
     "test:wallet-mode:send": "E2E_BUNDLED=1 E2E_SPEND=1 playwright test wallet-mode/send",
+    "trezor:download": "bun run src/trezor/tools.ts",
     "type-check": "tsc --noEmit"
   },
   "type": "module",
