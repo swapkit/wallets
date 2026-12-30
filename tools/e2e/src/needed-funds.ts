@@ -1,7 +1,11 @@
 import { Chain } from "@swapkit/helpers";
 
 // What each test needs in the test wallet before it starts. `funds:check` reads it too
-export const TEST_FUNDS = { "history/own-swap": { "AVAX.AVAX": "0.32" }, "send/dogecoin": { "DOGE.DOGE": "3" } };
+export const TEST_FUNDS = {
+  "history/own-swap": { "AVAX.AVAX": "0.32" },
+  "near-name": { "NEAR.NEAR": "0.15" },
+  "send/dogecoin": { "DOGE.DOGE": "3" },
+};
 
 // Real sends of the wallet mode: `needed` covers `sent`, its fee and what the network makes an account keep
 export const SEND_AMOUNTS = {
